@@ -363,7 +363,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               <a
                 href="#daftar"
                 onClick={(e) => scrollToSection(e, '#daftar')}
-                className="inline-flex items-center justify-center min-h-[48px] px-6 sm:px-7 py-3 rounded-full bg-[#14532D] text-[#fbf6ec] border-2 border-ink shadow-[4px_4px_0_#221a14] font-heading font-bold text-sm sm:text-base tracking-wide cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#1A6839] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+                className="inline-flex items-center justify-center min-h-[48px] px-6 sm:px-7 py-3 rounded-full bg-[#14532D] text-[#fbf6ec] border border-[#14532D]/20 shadow-[0_10px_24px_rgba(20,83,45,0.22)] hover:shadow-[0_14px_28px_rgba(20,83,45,0.28)] font-heading font-bold text-sm sm:text-base tracking-wide cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1A6839] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
               >
                 Daftar SPMB {academicYear.replace(/^TA\s+/i, '')}
               </a>
@@ -371,7 +371,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               <a
                 href="#visi"
                 onClick={(e) => scrollToSection(e, '#visi')}
-                className="inline-flex items-center justify-center min-h-[48px] px-6 sm:px-7 py-3 rounded-full bg-card-bg text-ink border-2 border-ink shadow-[4px_4px_0_#221a14] font-heading font-bold text-sm sm:text-base tracking-wide cursor-pointer transition-colors duration-200 hover:bg-ink hover:text-card-bg focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+                className="inline-flex items-center justify-center min-h-[48px] px-6 sm:px-7 py-3 rounded-full bg-card-bg/95 text-ink border border-ink/15 shadow-[0_8px_20px_rgba(34,26,20,0.06)] hover:border-gold/60 font-heading font-bold text-sm sm:text-base tracking-wide cursor-pointer transition-all duration-200 hover:bg-white hover:shadow-[0_10px_24px_rgba(34,26,20,0.1)] focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
               >
                 Pelajari Profil
               </a>
@@ -400,10 +400,10 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                             }
                           : undefined
                       }
-                      className={`min-h-[44px] px-4 py-2 rounded-full border-2 border-ink font-heading font-bold text-xs sm:text-sm tracking-wide cursor-pointer inline-flex items-center gap-2 transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 ${
+                      className={`min-h-[44px] px-4 py-2 rounded-full border font-heading font-bold text-xs sm:text-sm tracking-wide cursor-pointer inline-flex items-center gap-2 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 ${
                         isActive
-                          ? 'shadow-[3px_3px_0_#221a14] -translate-y-0.5'
-                          : 'bg-card-bg text-ink hover:bg-white shadow-[2px_2px_0_#221a14]'
+                          ? 'border-transparent shadow-[0_8px_20px_rgba(34,26,20,0.16)] -translate-y-0.5'
+                          : 'bg-card-bg/95 text-ink border-ink/15 hover:border-gold/60 hover:bg-white shadow-[0_4px_12px_rgba(34,26,20,0.05)]'
                       }`}
                     >
                       <span
@@ -426,12 +426,12 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               </div>
 
               {/* Authentic description card from data.json targetLulusan */}
-              <div className="bg-card-bg border-2 border-ink rounded-2xl p-4 sm:px-5 sm:py-4 shadow-[4px_4px_0_#221a14]">
+              <div className="bg-card-bg/95 border border-ink/12 rounded-2xl p-4 sm:px-5 sm:py-4 shadow-[0_12px_32px_rgba(34,26,20,0.07)]">
                 <div className="flex items-center gap-2.5 mb-1.5">
                   <span
                     style={{ backgroundColor: activePillar.bg }}
                     aria-hidden="true"
-                    className="w-3 h-3 rounded-[3px] border border-ink shrink-0"
+                    className="w-3 h-3 rounded-[3px] border border-ink/20 shrink-0"
                   />
                   <span className="font-body text-[11px] font-bold uppercase tracking-[0.16em] text-ink/75">
                     {activePillar.tag}
@@ -451,7 +451,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               className="relative w-full max-w-[460px] lg:max-w-[500px] pb-12 sm:pb-8 lg:pb-4"
             >
               {/* Main School Courtyard Visual */}
-              <div className="relative aspect-[16/11] sm:aspect-[4/4.2] w-full rounded-3xl overflow-hidden border-[3px] border-ink bg-card-bg shadow-[8px_8px_0_#221a14] md:shadow-[10px_10px_0_#221a14]">
+              <div className="relative aspect-[16/11] sm:aspect-[4/4.2] w-full rounded-3xl overflow-hidden border border-ink/15 ring-1 ring-gold/25 bg-card-bg shadow-[0_24px_56px_rgba(34,26,20,0.14)]">
                 <Image
                   src={heroImage || '/uploads/hero-courtyard-v1.png'}
                   alt={heroAlt}
@@ -461,7 +461,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                   className="object-cover object-[72%_center]"
                 />
 
-                <div className="absolute top-3.5 right-3.5 bg-card-bg border-2 border-ink rounded-full px-3.5 py-1.5 shadow-[3px_3px_0_#221a14]">
+                <div className="absolute top-3.5 right-3.5 bg-card-bg/95 border border-ink/15 rounded-full px-3.5 py-1.5 shadow-[0_8px_20px_rgba(34,26,20,0.14)]">
                   <span className="font-body font-bold text-[10px] sm:text-xs uppercase tracking-[0.14em] text-ink">
                     Kuota {kuota} Siswa · NPSN {npsn}
                   </span>
@@ -472,7 +472,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               <div
                 ref={spotlightCard}
                 style={{ backgroundColor: activePillar.bg }}
-                className="absolute left-3 bottom-0 sm:left-4 lg:-left-6 lg:bottom-2 w-[154px] sm:w-[178px] lg:w-[196px] h-[196px] sm:h-[224px] lg:h-[248px] rounded-2xl border-[2.5px] border-ink shadow-[6px_6px_0_#221a14] overflow-hidden flex flex-col items-center justify-end transition-colors duration-300"
+                className="absolute left-3 bottom-0 sm:left-4 lg:-left-6 lg:bottom-2 w-[154px] sm:w-[178px] lg:w-[196px] h-[196px] sm:h-[224px] lg:h-[248px] rounded-2xl border border-white/25 ring-1 ring-ink/10 shadow-[0_20px_44px_rgba(34,26,20,0.22)] overflow-hidden flex flex-col items-center justify-end transition-colors duration-300"
               >
                 {/* Matching GatePageV4 diagonal stripe backdrop */}
                 <div
@@ -493,7 +493,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                     backgroundColor: activePillar.badgeBg,
                     color: activePillar.badgeText,
                   }}
-                  className="absolute top-2.5 left-2.5 right-2.5 z-20 rounded-full border-[1.5px] border-ink px-2.5 py-1 text-center font-body font-bold text-[10px] tracking-[0.14em] uppercase"
+                  className="absolute top-2.5 left-2.5 right-2.5 z-20 rounded-full border border-ink/15 shadow-[0_4px_12px_rgba(34,26,20,0.12)] px-2.5 py-1 text-center font-body font-bold text-[10px] tracking-[0.14em] uppercase"
                 >
                   {activePillar.tag}
                 </div>

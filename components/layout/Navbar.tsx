@@ -312,18 +312,25 @@ export const Navbar = ({
     executeTransition(href, isRoute);
   };
 
-  // Editorial Pop-Tactile header styling harmonizing seamlessly with GatePageV4 & Hero
-  const pillSurfaceClass =
-    'bg-card-bg/95 border-2 border-ink shadow-[3px_3px_0_#221a14] text-ink group-data-[scrolled=true]/nav:bg-card-bg group-data-[scrolled=true]/nav:shadow-[4px_4px_0_#221a14]';
-  const ctaSurfaceClass =
-    'bg-[#14532D] hover:bg-[#1A6839] border-2 border-ink shadow-[3px_3px_0_#221a14] text-[#fbf6ec]';
+  // Unified Awwwards Glassmorphism Design via data-scrolled attribute (zero React re-renders during scroll)
+  const glassBgClass = 'bg-[#1A1A2E]/60 group-data-[scrolled=true]/nav:bg-[#1A1A2E]/90';
+  const glassBorderClass = 'border-0';
+  const glassBlurClass = 'backdrop-blur-md';
+  const glassShadowClass =
+    'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.3),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.3)] group-data-[scrolled=true]/nav:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.5),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.2),inset_0_-2px_4px_rgba(0,0,0,0.4),0_12px_40px_rgba(0,0,0,0.6)]';
+
+  // Ultra-Glassmorphism for CTA (Deep Sage Green matching ProfilGuru)
+  const ctaBgClass = 'bg-[#354711]/90'; // Deep Sage
+  const ctaBlurClass = 'backdrop-blur-md backdrop-saturate-150';
+  const ctaShadowClass = 'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2),inset_1px_2px_0_-1px_rgba(255,255,255,0.4),inset_-1px_-1px_0_-1px_rgba(0,0,0,0.3),0_4px_15px_rgba(53,71,17,0.6)]';
+  const ctaTextShadowClass = 'text-white drop-shadow-md';
 
   return (
     <header
       id="global-navbar"
       ref={navRef}
       data-scrolled="false"
-      className="group/nav fixed top-2.5 md:top-3 left-0 w-full z-[1000] px-4 sm:px-6 md:px-10 pointer-events-none flex justify-center will-change-transform"
+      className="group/nav fixed top-1 left-0 w-full z-[1000] px-4 md:px-[58px] pointer-events-none flex justify-center will-change-transform"
     >
       {/* Cinematic Liquid Color Cascade (SVG) */}
       <svg 
@@ -364,46 +371,52 @@ export const Navbar = ({
       </div>
 
       <div 
-        className="relative flex items-center justify-between gap-4 md:gap-6 h-[56px] w-full max-w-[1380px] mx-auto opacity-100 translate-y-0"
+        className="relative flex items-center justify-between md:justify-center gap-4 md:gap-6 h-[64px] transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-full md:w-max mx-auto md:px-4 opacity-100 translate-y-0"
       >
-        {/* LEFT: Standalone Framed Logo */}
+        {/* LEFT: Standalone Logo */}
         <div className="flex shrink-0 justify-center z-20 pointer-events-none">
           <Link 
             href="/" 
             aria-label={`Beranda ${schoolName}`}
             onClick={(e) => handleNav(e, '/')}
-            className="pointer-events-auto relative flex shrink-0 items-center justify-center w-11 h-11 md:w-12 md:h-12 rounded-full bg-card-bg border-2 border-ink shadow-[3px_3px_0_#221a14] transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="pointer-events-auto relative flex shrink-0 items-center justify-center transition-all duration-500 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-4 rounded-full"
           >
-            <img src={logoSrc} alt={`Logo ${schoolName}`} className="h-8 md:h-9 w-auto object-contain" />
+            {/* Optional subtle glass circle behind logo on mobile for readability */}
+            <div className={`absolute inset-0 rounded-full md:hidden ${glassBgClass} ${glassBlurClass} ${glassBorderClass} scale-125 -z-10`} />
+            <img src={logoSrc} alt={`Logo ${schoolName}`} className="h-10 md:h-12 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)] group-hover:drop-shadow-[0_0_15px_rgba(199,154,69,0.8)] transition-all" />
           </Link>
         </div>
 
-        {/* CENTER: Editorial Pop Navigation Pill */}
+        {/* CENTER: The Main Glass Navigation Pill */}
         <div className="items-center justify-center z-20 pointer-events-none hidden md:flex">
           <nav 
             aria-label="Navigasi utama"
-            className={`pointer-events-auto flex items-center gap-1 h-[48px] px-2 rounded-full transition-shadow duration-300 ${pillSurfaceClass}`}
+            className={`pointer-events-auto flex items-center gap-1 h-[48px] px-1.5 rounded-full transition-all duration-[600ms] border ${glassBgClass} ${glassBorderClass} ${glassBlurClass} ${glassShadowClass}`}
           >
             {navLinks.map((link) => (
               <div key={link.label} className="relative group">
                 <a
                   href={link.href}
                   onClick={(e) => handleNav(e, link.href)}
-                  className="relative flex px-4 py-2 text-xs font-heading font-bold uppercase tracking-wider rounded-full transition-colors duration-200 text-ink/85 hover:text-[#14532D] hover:bg-canvas cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+                  className="relative flex px-4 py-2 text-sm font-heading font-bold uppercase tracking-wider rounded-full transition-all duration-300 overflow-hidden text-white drop-shadow-md focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
                 >
-                  <span className="relative z-10">{link.label}</span>
+                  <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-full bg-white/10" />
+                  <span className="relative z-10 opacity-75 group-hover:opacity-100 transition-opacity duration-300">
+                    {link.label}
+                  </span>
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full opacity-0 group-hover:opacity-100 translate-y-2 group-hover:-translate-y-1.5 transition-all duration-300 ease-out bg-gold shadow-[0_0_10px_rgba(199,154,69,0.8)]" />
                 </a>
 
                 {/* Desktop Dropdown Panel */}
                 {link.children && (
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200 translate-y-2 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
-                    <div className="flex flex-col min-w-[220px] p-2 rounded-2xl bg-card-bg border-2 border-ink shadow-[5px_5px_0_#221a14]">
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 pt-4 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-300 ease-out translate-y-4 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
+                    <div className={`flex flex-col min-w-[220px] p-2 rounded-2xl border ${glassBgClass} ${glassBorderClass} ${glassBlurClass} shadow-2xl`}>
                       {link.children.map(child => (
                         <a 
                           key={child.label}
                           href={child.href}
                           onClick={(e) => handleNav(e, child.href)}
-                          className="px-4 py-2.5 text-xs font-heading font-bold tracking-wider uppercase text-ink/80 hover:text-[#14532D] hover:bg-canvas rounded-xl transition-colors duration-200 text-center cursor-pointer"
+                          className="px-4 py-3 text-sm font-heading font-bold tracking-wider uppercase text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-all duration-300 text-center"
                         >
                           {child.label}
                         </a>
@@ -421,16 +434,19 @@ export const Navbar = ({
           <a
             href="#daftar"
             onClick={(e) => handleNav(e, '#daftar')}
-            className={`pointer-events-auto relative hidden md:flex px-6 h-[46px] rounded-full shrink-0 items-center justify-center transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer font-heading font-bold text-xs uppercase tracking-widest focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 ${ctaSurfaceClass}`}
+            className={`pointer-events-auto relative hidden md:flex px-6 h-[48px] rounded-full overflow-hidden group shrink-0 items-center justify-center transition-all duration-500 hover:scale-105 hover:shadow-[0_0_25px_rgba(64,145,108,0.8)] border-0 ${ctaBgClass} ${ctaBlurClass} ${ctaShadowClass} text-[#FDF6EC] focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2`}
           >
-            Daftar
+            <span className={`relative z-10 text-sm font-heading font-bold uppercase tracking-widest transition-all duration-500 ${ctaTextShadowClass}`}>
+              Daftar
+            </span>
+            <div className="absolute top-0 -left-[150%] w-full h-full skew-x-[-25deg] transition-all duration-700 ease-in-out group-hover:left-[150%] bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.6),transparent)]" />
           </a>
 
           {/* Mobile Hamburger Toggle */}
           <button 
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className={`md:hidden pointer-events-auto relative w-[44px] h-[44px] flex items-center justify-center rounded-full transition-transform duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 ${pillSurfaceClass}`}
+            className={`md:hidden pointer-events-auto relative w-[44px] h-[44px] flex items-center justify-center rounded-full transition-all duration-300 text-white border ${glassBgClass} ${glassBorderClass} ${glassBlurClass} ${glassShadowClass} focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2`}
             aria-label={isMobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={isMobileMenuOpen}
           >

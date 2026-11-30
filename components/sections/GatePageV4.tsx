@@ -681,7 +681,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                         backgroundColor: sp.color,
                         borderRadius: sp.circle ? '9999px' : '2px',
                       }}
-                      className={`gate-pop-burst gate-pop-${spIdx} opacity-0 absolute border-[2px] border-ink`}
+                      className={`gate-pop-burst gate-pop-${spIdx} opacity-0 absolute border border-white/40 shadow-[0_4px_12px_rgba(34,26,20,0.16)]`}
                     />
                   ))}
                 </div>
@@ -694,15 +694,14 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                   <span
                     aria-hidden="true"
                     style={{ color: beat.letterShadow }}
-                    className="absolute left-2 top-2 md:left-3 md:top-3 font-heading font-extrabold text-[150px] sm:text-[180px] md:text-[260px]"
+                    className="absolute left-2 top-2 md:left-3 md:top-3 font-heading font-extrabold text-[150px] sm:text-[180px] md:text-[260px] opacity-20 blur-[2px]"
                   >
                     {beat.letter}
                   </span>
                   <span
                     style={{
                       color: beat.letterColor,
-                      textShadow:
-                        '-2.5px -2.5px 0 #221a14, 2.5px -2.5px 0 #221a14, -2.5px 2.5px 0 #221a14, 2.5px 2.5px 0 #221a14',
+                      textShadow: '0 14px 36px rgba(34, 26, 20, 0.28)',
                     }}
                     className="relative font-heading font-extrabold text-[150px] sm:text-[180px] md:text-[260px] inline-block"
                   >
@@ -711,11 +710,11 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                 </div>
 
                 <div
-                  className={`gate-b${idx + 1}-card opacity-0 w-full max-w-[310px] sm:max-w-[380px] md:max-w-[460px] bg-card-bg border-[3px] border-ink rounded-2xl shadow-[7px_7px_0_#221a14] md:shadow-[10px_10px_0_#221a14] overflow-hidden will-change-transform`}
+                  className={`gate-b${idx + 1}-card opacity-0 w-full max-w-[310px] sm:max-w-[380px] md:max-w-[460px] bg-card-bg border border-ink/15 rounded-2xl shadow-[0_24px_56px_rgba(34,26,20,0.24)] overflow-hidden will-change-transform`}
                 >
                   <div
                     style={{ backgroundColor: beat.badgeBg, color: beat.badgeText }}
-                    className="border-b-[2.5px] border-ink px-4 py-2 flex items-center justify-between font-body text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em]"
+                    className="border-b border-ink/12 px-4 py-2 flex items-center justify-between font-body text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em]"
                   >
                     <span>{beat.tag}</span>
                     <span className="hidden sm:inline">SMPIT</span>
@@ -744,9 +743,9 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             <div
               key={`quartet-${beat.id}`}
               style={{ backgroundColor: beat.bg }}
-              className={`gate-q-${idx} relative flex flex-col items-center justify-end overflow-hidden border-ink will-change-transform px-3 md:px-4 ${
-                idx < 2 ? 'pt-14 pb-4 md:pt-24 md:pb-20 border-b-[2.5px] md:border-b-0' : 'pt-4 pb-20 md:pt-24 md:pb-20'
-              } ${idx % 2 === 0 ? 'border-r-[2.5px]' : 'md:border-r-[2.5px]'} ${
+              className={`gate-q-${idx} relative flex flex-col items-center justify-end overflow-hidden border-ink/15 will-change-transform px-3 md:px-4 ${
+                idx < 2 ? 'pt-14 pb-4 md:pt-24 md:pb-20 border-b md:border-b-0' : 'pt-4 pb-20 md:pt-24 md:pb-20'
+              } ${idx % 2 === 0 ? 'border-r' : 'md:border-r'} ${
                 idx === 3 ? 'md:border-r-0' : ''
               }`}
             >
@@ -794,7 +793,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                 </div>
               </div>
 
-              <div className="gate-q-badge relative z-20 inline-flex items-center gap-2 px-3.5 py-1.5 md:px-5 md:py-2 rounded-full bg-card-bg border-2 border-ink shadow-[4px_4px_0_#221a14] will-change-transform">
+              <div className="gate-q-badge relative z-20 inline-flex items-center gap-2 px-3.5 py-1.5 md:px-5 md:py-2 rounded-full bg-card-bg/95 border border-ink/15 shadow-[0_10px_24px_rgba(34,26,20,0.18)] will-change-transform">
                 <span className="font-body font-bold text-[11px] md:text-xs tracking-[0.06em] text-[#855912]">
                   {beat.letter}
                 </span>
@@ -818,16 +817,16 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         <div className="gate-beat-6 opacity-0 absolute inset-0 bg-canvas flex items-center justify-center px-5 will-change-transform">
           <div
             aria-hidden="true"
-            className="absolute inset-4 md:inset-8 rounded-3xl border-2 border-ink/10 pointer-events-none"
+            className="absolute inset-4 md:inset-8 rounded-3xl border border-gold/25 pointer-events-none"
           />
 
           <div className="relative z-10 flex flex-col items-center text-center max-w-4xl w-full">
             <div className="relative flex items-center justify-center w-[114px] h-[114px] md:w-[144px] md:h-[144px] mb-3 md:mb-4">
               <div
                 aria-hidden="true"
-                className="gate-climax-ring opacity-0 absolute inset-0 rounded-full border-[3px] border-dashed border-[#c79a45]"
+                className="gate-climax-ring opacity-0 absolute inset-0 rounded-full border-2 border-dashed border-[#c79a45]"
               />
-              <div className="gate-crest-medallion opacity-0 w-[92px] h-[92px] md:w-[116px] md:h-[116px] rounded-full bg-card-bg border-[2.5px] border-ink shadow-[5px_5px_0_#221a14] flex items-center justify-center p-2 will-change-transform">
+              <div className="gate-crest-medallion opacity-0 w-[92px] h-[92px] md:w-[116px] md:h-[116px] rounded-full bg-card-bg border border-gold/50 shadow-[0_14px_34px_rgba(34,26,20,0.12)] flex items-center justify-center p-2 will-change-transform">
                 <div className="relative w-[62px] h-[62px] md:w-[82px] md:h-[82px]">
                   <Image
                     src={logoSrc || '/uploads/school-logo.png'}
@@ -841,7 +840,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               </div>
             </div>
 
-            <div className="gate-eyebrow-motto opacity-0 inline-block bg-[#14532D] border-2 border-ink rounded-full shadow-[4px_4px_0_#221a14] px-4 py-1 md:px-5 md:py-1.5 mb-2.5 md:mb-3 will-change-transform">
+            <div className="gate-eyebrow-motto opacity-0 inline-block bg-[#14532D] border border-gold/40 rounded-full shadow-[0_10px_24px_rgba(20,83,45,0.22)] px-4 py-1 md:px-5 md:py-1.5 mb-2.5 md:mb-3 will-change-transform">
               <span className="font-body font-bold text-[10px] sm:text-xs uppercase tracking-[0.24em] text-card-bg">
                 {eyebrowText}
               </span>
@@ -884,7 +883,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               />
             </svg>
 
-            <div className="gate-meta-pill opacity-0 mt-4 md:mt-5 inline-flex items-center px-4 py-2 md:px-5 md:py-2.5 rounded-full bg-card-bg border-2 border-ink shadow-[4px_4px_0_#221a14] will-change-transform">
+            <div className="gate-meta-pill opacity-0 mt-4 md:mt-5 inline-flex items-center px-4 py-2 md:px-5 md:py-2.5 rounded-full bg-card-bg border border-ink/12 shadow-[0_10px_24px_rgba(34,26,20,0.08)] will-change-transform">
               <span className="font-body font-bold text-[11px] sm:text-xs md:text-[15px] tracking-[0.04em] text-ink">
                 {address} · NPSN {npsn}
               </span>
@@ -895,10 +894,10 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
       {/* ── HUD Sudut Atas Kontras Tinggi Di Atas Semua Scene ── */}
       <div className="gate-hud-top opacity-0 fixed top-4 left-4 right-4 md:top-7 md:left-9 md:right-9 z-30 flex items-center justify-between pointer-events-none">
-        <div className="bg-card-bg border-2 border-ink rounded-full shadow-[3px_3px_0_#221a14] px-3 py-1 md:px-4 md:py-1.5 font-body text-[10px] md:text-xs font-bold uppercase tracking-[0.18em] text-ink">
+        <div className="bg-card-bg/95 border border-ink/15 rounded-full shadow-[0_8px_20px_rgba(34,26,20,0.12)] px-3 py-1 md:px-4 md:py-1.5 font-body text-[10px] md:text-xs font-bold uppercase tracking-[0.18em] text-ink">
           {academicYear}
         </div>
-        <div className="bg-card-bg border-2 border-ink rounded-full shadow-[3px_3px_0_#221a14] px-3 py-1 md:px-4 md:py-1.5 font-body text-[10px] md:text-xs font-bold uppercase tracking-[0.16em] text-[#14532D]">
+        <div className="bg-card-bg/95 border border-ink/15 rounded-full shadow-[0_8px_20px_rgba(34,26,20,0.12)] px-3 py-1 md:px-4 md:py-1.5 font-body text-[10px] md:text-xs font-bold uppercase tracking-[0.16em] text-[#14532D]">
           {regionTag}
         </div>
       </div>
@@ -908,7 +907,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         type="button"
         onClick={skipGate}
         aria-label="Lewati animasi pembuka"
-        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-full bg-card-bg border-2 border-ink text-ink font-body text-xs md:text-sm font-bold tracking-wide cursor-pointer shadow-[4px_4px_0_#221a14] transition-colors duration-200 hover:bg-[#14532D] hover:text-card-bg active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-full bg-card-bg/95 border border-ink/15 text-ink font-body text-xs md:text-sm font-bold tracking-wide cursor-pointer shadow-[0_10px_24px_rgba(34,26,20,0.14)] transition-colors duration-200 hover:bg-[#14532D] hover:text-card-bg hover:border-[#14532D] active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
       >
         Lewati Intro
       </button>
