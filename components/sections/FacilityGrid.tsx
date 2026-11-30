@@ -78,7 +78,7 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas }) => {
             return (
               <div 
                 key={f.id} 
-                className={`fasilitas-item group relative rounded-[2rem] overflow-hidden bg-[#16110d] border border-white/10 hover:border-[#c79a45]/40 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 ease-out ${spanClass}`}
+                className={`fasilitas-item group relative rounded-[2rem] overflow-hidden bg-[#16110d] border border-white/10 hover:border-[#c79a45]/40 hover:shadow-2xl hover:-translate-y-2 transition-[border-color,box-shadow,transform] duration-500 ease-out ${spanClass}`}
               >
                 {/* Top edge light dispersion bar (Hairline Shimmer) */}
                 <div className="absolute inset-x-0 top-0 h-px rounded-t-[2rem] bg-gradient-to-r from-transparent via-white/20 to-transparent z-10 pointer-events-none" />
@@ -88,7 +88,8 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas }) => {
                   src={f.image || '/images/placeholder.jpg'} 
                   alt={f.nama} 
                   fill
-                  className="object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-[1.2s] ease-[cubic-bezier(0.19,1,0.22,1)]"
+                  loading="eager"
+                  className="object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-[opacity,transform] duration-[1.2s] ease-[cubic-bezier(0.19,1,0.22,1)]"
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                 />
                 

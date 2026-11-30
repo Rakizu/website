@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import { Menu, X } from 'lucide-react';
 
@@ -38,10 +39,14 @@ export const Navbar = () => {
   const curtainRef = useRef<SVGSVGElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const isAnimating = useRef(false);
-  const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+
+  const setScrolledAttr = (scrolled: boolean) => {
+    if (!navRef.current) return;
+    navRef.current.dataset.scrolled = scrolled ? 'true' : 'false';
+  };
 
   // Effect untuk mempercepat animasi (skip) saat baru pindah halaman via Navbar
   useEffect(() => {
@@ -63,17 +68,13 @@ export const Navbar = () => {
     const shrinkOffset = 100;
     
     // Check initial scroll state so it doesn't flicker on refresh
-    if (window.scrollY > shrinkOffset) {
-      setIsScrolled(true);
-    } else {
-      setIsScrolled(false);
-    }
+    setScrolledAttr(window.scrollY > shrinkOffset);
 
     ScrollTrigger.create({
       start: `top -${shrinkOffset}`,
       end: "max",
-      onEnter: () => setIsScrolled(true),
-      onLeaveBack: () => setIsScrolled(false),
+      onEnter: () => setScrolledAttr(true),
+      onLeaveBack: () => setScrolledAttr(false),
     });
 
     // Theme switching logic removed for a unified, highly optimized glassmorphism design.
@@ -213,7 +214,7 @@ export const Navbar = () => {
             router.push(href);
           } else if (href === '/' || href === currentPath) {
             window.scrollTo({ top: 0, behavior: 'auto' });
-            setIsScrolled(false);
+            setScrolledAttr(false);
             ScrollTrigger.refresh();
             resetToTopAnimations();
           } else if (target) {
@@ -286,26 +287,18 @@ export const Navbar = () => {
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     if (href === '/') {
-      setIsScrolled(false);
+      setScrolledAttr(false);
     }
     const isRoute = href.startsWith('/') && href !== pathname;
     executeTransition(href, isRoute);
   };
 
-  // Unified Awwwards Glassmorphism Design:
-  // Dark frosted glass ensures white text is always readable, regardless of the page background underneath.
-  const glassBgClass = isScrolled 
-    ? 'bg-[#1A1A2E]/90' // Solid dark blue-ink when scrolled
-    : 'bg-[#1A1A2E]/50'; // Semi-transparent when at top
-
-  // We remove the basic border because the inset box-shadow handles the 3D rim lighting much better!
+  // Unified Awwwards Glassmorphism Design via data-scrolled attribute (zero React re-renders during scroll)
+  const glassBgClass = 'bg-[#1A1A2E]/60 group-data-[scrolled=true]/nav:bg-[#1A1A2E]/90';
   const glassBorderClass = 'border-0';
-  const glassBlurClass = isScrolled ? 'backdrop-blur-md' : 'backdrop-blur-sm';
-  
-  // Ultra-Glassmorphism 3D Layered Shadow (Aikawakenichi Style)
-  const glassShadowClass = isScrolled 
-    ? 'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.5),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.2),inset_0_-2px_4px_rgba(0,0,0,0.4),0_12px_40px_rgba(0,0,0,0.6)]'
-    : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.3),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.3)]';
+  const glassBlurClass = 'backdrop-blur-md';
+  const glassShadowClass =
+    'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.3),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.3)] group-data-[scrolled=true]/nav:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.5),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.2),inset_0_-2px_4px_rgba(0,0,0,0.4),0_12px_40px_rgba(0,0,0,0.6)]';
 
   // Ultra-Glassmorphism for CTA (Deep Sage Green matching ProfilGuru)
   const ctaBgClass = 'bg-[#354711]/90'; // Deep Sage
@@ -317,7 +310,8 @@ export const Navbar = () => {
     <header
       id="global-navbar"
       ref={navRef}
-      className="fixed top-1 left-0 w-full z-[1000] px-[58px] pointer-events-none flex justify-center will-change-transform"
+      data-scrolled="false"
+      className="group/nav fixed top-1 left-0 w-full z-[1000] px-[58px] pointer-events-none flex justify-center will-change-transform"
     >
       {/* Cinematic Liquid Color Cascade (SVG) */}
       <svg 
@@ -362,7 +356,7 @@ export const Navbar = () => {
       >
         {/* LEFT: Standalone Logo */}
         <div className="flex shrink-0 justify-center z-20 pointer-events-none">
-          <a 
+          <Link 
             href="/" 
             onClick={(e) => handleNav(e, '/')}
             className="pointer-events-auto relative flex shrink-0 items-center justify-center transition-all duration-500 hover:scale-105 group"
@@ -370,7 +364,7 @@ export const Navbar = () => {
             {/* Optional subtle glass circle behind logo for readability if needed, but a drop shadow works well */}
             <div className={`absolute inset-0 rounded-full md:hidden ${glassBgClass} ${glassBlurClass} ${glassBorderClass} scale-125 -z-10`} />
             <img src="/logo.png" alt="TJ Logo" className="h-10 md:h-12 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)] group-hover:drop-shadow-[0_0_15px_rgba(199,154,69,0.8)] transition-all" />
-          </a>
+          </Link>
         </div>
 
         {/* CENTER: The Main Glass Navigation Pill */}

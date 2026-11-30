@@ -1,3 +1,7 @@
+'use client';
+
+import { useId } from 'react';
+
 // Subtle geometric Islamic ornament — used as background texture & dividers.
 // Kept low-opacity per PRD (§6: ornament subtle, not dominant).
 
@@ -10,6 +14,8 @@ export function IslamicPattern({
   color?: string;
   opacity?: number;
 }) {
+  const patternId = useId();
+
   return (
     <svg
       className={`absolute inset-0 pointer-events-none ${className}`}
@@ -20,7 +26,7 @@ export function IslamicPattern({
     >
       <defs>
         <pattern
-          id="islamic-star"
+          id={patternId}
           width="56"
           height="56"
           patternUnits="userSpaceOnUse"
@@ -34,7 +40,7 @@ export function IslamicPattern({
           </g>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#islamic-star)" />
+      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
     </svg>
   );
 }

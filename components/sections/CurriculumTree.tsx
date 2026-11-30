@@ -18,19 +18,21 @@ interface KurikulumProps {
 export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
   const container = useRef<HTMLElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
+  const glowPathRef = useRef<SVGPathElement>(null);
 
   useGSAP(() => {
     if (!container.current || !pathRef.current) return;
 
     // Calculate exact path length for drawing animation
     const length = pathRef.current.getTotalLength();
-    gsap.set(pathRef.current, { 
+    const animatedPaths = glowPathRef.current ? [glowPathRef.current, pathRef.current] : [pathRef.current];
+    gsap.set(animatedPaths, { 
       strokeDasharray: length, 
       strokeDashoffset: length 
     });
 
-    // Cinematic drawing of the center wavy line
-    gsap.to(pathRef.current, {
+    // Cinematic drawing of the center wavy line (pure vector glow, zero CSS drop-shadow filter)
+    gsap.to(animatedPaths, {
       strokeDashoffset: 0,
       ease: "power1.inOut",
       scrollTrigger: {
@@ -118,12 +120,21 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
 
         {/* Wavy SVG Line Center */}
         <div className="absolute left-[36px] md:left-1/2 top-56 bottom-0 w-[60px] md:w-[160px] md:-translate-x-1/2 z-0">
-          <svg className="w-full h-full drop-shadow-[0_0_15px_rgba(212,175,55,0.5)]" preserveAspectRatio="none" viewBox="0 0 200 1000">
+          <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 200 1000">
             {/* Faint Background Wave */}
             <path 
               d="M 100 0 C 200 100, 200 200, 100 300 C 0 400, 0 500, 100 600 C 200 700, 200 800, 100 900 C 0 1000, 0 1100, 100 1200"
               stroke="rgba(0,0,0,0.05)"
               strokeWidth="4"
+              fill="none"
+              strokeLinecap="round"
+            />
+            {/* Soft Vector Glow Layer (avoids per-frame CSS filter drop-shadow) */}
+            <path
+              ref={glowPathRef}
+              d="M 100 0 C 200 100, 200 200, 100 300 C 0 400, 0 500, 100 600 C 200 700, 200 800, 100 900 C 0 1000, 0 1100, 100 1200"
+              stroke="rgba(212,175,55,0.22)"
+              strokeWidth="12"
               fill="none"
               strokeLinecap="round"
             />

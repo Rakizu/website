@@ -133,13 +133,12 @@ export const HeroCinematicV2 = () => {
             <div className="overflow-hidden w-full flex justify-center -mt-[6vw] md:-mt-[4vw] z-30">
               <span 
                 ref={textJannah} 
-                className="block font-heading font-bold text-[19vw] md:text-[15vw] leading-[0.85] tracking-[-0.04em] uppercase select-none transform-gpu" 
+                className="block font-heading font-bold text-[19vw] md:text-[15vw] leading-[0.85] tracking-[-0.04em] uppercase select-none transform-gpu will-change-transform" 
                 style={{ 
                   background: 'linear-gradient(135deg, #f5e4a8 0%, #e3c179 30%, #c79a45 65%, #b08935 100%)',
                   WebkitBackgroundClip: 'text',
                   WebkitTextFillColor: 'transparent',
                   backgroundClip: 'text',
-                  filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.8))'
                 }}
               >
                 Jannah
@@ -152,13 +151,14 @@ export const HeroCinematicV2 = () => {
 
       {/* ── FOREGROUND FLOATING IMAGE (Z-20) ── */}
       <div className="absolute top-[55%] md:top-[45%] right-[5%] md:right-[15%] w-[45vw] md:w-[22vw] aspect-[3/4] z-20 pointer-events-none transform-gpu">
-        <div ref={floatImage} className="w-full h-full relative rounded-[2rem] overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.6)] border border-white/10">
+        <div ref={floatImage} className="w-full h-full relative rounded-[2rem] overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.6)] border border-white/10 will-change-transform">
           {/* Subtle light reflection on the card edge */}
           <div className="absolute inset-0 rounded-[2rem] border border-white/20 pointer-events-none z-10" />
           <Image
             src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=800&auto=format&fit=crop"
             alt="Student Excellence"
             fill
+            priority
             className="object-cover sepia-[0.15] hover:scale-105 transition-transform duration-1000 ease-out"
           />
         </div>

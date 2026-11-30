@@ -1,11 +1,24 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useSyncExternalStore } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 
 gsap.registerPlugin(ScrollTrigger);
+
+function subscribePreload(callback: () => void) {
+  window.addEventListener('storage', callback);
+  return () => window.removeEventListener('storage', callback);
+}
+
+function getPreloadSnapshot() {
+  return sessionStorage.getItem('hasPreloaded_v2') === 'true';
+}
+
+function getPreloadServerSnapshot() {
+  return false;
+}
 
 /**
  * GatePageV2 — Cinematic Awwwards-level preloader
@@ -26,18 +39,21 @@ export const GatePageV2 = () => {
   const splitBotRef = useRef<HTMLDivElement>(null);
   const decorLineLeftRef = useRef<HTMLDivElement>(null);
   const decorLineRightRef = useRef<HTMLDivElement>(null);
-  const [isCompleted, setIsCompleted] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return sessionStorage.getItem('hasPreloaded_v2') === 'true';
-    }
-    return false;
-  });
+  const alreadyPreloaded = useSyncExternalStore(
+    subscribePreload,
+    getPreloadSnapshot,
+    getPreloadServerSnapshot
+  );
+  const [completedNow, setCompletedNow] = useState(false);
+  const isCompleted = alreadyPreloaded || completedNow;
 
   useEffect(() => {
     if (isCompleted) return;
     document.body.style.overflow = 'hidden';
+    (window as unknown as { __lenis?: { stop: () => void; start: () => void } }).__lenis?.stop();
     return () => {
       document.body.style.overflow = '';
+      (window as unknown as { __lenis?: { stop: () => void; start: () => void } }).__lenis?.start();
     };
   }, [isCompleted]);
 
@@ -82,9 +98,12 @@ export const GatePageV2 = () => {
       onComplete: () => {
         sessionStorage.setItem('hasPreloaded_v2', 'true');
         document.body.style.overflow = '';
-        setIsCompleted(true);
+        setCompletedNow(true);
         requestAnimationFrame(() => {
           ScrollTrigger.refresh();
+          const lenis = (window as unknown as { __lenis?: { start: () => void; resize: () => void } }).__lenis;
+          lenis?.resize();
+          lenis?.start();
         });
       }
     });

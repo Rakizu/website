@@ -37,9 +37,9 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
     const isMobile = window.innerWidth < 768;
     const cards = cardRefs.current.filter(Boolean) as HTMLElement[];
     
-    // Setup Awal: Kartu pertama ada di tengah (0%), sisanya bersembunyi di bawah (100%)
+    // Setup Awal: Kartu pertama ada di tengah (0%), sisanya bersembunyi di bawah (100%, autoAlpha: 0 agar tidak membebani GPU sebelum muncul)
     cards.forEach((card, i) => {
-      if (i !== 0) gsap.set(card, { yPercent: 100 });
+      if (i !== 0) gsap.set(card, { yPercent: 100, autoAlpha: 0 });
       gsap.set(card, { zIndex: i + 1 }); // Menjamin kartu baru selalu menimpa kartu lama
     });
 
@@ -128,7 +128,7 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
             className="absolute top-0 left-0 w-full h-full flex flex-col items-center justify-center pt-24 pb-6 px-4 md:pt-32 md:pb-12 md:px-8 origin-top will-change-transform transform-gpu"
           >
             {/* Double-Bezel Massive Card */}
-            <div className="group/card w-full max-w-[1400px] h-full rounded-[2rem] md:rounded-[2.5rem] p-[1px] bg-gradient-to-b from-white/10 via-transparent to-transparent hover:from-gold-300/40 hover:via-white/5 hover:to-transparent transition-all duration-700 shadow-xl relative flex-1">
+            <div className="group/card w-full max-w-[1400px] h-full rounded-[2rem] md:rounded-[2.5rem] p-[1px] bg-gradient-to-b from-white/10 via-transparent to-transparent hover:from-gold-300/40 hover:via-white/5 hover:to-transparent transition-colors duration-700 shadow-xl relative flex-1">
               
               {/* Inner Core */}
               <div className="relative w-full h-full rounded-[calc(2rem-1px)] md:rounded-[calc(2.5rem-1px)] overflow-hidden group bg-charcoal-ink transform-gpu backface-hidden">
@@ -140,6 +140,7 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
                      alt={p.nama}
                      fill
                      quality={75}
+                     loading="eager"
                      priority={i === 0}
                      className="object-cover group-hover:scale-110 transition-transform duration-[2s] ease-fluid will-change-transform transform-gpu backface-hidden"
                      sizes="(max-width: 1400px) 100vw, 1400px"

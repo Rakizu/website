@@ -128,11 +128,15 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
 
                 {/* Thumbnail */}
                 <div className="md:col-span-3 aspect-[16/9] md:aspect-[4/3] overflow-hidden rounded-xl group-hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)] transition-shadow duration-700">
-                  <img
-                    src={a.image}
-                    alt={a.judul}
-                    className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700 ease-[cubic-bezier(0.19,1,0.22,1)]"
-                  />
+                  <div className="w-full h-full group-hover:scale-105 transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform">
+                    <img
+                      src={a.image}
+                      alt={a.judul}
+                      loading="eager"
+                      decoding="async"
+                      className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-[filter] duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform"
+                    />
+                  </div>
                 </div>
               </article>
             </a>

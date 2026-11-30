@@ -100,7 +100,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
         showCover: true,
         mobileScrollSupport: false,
         drawShadow: true,
-        flippingTime: 1500,
+        flippingTime: 900,
         usePortrait: false,
         startZIndex: 0,
         autoSize: false,
@@ -137,13 +137,16 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
 
     // ─── Awwwards Polish: GPU-Accelerated Section-Scoped Glow & 3D Tilt ───
     if (glowRef.current) {
-      gsap.set(glowRef.current, { xPercent: -50, yPercent: -50, force3D: true });
+      gsap.set(glowRef.current, { xPercent: -50, yPercent: -50, opacity: 0, force3D: true });
     }
     const glowXTo = glowRef.current
       ? gsap.quickTo(glowRef.current, 'x', { duration: 0.45, ease: 'power3.out' })
       : null;
     const glowYTo = glowRef.current
       ? gsap.quickTo(glowRef.current, 'y', { duration: 0.45, ease: 'power3.out' })
+      : null;
+    const glowOpacityTo = glowRef.current
+      ? gsap.quickTo(glowRef.current, 'opacity', { duration: 0.35, ease: 'power2.out' })
       : null;
     const tiltXTo = bookContainerRef.current
       ? gsap.quickTo(bookContainerRef.current, 'rotationX', { duration: 0.6, ease: 'power2.out' })
@@ -160,6 +163,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
       if (e.pointerType === 'touch') return;
       lastClientX = e.clientX;
       lastClientY = e.clientY;
+      glowOpacityTo?.(1);
       if (rafId !== null) return;
       rafId = requestAnimationFrame(() => {
         const rect = section.getBoundingClientRect();
@@ -180,6 +184,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
     };
 
     const handlePointerLeave = () => {
+      glowOpacityTo?.(0);
       tiltXTo?.(0);
       tiltYTo?.(0);
     };
@@ -319,7 +324,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                     <div className="absolute inset-0 rounded-full border-dashed border-[2px] border-[#D4AF37]/40 animate-[spin_30s_linear_infinite]" />
                     <div className="absolute inset-2 rounded-full border border-[#D4AF37]/20" />
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <Image src="/stempel.png" alt="Seal" width={80} height={80} className="object-contain opacity-90 drop-shadow-[0_0_15px_rgba(212,175,55,0.4)]" />
+                      <Image src="/stempel.png" alt="Seal" width={80} height={80} loading="eager" className="object-contain opacity-90 drop-shadow-[0_0_15px_rgba(212,175,55,0.4)]" />
                     </div>
                   </div>
                   
@@ -349,7 +354,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                     <FourCorners size="w-8 h-8" />
                     <div className="absolute inset-6 overflow-hidden bg-[#1A120B] rounded-sm">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.image} alt={item.nama} className="absolute inset-0 w-full h-full object-cover opacity-95 contrast-[1.05] sepia-[0.1]" loading="lazy" />
+                      <img src={item.image} alt={item.nama} className="absolute inset-0 w-full h-full object-cover opacity-95 contrast-[1.05] sepia-[0.1]" loading="eager" decoding="async" />
                       
                       {/* Soft vintage vignette */}
                       <div className="absolute inset-0 shadow-[inset_0_0_40px_rgba(26,18,11,0.5)] pointer-events-none" />
@@ -388,7 +393,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                       </blockquote>
                       <div className="mt-6 flex items-center gap-2 opacity-20">
                         <div className="relative w-7 h-7">
-                          <Image src="/stempel.png" alt="seal" fill className="object-contain" />
+                          <Image src="/stempel.png" alt="seal" fill loading="eager" className="object-contain" />
                         </div>
                         <div className="h-px flex-1 bg-[#B8860B]/20" />
                       </div>

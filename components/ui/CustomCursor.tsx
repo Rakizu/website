@@ -39,6 +39,7 @@ export const CustomCursor = () => {
   const ringTrackerRef = useRef<HTMLDivElement>(null);
   const coreVisualRef = useRef<HTMLDivElement>(null);
   const ringVisualRef = useRef<HTMLDivElement>(null);
+  const ringHoverFillRef = useRef<HTMLDivElement>(null);
   const badgeVisualRef = useRef<HTMLDivElement>(null);
   const badgeTextRef = useRef<HTMLSpanElement>(null);
 
@@ -59,6 +60,7 @@ export const CustomCursor = () => {
         !ringTrackerRef.current ||
         !coreVisualRef.current ||
         !ringVisualRef.current ||
+        !ringHoverFillRef.current ||
         !badgeVisualRef.current
       ) {
         return;
@@ -68,6 +70,7 @@ export const CustomCursor = () => {
       const ringTracker = ringTrackerRef.current;
       const coreVisual = coreVisualRef.current;
       const ringVisual = ringVisualRef.current;
+      const ringHoverFill = ringHoverFillRef.current;
       const badgeVisual = badgeVisualRef.current;
       const badgeText = badgeTextRef.current;
 
@@ -83,7 +86,8 @@ export const CustomCursor = () => {
         force3D: true,
       });
       gsap.set(coreVisual, { scale: 1, force3D: true });
-      gsap.set(ringVisual, { scale: 1, opacity: 1, force3D: true });
+      gsap.set(ringVisual, { scale: 1, opacity: 0.85, force3D: true });
+      gsap.set(ringHoverFill, { opacity: 0, force3D: true });
       gsap.set(badgeVisual, { scale: 0.55, opacity: 0, force3D: true });
 
       const setCoreX = gsap.quickSetter(coreTracker, 'x', 'px');
@@ -97,6 +101,7 @@ export const CustomCursor = () => {
 
       let hasMoved = false;
       let isVisible = false;
+      let isSettled = true;
       let currentMode: CursorMode = 'default';
       let isPressed = false;
 
@@ -105,7 +110,7 @@ export const CustomCursor = () => {
         isVisible = true;
         gsap.to([coreTracker, ringTracker], {
           opacity: 1,
-          duration: 0.22,
+          duration: 0.2,
           ease: 'power2.out',
           overwrite: 'auto',
         });
@@ -116,12 +121,13 @@ export const CustomCursor = () => {
         isVisible = false;
         gsap.to([coreTracker, ringTracker], {
           opacity: 0,
-          duration: 0.18,
+          duration: 0.16,
           ease: 'power2.out',
           overwrite: 'auto',
         });
       };
 
+      // Pure transform + opacity GPU morphing (zero layout/paint tweens)
       const applyVisualState = (mode: CursorMode, pressed: boolean) => {
         const pressScale = pressed ? 0.84 : 1;
 
@@ -132,21 +138,27 @@ export const CustomCursor = () => {
           gsap.to(coreVisual, {
             scale: 0,
             opacity: 0,
-            duration: 0.2,
+            duration: 0.18,
             ease: 'power3.out',
             overwrite: 'auto',
           });
           gsap.to(ringVisual, {
             scale: 0.65,
             opacity: 0,
-            duration: 0.22,
+            duration: 0.2,
             ease: 'power3.out',
+            overwrite: 'auto',
+          });
+          gsap.to(ringHoverFill, {
+            opacity: 0,
+            duration: 0.16,
+            ease: 'power2.out',
             overwrite: 'auto',
           });
           gsap.to(badgeVisual, {
             scale: 1 * pressScale,
             opacity: 1,
-            duration: 0.34,
+            duration: 0.3,
             ease: 'expo.out',
             overwrite: 'auto',
           });
@@ -157,50 +169,57 @@ export const CustomCursor = () => {
           gsap.to(coreVisual, {
             scale: 0.72 * pressScale,
             opacity: 1,
-            duration: 0.24,
+            duration: 0.22,
             ease: 'power3.out',
             overwrite: 'auto',
           });
           gsap.to(ringVisual, {
             scale: 1.52 * pressScale,
             opacity: 1,
-            backgroundColor: 'rgba(199, 154, 69, 0.14)',
-            borderColor: 'rgba(199, 154, 69, 0.75)',
-            duration: 0.32,
+            duration: 0.28,
             ease: 'expo.out',
+            overwrite: 'auto',
+          });
+          gsap.to(ringHoverFill, {
+            opacity: 1,
+            duration: 0.22,
+            ease: 'power2.out',
             overwrite: 'auto',
           });
           gsap.to(badgeVisual, {
             scale: 0.55,
             opacity: 0,
-            duration: 0.2,
+            duration: 0.18,
             ease: 'power2.out',
             overwrite: 'auto',
           });
           return;
         }
 
-        // Default precision mode
         gsap.to(coreVisual, {
           scale: 1 * pressScale,
           opacity: 1,
-          duration: 0.24,
+          duration: 0.22,
           ease: 'power3.out',
           overwrite: 'auto',
         });
         gsap.to(ringVisual, {
           scale: 1 * pressScale,
           opacity: 0.85,
-          backgroundColor: 'rgba(199, 154, 69, 0)',
-          borderColor: 'rgba(199, 154, 69, 0.45)',
-          duration: 0.32,
+          duration: 0.28,
           ease: 'expo.out',
+          overwrite: 'auto',
+        });
+        gsap.to(ringHoverFill, {
+          opacity: 0,
+          duration: 0.2,
+          ease: 'power2.out',
           overwrite: 'auto',
         });
         gsap.to(badgeVisual, {
           scale: 0.55,
           opacity: 0,
-          duration: 0.18,
+          duration: 0.16,
           ease: 'power2.out',
           overwrite: 'auto',
         });
@@ -215,15 +234,15 @@ export const CustomCursor = () => {
       };
 
       const tick = (_time: number, deltaTime: number) => {
-        if (!hasMoved || !isVisible) return;
+        if (!hasMoved || !isVisible || isSettled) return;
 
         if (reducedMotion) {
           core.x = target.x;
           core.y = target.y;
           ring.x = target.x;
           ring.y = target.y;
+          isSettled = true;
         } else {
-          // Frame-rate independent exponential smoothing (identical feel at 60Hz, 120Hz ProMotion, 144Hz+)
           const dt = Math.min(deltaTime / 1000, 0.05);
           const coreAlpha = 1 - Math.exp(-48 * dt);
           const ringAlpha = 1 - Math.exp(-18 * dt);
@@ -233,10 +252,22 @@ export const CustomCursor = () => {
           ring.x += (target.x - ring.x) * ringAlpha;
           ring.y += (target.y - ring.y) * ringAlpha;
 
-          if (Math.abs(target.x - core.x) < 0.01) core.x = target.x;
-          if (Math.abs(target.y - core.y) < 0.01) core.y = target.y;
-          if (Math.abs(target.x - ring.x) < 0.01) ring.x = target.x;
-          if (Math.abs(target.y - ring.y) < 0.01) ring.y = target.y;
+          const coreDone =
+            Math.abs(target.x - core.x) < 0.05 && Math.abs(target.y - core.y) < 0.05;
+          const ringDone =
+            Math.abs(target.x - ring.x) < 0.05 && Math.abs(target.y - ring.y) < 0.05;
+
+          if (coreDone) {
+            core.x = target.x;
+            core.y = target.y;
+          }
+          if (ringDone) {
+            ring.x = target.x;
+            ring.y = target.y;
+          }
+          if (coreDone && ringDone) {
+            isSettled = true;
+          }
         }
 
         setCoreX(core.x);
@@ -252,6 +283,7 @@ export const CustomCursor = () => {
 
         target.x = e.clientX;
         target.y = e.clientY;
+        isSettled = false;
 
         if (!hasMoved) {
           hasMoved = true;
@@ -263,6 +295,7 @@ export const CustomCursor = () => {
           setCoreY(core.y);
           setRingX(ring.x);
           setRingY(ring.y);
+          isSettled = true;
         }
 
         showCursor();
@@ -319,7 +352,7 @@ export const CustomCursor = () => {
 
   return (
     <>
-      {/* Fluid Trailing Halo + Context Pill (Zero CSS transitions on tracker) */}
+      {/* Fluid Trailing Halo + Context Pill */}
       <div
         ref={ringTrackerRef}
         aria-hidden="true"
@@ -327,8 +360,13 @@ export const CustomCursor = () => {
       >
         <div
           ref={ringVisualRef}
-          className="w-9 h-9 rounded-full border border-[#c79a45]/45 will-change-transform"
-        />
+          className="relative w-9 h-9 rounded-full border border-[#c79a45]/45 will-change-transform"
+        >
+          <div
+            ref={ringHoverFillRef}
+            className="absolute inset-0 rounded-full bg-[#c79a45]/15 border border-[#c79a45]/75 will-change-[opacity]"
+          />
+        </div>
         <div
           ref={badgeVisualRef}
           className="absolute w-16 h-16 rounded-full bg-[#c79a45] border border-[#f5e4a8]/60 shadow-[0_6px_24px_rgba(199,154,69,0.4)] flex items-center justify-center will-change-transform"
