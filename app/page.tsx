@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { GatePageV2 } from '@/components/sections/GatePageV2';
+import { getIdentitasData } from '@/lib/cms/identitas';
+import { GatePageV4 } from '@/components/sections/GatePageV4';
 import { HeroCinematicV2 } from '@/components/sections/HeroCinematicV2';
 import { StoryVisionMission } from '@/components/sections/StoryVisionMission';
 import { FacilityGrid } from '@/components/sections/FacilityGrid';
@@ -24,21 +25,54 @@ export const revalidate = 60;
 
 export default function Home() {
   const data = getData();
-  const publishedArticles = (data.artikel || []).filter((a: { status?: string }) => a.status !== 'Draft');
+  const identitas = getIdentitasData();
+  const publishedArticles = (data.artikel || []).filter(
+    (a: { status?: string }) => a.status !== 'Draft'
+  );
+  const { sekolah, targetLulusan } = identitas;
 
   return (
     <main className="bg-canvas-white text-charcoal-ink min-h-screen" data-theme="light">
-      <GatePageV2 />
-      <HeroCinematicV2 />
-      
+      <GatePageV4
+        schoolName={sekolah.nama}
+        eyebrowText={sekolah.eyebrowText}
+        showProgressBar
+        npsn={sekolah.npsn}
+        address={sekolah.alamat}
+        regionTag={sekolah.regionTag}
+        academicYear={`TA ${sekolah.tahunAjaran}`}
+        pillars={targetLulusan}
+        logoSrc={sekolah.logo}
+      />
+      <HeroCinematicV2
+        schoolName={sekolah.nama}
+        academicYear={`TA ${sekolah.tahunAjaran}`}
+        tagline={sekolah.tagline}
+        npsn={sekolah.npsn}
+        jamOperasional={sekolah.jamOperasional}
+        kuota={sekolah.kuota}
+        regionTag={sekolah.regionTag}
+        heroImage={sekolah.heroImage}
+        heroAlt={sekolah.heroAlt}
+        targetLulusan={targetLulusan}
+      />
+
       {/* 1. TENTANG KAMI (Profil) */}
       <StoryVisionMission />
       <EditorialTeachers guru={data.guru} />
 
       {/* 2. PROGRAM */}
       <CurriculumTree kurikulum={data.kurikulum} />
-      <EkskulAkademik programs={data.ekskul.filter((e: { kategori: string }) => e.kategori === 'Akademik')} />
-      <EkskulNonAkademik ekskul={data.ekskul.filter((e: { kategori: string }) => e.kategori === 'Non-Akademik')} />
+      <EkskulAkademik
+        programs={data.ekskul.filter(
+          (e: { kategori: string }) => e.kategori === 'Akademik'
+        )}
+      />
+      <EkskulNonAkademik
+        ekskul={data.ekskul.filter(
+          (e: { kategori: string }) => e.kategori === 'Non-Akademik'
+        )}
+      />
 
       {/* 3. FASILITAS */}
       <FacilityGrid fasilitas={data.fasilitas} />

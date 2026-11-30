@@ -1,5 +1,6 @@
 import React from 'react';
 import { cookies } from 'next/headers';
+import { AdminHeaderNav } from '@/components/admin/AdminHeaderNav';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
@@ -13,70 +14,69 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <style>{`
         footer, nav.fixed { display: none !important; }
       `}</style>
-      
-      {/* Premium SaaS Enterprise Ribbon */}
-      <header id="admin-global-header" className="sticky top-0 w-full px-3 md:px-6 py-2.5 md:py-3 bg-white/80 backdrop-blur-xl border-b border-slate-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] flex justify-between items-center z-50">
-        <div className="flex items-center gap-2 md:gap-5">
-          {/* Studio Badge */}
-          <div className="flex items-center gap-2 md:gap-3 pr-2 md:pr-5 md:border-r border-slate-200/60">
-            <div className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-tr from-slate-900 to-slate-800 flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.15)] ring-1 ring-slate-900/10">
-              <span className="font-heading font-bold text-[10px] md:text-xs text-white tracking-widest leading-none">TJ</span>
+
+      {/* Clean Enterprise SaaS Ribbon */}
+      <header
+        id="admin-global-header"
+        className="sticky top-0 w-full px-3 sm:px-5 lg:px-6 py-2.5 bg-white border-b border-slate-200 shadow-[0_4px_20px_rgba(15,23,42,0.03)] z-50"
+      >
+        <div className="max-w-[1400px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+          <div className="flex items-center justify-between lg:justify-start gap-3">
+            <div className="flex items-center gap-2.5 md:gap-4">
+              {/* Studio Badge */}
+              <div className="flex items-center gap-2 pr-2.5 md:pr-4 border-r border-slate-200">
+                <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center shadow-sm">
+                  <span className="font-heading font-bold text-xs text-white tracking-widest leading-none">
+                    TJ
+                  </span>
+                </div>
+                <span className="font-sans font-bold text-sm tracking-tight text-slate-900">
+                  Studio
+                </span>
+              </div>
+
+              {/* Role Indicator */}
+              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full">
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isWriter ? 'bg-blue-600' : 'bg-emerald-600'
+                  }`}
+                />
+                <span className="text-[11px] font-semibold text-slate-700 tracking-wide">
+                  {role}
+                </span>
+              </div>
             </div>
-            <span className="font-sans font-bold text-xs md:text-sm tracking-tight text-slate-800 hidden sm:block">Studio</span>
+
+            <form action="/api/auth/logout" method="POST" className="m-0 p-0 lg:hidden">
+              <button
+                type="submit"
+                className="min-h-[44px] px-4 rounded-full text-xs font-bold text-slate-700 border border-slate-200 hover:text-white hover:bg-red-600 hover:border-red-600 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              >
+                Keluar
+              </button>
+            </form>
           </div>
 
-          {/* Role Indicator */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-2 md:px-2.5 py-1 rounded-full shadow-sm">
-            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isWriter ? 'bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.6)]' : 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]'}`} />
-            <span className="text-[9px] md:text-[10px] font-semibold text-slate-600 uppercase tracking-widest hidden sm:block">{role}</span>
+          <div className="flex items-center justify-end gap-2 lg:gap-3 min-w-0">
+            <AdminHeaderNav />
+
+            <div className="w-px h-5 bg-slate-200 hidden lg:block" aria-hidden="true" />
+            <form action="/api/auth/logout" method="POST" className="m-0 p-0 hidden lg:block">
+              <button
+                type="submit"
+                className="min-h-[44px] px-4 rounded-full text-xs font-bold text-slate-700 border border-slate-200 hover:text-white hover:bg-red-600 hover:border-red-600 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              >
+                Keluar
+              </button>
+            </form>
           </div>
         </div>
-        
-        <nav className="flex items-center gap-1 md:gap-2">
-          <a 
-            href="/admin/artikel" 
-            className="px-3 md:px-5 py-1.5 md:py-2 rounded-full text-[9px] md:text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all tracking-widest uppercase"
-          >
-            Artikel
-          </a>
-          <a 
-            href="/admin/ekskul" 
-            className="px-3 md:px-5 py-1.5 md:py-2 rounded-full text-[9px] md:text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all tracking-widest uppercase"
-          >
-            Ekskul
-          </a>
-          <a 
-            href="/admin/prestasi" 
-            className="px-3 md:px-5 py-1.5 md:py-2 rounded-full text-[9px] md:text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all tracking-widest uppercase"
-          >
-            Prestasi
-          </a>
-          <a 
-            href="/admin/guru" 
-            className="px-3 md:px-5 py-1.5 md:py-2 rounded-full text-[9px] md:text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all tracking-widest uppercase"
-          >
-            Pendidik
-          </a>
-          <a 
-            href="/admin/fasilitas" 
-            className="px-3 md:px-5 py-1.5 md:py-2 rounded-full text-[9px] md:text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all tracking-widest uppercase"
-          >
-            Fasilitas
-          </a>
-          <div className="w-px h-3 md:h-4 bg-slate-200 mx-1 md:mx-2 hidden sm:block" />
-          <form action="/api/auth/logout" method="POST" className="m-0 p-0">
-            <button 
-              type="submit" 
-              className="px-3 md:px-5 py-1.5 md:py-2 rounded-full text-[9px] md:text-[11px] font-bold text-slate-500 hover:text-white hover:bg-red-500 transition-all tracking-widest uppercase shadow-sm"
-            >
-              Log Out
-            </button>
-          </form>
-        </nav>
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col relative w-full z-10 selection:bg-slate-200 selection:text-slate-900">
+      <main className="flex-1 flex flex-col relative w-full z-10 selection:bg-blue-100 selection:text-slate-900">
         {children}
       </main>
     </div>

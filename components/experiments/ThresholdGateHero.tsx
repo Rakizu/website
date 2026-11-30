@@ -117,7 +117,7 @@ export function ThresholdGateHero() {
           <section ref={heroRef} className="relative grid min-h-[100dvh] overflow-hidden bg-[#071011] lg:grid-cols-[1.08fr_0.92fr]">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_14%,rgba(215,180,109,0.16),transparent_22%),linear-gradient(90deg,#071011_8%,rgba(7,16,17,0.7)_46%,rgba(7,16,17,0.04)_100%)] lg:z-10" />
             <div className="threshold-hero-image absolute inset-y-0 right-0 w-full origin-center lg:w-[60%]">
-              <Image src="/test-assets/threshold-hero-v1.png" alt="Murid berjalan menuju area belajar sekolah pada pagi hari" fill priority sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover" />
+              <Image src="/uploads/hero-courtyard-v1.png" alt="Murid berjalan menuju area belajar sekolah pada pagi hari" fill priority sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#071011] via-transparent to-[#071011]/20 lg:bg-gradient-to-r lg:from-[#071011] lg:via-transparent lg:to-transparent" />
             </div>
 

@@ -18,7 +18,19 @@ const navLinks = [
   { label: 'Alumni', href: '#alumni' },
   { label: 'Artikel', href: '#artikel' },
 ];
-export const Footer = () => {
+export interface FooterProps {
+  schoolName?: string;
+  tagline?: string;
+  npsn?: string;
+  address?: string;
+}
+
+export const Footer = ({
+  schoolName = 'SMPIT Thoriqul Jannah',
+  tagline = 'Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi.',
+  npsn = '70054289',
+  address = 'Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615',
+}: FooterProps) => {
   const container = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const isCompact = pathname?.startsWith('/artikel');
@@ -63,14 +75,14 @@ export const Footer = () => {
         <div className={`flex flex-col md:flex-row justify-between w-full ${isCompact ? 'mt-4' : 'mt-12 pt-16 border-t border-white/10'} gap-16 md:gap-12 text-left`}>
           
           <div className="max-w-sm">
-            <div className="font-heading font-bold text-3xl mb-6 text-white tracking-tight">SMPIT Thoriqul Jannah</div>
+            <div className="font-heading font-bold text-3xl mb-6 text-white tracking-tight">{schoolName}</div>
             <p className="text-muted-steel leading-relaxed mb-8 text-lg font-body max-w-[35ch]">
-              Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi. Sebuah langkah nyata untuk masa depan.
+              {tagline} Sebuah langkah nyata untuk masa depan.
             </p>
             <div className="inline-flex items-center gap-3 bg-white/5 border border-white/10 px-4 py-2 rounded-full">
               <span className="w-2 h-2 rounded-full bg-accent-gold animate-pulse" />
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
-                NPSN: 69947963
+                NPSN: {npsn}
               </span>
             </div>
           </div>
@@ -104,7 +116,7 @@ export const Footer = () => {
               <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-white/40">Kontak & Lokasi</h4>
               <div className="flex flex-col gap-5 text-muted-steel max-w-[250px] font-body text-base">
                 <p className="leading-relaxed">
-                  Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615
+                  {address}
                 </p>
                 <a href="mailto:admin@thoriquljannah.sch.id" className="hover:text-accent-gold transition-colors mt-2 inline-flex items-center gap-3 group">
                   <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-accent-gold/20 transition-colors duration-500">
@@ -120,7 +132,7 @@ export const Footer = () => {
         </div>
 
         <div className="w-full flex flex-col md:flex-row items-center justify-between mt-24 pt-8 border-t border-white/5 text-sm text-white/40 font-body">
-          <p>&copy; {new Date().getFullYear()} SMPIT Thoriqul Jannah. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} {schoolName}. All rights reserved.</p>
           <div className="flex gap-8 mt-6 md:mt-0">
             <a href="#" className="hover:text-white transition-colors relative after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-1 after:h-1 after:bg-white/20 after:rounded-full">Kebijakan Privasi</a>
             <a href="#" className="hover:text-white transition-colors">Syarat & Ketentuan</a>

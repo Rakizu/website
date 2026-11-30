@@ -542,7 +542,7 @@ export function HollywoodGateV3() {
         {/* Layer 1: Background Visual with Controlled Vignette */}
         <div className="hero-visual-layer absolute inset-y-0 right-0 w-full lg:w-[60%] h-full pointer-events-none will-change-transform">
           <Image 
-            src="/test-assets/threshold-hero-v1.png"
+            src="/uploads/hero-courtyard-v1.png"
             alt="Santri SMPIT Thoriqul Jannah menggapai masa depan beradab"
             fill
             priority

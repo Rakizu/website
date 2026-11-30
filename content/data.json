@@ -1,32 +1,50 @@
 {
   "sekolah": {
     "nama": "SMPIT Thoriqul Jannah",
+    "npsn": "70054289",
     "alamat": "Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615",
     "jamOperasional": "Full Day School, 07.30 – 16.30",
     "tagline": "Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi",
     "tahunAjaran": "2026/2027",
-    "kuota": 60
+    "kuota": 60,
+    "eyebrowText": "MEMBANGUN GENERASI",
+    "regionTag": "Sulawesi Selatan",
+    "heroImage": "/uploads/hero-courtyard-v1.png",
+    "heroAlt": "Siswa SMPIT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah",
+    "logo": "/uploads/school-logo.png"
   },
   "targetLulusan": [
     {
       "id": "sholeh",
       "judul": "Sholeh",
-      "deskripsi": "Memiliki aqidah yang lurus, tertib melaksanakan ibadah wajib dan sunnah, serta memiliki hafalan Al-Qur'an sesuai target."
+      "tag": "01 · AKHLAK MULIA",
+      "deskripsi": "Memiliki aqidah yang lurus, tertib melaksanakan ibadah wajib dan sunnah, serta memiliki hafalan Al-Qur'an sesuai target.",
+      "image": "/uploads/pillar-sholeh.webp",
+      "alt": "Siswa perwakilan motto Sholeh SMPIT Thoriqul Jannah"
     },
     {
       "id": "mandiri",
       "judul": "Mandiri",
-      "deskripsi": "Memiliki kecakapan hidup (life skill), disiplin waktu, dan kemampuan melayani diri sendiri dalam aktivitas harian."
+      "tag": "02 · TANGGUH & DISIPLIN",
+      "deskripsi": "Memiliki kecakapan hidup (life skill), disiplin waktu, dan kemampuan melayani diri sendiri dalam aktivitas harian.",
+      "image": "/uploads/pillar-mandiri.webp",
+      "alt": "Siswi perwakilan motto Mandiri SMPIT Thoriqul Jannah"
     },
     {
       "id": "kreatif",
       "judul": "Kreatif",
-      "deskripsi": "Mampu mengembangkan potensi, berpikir kritis, dan menghasilkan karya inovatif baik akademik maupun non-akademik."
+      "tag": "03 · INOVATIF BERKARYA",
+      "deskripsi": "Mampu mengembangkan potensi, berpikir kritis, dan menghasilkan karya inovatif baik akademik maupun non-akademik.",
+      "image": "/uploads/pillar-kreatif.webp",
+      "alt": "Siswa perwakilan motto Kreatif SMPIT Thoriqul Jannah"
     },
     {
       "id": "berprestasi",
       "judul": "Berprestasi",
-      "deskripsi": "Mampu mencapai standar kompetensi nasional dan siap berkompetisi untuk meraih prestasi terbaik."
+      "tag": "04 · JUARA BERDAMPAK",
+      "deskripsi": "Mampu mencapai standar kompetensi nasional dan siap berkompetisi untuk meraih prestasi terbaik.",
+      "image": "/uploads/pillar-berprestasi.webp",
+      "alt": "Siswi perwakilan motto Berprestasi SMPIT Thoriqul Jannah"
     }
   ],
   "kurikulum": {

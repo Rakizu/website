@@ -6,6 +6,7 @@ import { Footer } from '@/components/layout/Footer';
 import { SmoothScroll } from '@/components/layout/SmoothScroll';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import { CustomCursor } from '@/components/ui/CustomCursor';
+import { getIdentitasData } from '@/lib/cms/identitas';
 
 const plusJakartaSans = Plus_Jakarta_Sans({ 
   subsets: ['latin'],
@@ -36,6 +37,8 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { sekolah } = getIdentitasData();
+
   return (
     <html lang="id" className={`${plusJakartaSans.variable} ${outfit.variable} ${lora.variable}`}>
       <body className="antialiased selection:bg-accent-gold selection:text-white relative">
@@ -44,10 +47,15 @@ export default function RootLayout({
         </div>
         <div className="relative z-10">
           <CustomCursor />
-          <Navbar />
+          <Navbar logoSrc={sekolah.logo} schoolName={sekolah.nama} />
           <SmoothScroll />
           {children}
-          <Footer />
+          <Footer
+            schoolName={sekolah.nama}
+            tagline={sekolah.tagline}
+            npsn={sekolah.npsn}
+            address={sekolah.alamat}
+          />
         </div>
       </body>
     </html>
