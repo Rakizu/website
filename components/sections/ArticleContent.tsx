@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -24,43 +24,62 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
   const progressRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || !progressRef.current) return;
 
-    // Reading Progress Bar Animation
-    if (progressRef.current) {
-      gsap.to(progressRef.current, {
-        scaleX: 1,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: true,
-        },
-      });
-    }
-
-    // Scroll Reveal for Paragraphs
-    const paragraphs = containerRef.current.querySelectorAll('.reveal-p');
-    
-    paragraphs.forEach((p) => {
-      gsap.fromTo(
-        p,
-        { y: 30, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 1.2,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: p,
-            start: 'top 85%',
-            once: true,
-          },
-        }
-      );
+    // Single lightweight ScrollTrigger for top reading progress indicator
+    gsap.to(progressRef.current, {
+      scaleX: 1,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: containerRef.current,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: true,
+      },
     });
   }, { scope: containerRef });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const blocks = Array.from(container.querySelectorAll<HTMLElement>('.reveal-p'));
+    const hiddenBlocks: HTMLElement[] = [];
+
+    blocks.forEach((block, index) => {
+      if (index === 0) return; // Opening Drop Cap paragraph stays visible cleanly
+      const rect = block.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.92) {
+        block.style.opacity = '0';
+        block.style.transform = 'translate3d(0, 18px, 0)';
+        block.style.transition = 'opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)';
+        hiddenBlocks.push(block);
+      }
+    });
+
+    if (hiddenBlocks.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target as HTMLElement;
+          el.style.opacity = '1';
+          el.style.transform = 'translate3d(0, 0, 0)';
+          observer.unobserve(el);
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -32px 0px' }
+    );
+
+    hiddenBlocks.forEach((el) => observer.observe(el));
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   // Helper to parse inline styles (bold, italic, clean HTML)
   const parseInlineStyles = (raw: string): string => {
@@ -150,6 +169,8 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
                   <img 
                     src={srcUrl} 
                     alt={altText || 'Gambar artikel'} 
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>

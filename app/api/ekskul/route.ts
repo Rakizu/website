@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { requireSessionRole } from '@/lib/auth/session';
 
 const dataFilePath = path.join(process.cwd(), 'content', 'data.json');
 
@@ -27,6 +28,9 @@ export async function GET() {
 // POST new ekskul
 export async function POST(request: Request) {
   try {
+    const auth = await requireSessionRole(['publisher']);
+    if (!auth.ok) return auth.response;
+
     const body = await request.json();
     const data = await readData();
     

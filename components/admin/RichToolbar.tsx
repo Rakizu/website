@@ -282,10 +282,10 @@ export function RichToolbar({
             onMouseDown={(e) => {
               e.preventDefault();
               if (isVisualMode) {
-                const quoteHtml = `<blockquote class="my-6 p-5 border-l-4 border-[#C79A45] bg-[#C79A45]/10 rounded-r-2xl italic font-serif text-[#2a201a]">“Tuliskan hadits, ayat, atau kutipan mutiara hikmah di sini...”<br><small class="font-sans font-semibold text-xs text-[#C79A45]">— (Nama Perawi / Tokoh)</small></blockquote><p><br></p>`;
+                const quoteHtml = `<blockquote class="my-6 p-5 border-l-4 border-[#C79A45] bg-[#C79A45]/10 rounded-r-2xl italic font-serif text-[#091229]">“Tuliskan hadits, ayat, atau kutipan mutiara hikmah di sini...”<br><small class="font-sans font-semibold text-xs text-[#8C6419]">- (Nama Perawi / Tokoh)</small></blockquote><p><br></p>`;
                 insertHtmlSnippet(quoteHtml);
               } else {
-                applyMarkdownFormatting('\n\n> “', '”\n> — *(Perawi / Tokoh)*\n\n', 'Tuliskan hadits, ayat, atau kutipan mutiara hikmah di sini...');
+                applyMarkdownFormatting('\n\n> “', '”\n> - *(Perawi / Tokoh)*\n\n', 'Tuliskan hadits, ayat, atau kutipan mutiara hikmah di sini...');
               }
             }}
             className="px-2.5 py-1.5 rounded-xl hover:bg-amber-50 text-amber-700 bg-amber-50/60 border border-amber-200/80 transition-all flex items-center gap-1 cursor-pointer"
@@ -300,16 +300,16 @@ export function RichToolbar({
             onMouseDown={(e) => {
               e.preventDefault();
               if (isVisualMode) {
-                const hikmahHtml = `<div class="my-6 p-5 border-l-4 border-[#6B8E23] bg-[#6B8E23]/10 rounded-r-2xl font-sans text-[#2a201a]"><div class="font-bold text-xs uppercase tracking-wider text-[#6B8E23] mb-1">💡 Mutiara Hikmah</div><div>Adab mendahului ilmu, dan keikhlasan menyempurnakan amal kebaikan.</div></div><p><br></p>`;
+                const hikmahHtml = `<div class="my-6 p-5 border-l-4 border-[#1B45B4] bg-[#1B45B4]/10 rounded-r-2xl font-sans text-[#091229]"><div class="font-bold text-xs uppercase tracking-wider text-[#1B45B4] mb-1">💡 Mutiara Hikmah</div><div>Adab mendahului ilmu, dan keikhlasan menyempurnakan amal kebaikan.</div></div><p><br></p>`;
                 insertHtmlSnippet(hikmahHtml);
               } else {
                 applyMarkdownFormatting('\n\n> 💡 **Mutiara Hikmah:**\n> ', '\n\n', 'Adab mendahului ilmu, dan keikhlasan menyempurnakan amal.');
               }
             }}
-            className="px-2.5 py-1.5 rounded-xl hover:bg-emerald-50 text-emerald-700 bg-emerald-50/60 border border-emerald-200/80 transition-all flex items-center gap-1 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl hover:bg-blue-50 text-[#1B45B4] bg-blue-50/70 border border-blue-200/80 transition-all flex items-center gap-1 cursor-pointer"
             title="Kotak Hikmah Islami"
           >
-            <BookOpen size={14} className="text-[#6B8E23]" />
+            <BookOpen size={14} className="text-[#1B45B4]" />
             <span className="text-xs font-bold hidden sm:inline">Hikmah</span>
           </button>
         </div>

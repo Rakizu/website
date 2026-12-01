@@ -10,6 +10,7 @@ const ADMIN_NAV_ITEMS = [
   { href: '/admin/guru', label: 'Pendidik' },
   { href: '/admin/fasilitas', label: 'Fasilitas' },
   { href: '/admin/identitas', label: 'Identitas' },
+  { href: '/admin/konten', label: 'Konten' },
 ] as const;
 
 export function AdminHeaderNav() {

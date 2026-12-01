@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getIdentitasData } from '@/lib/cms/identitas';
+import { getKontenData } from '@/lib/cms/konten';
 import { GatePageV4 } from '@/components/sections/GatePageV4';
 import { HeroCinematicV2 } from '@/components/sections/HeroCinematicV2';
 import { StoryVisionMission } from '@/components/sections/StoryVisionMission';
@@ -26,6 +27,7 @@ export const revalidate = 60;
 export default function Home() {
   const data = getData();
   const identitas = getIdentitasData();
+  const konten = getKontenData();
   const publishedArticles = (data.artikel || []).filter(
     (a: { status?: string }) => a.status !== 'Draft'
   );
@@ -58,11 +60,11 @@ export default function Home() {
       />
 
       {/* 1. TENTANG KAMI (Profil) */}
-      <StoryVisionMission />
+      <StoryVisionMission visiMisi={konten.visiMisi} />
       <EditorialTeachers guru={data.guru} />
 
       {/* 2. PROGRAM */}
-      <CurriculumTree kurikulum={data.kurikulum} />
+      <CurriculumTree kurikulum={konten.kurikulum} />
       <EkskulAkademik
         programs={data.ekskul.filter(
           (e: { kategori: string }) => e.kategori === 'Akademik'
@@ -82,7 +84,12 @@ export default function Home() {
 
       {/* 5. BERITA & DAFTAR */}
       <ArticleHighlight artikel={publishedArticles} />
-      <AdmissionForm />
+      <AdmissionForm
+        judul={konten.spmbConfig.judul}
+        deskripsi={konten.spmbConfig.deskripsi}
+        whatsapp={konten.spmbConfig.whatsapp}
+        tahunAjaran={sekolah.tahunAjaran}
+      />
     </main>
   );
 }

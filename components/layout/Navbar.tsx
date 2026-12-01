@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -11,6 +11,17 @@ import { Menu, X } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 
+type LenisWindow = Window & {
+  __lenis?: {
+    stop: () => void;
+    start: () => void;
+    scrollTo: (
+      target: HTMLElement | number | string,
+      opts?: { immediate?: boolean; force?: boolean; duration?: number }
+    ) => void;
+  };
+};
+
 const navLinks = [
   { 
     label: 'Profil', 
@@ -18,7 +29,7 @@ const navLinks = [
     children: [
       { label: 'Visi & Misi', href: '#visi' },
       { label: 'Tim Pendidik', href: '#guru' },
-      { label: 'Jejaring Alumni', href: '#alumni' },
+      { label: 'Prestasi Siswa', href: '#hall-of-fame' },
     ]
   },
   { 
@@ -44,32 +55,22 @@ export const Navbar = ({
   schoolName = 'SMPIT Thoriqul Jannah',
 }: NavbarProps) => {
   const navRef = useRef<HTMLElement>(null);
-  const curtainRef = useRef<SVGSVGElement>(null);
+  const leadPanelRef = useRef<HTMLDivElement>(null);
+  const leadBottomCapRef = useRef<HTMLDivElement>(null);
+  const leadTopCapRef = useRef<HTMLDivElement>(null);
+  const mainPanelRef = useRef<HTMLDivElement>(null);
+  const mainBottomCapRef = useRef<HTMLDivElement>(null);
+  const mainTopCapRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const isAnimating = useRef(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
-  const setScrolledAttr = (scrolled: boolean) => {
+  const setScrolledAttr = useCallback((scrolled: boolean) => {
     if (!navRef.current) return;
     navRef.current.dataset.scrolled = scrolled ? 'true' : 'false';
-  };
-
-  // Effect untuk mempercepat animasi (skip) saat baru pindah halaman via Navbar
-  useEffect(() => {
-    if (sessionStorage.getItem('skipNextReveal') === 'true') {
-      sessionStorage.removeItem('skipNextReveal');
-      const interval = setInterval(() => {
-        ScrollTrigger.getAll().forEach(t => {
-          if (t.isActive && t.animation) {
-            t.animation.progress(1);
-          }
-        });
-      }, 50);
-      setTimeout(() => clearInterval(interval), 1500);
-    }
-  }, [pathname]);
+  }, []);
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -98,210 +99,235 @@ export const Navbar = ({
 
     // Theme switching logic removed for a unified, highly optimized glassmorphism design.
 
-    // Initialize curtain safely out of sight only if not currently animating a transition
-    if (curtainRef.current && !isAnimating.current) {
-      gsap.set(curtainRef.current, { autoAlpha: 0 });
-      curtainRef.current.querySelectorAll('path').forEach(p => p.setAttribute("d", "M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z"));
+    // Initialize curtain panels safely out of sight only if not currently animating a transition
+    if (!isAnimating.current) {
+      const panels = [leadPanelRef.current, mainPanelRef.current].filter(Boolean);
+      const caps = [
+        leadBottomCapRef.current,
+        leadTopCapRef.current,
+        mainBottomCapRef.current,
+        mainTopCapRef.current,
+      ].filter(Boolean);
+      if (panels.length) {
+        gsap.set(panels, { autoAlpha: 0, yPercent: -110 });
+      }
+      if (caps.length) {
+        gsap.set(caps, { scaleY: 0 });
+      }
     }
   }, { scope: navRef, dependencies: [pathname] });
 
-  const shouldHideNav = false; // Navbar is always visible but naturally hidden behind GatePage initially
-
-  const executeTransition = (href: string, isRoute: boolean = false) => {
+  const executeTransition = useCallback((href: string, isRoute: boolean = false) => {
     if (isAnimating.current) return;
     
-    // Gunakan window.location.pathname agar selalu fresh dan terhindar dari stale closure di useEffect
     const currentPath = window.location.pathname;
-    
-    // Pengecualian khusus: Jika di halaman artikel dan klik navbar Artikel, tetap di halaman (gulir ke grid bawah)
+    const normalizedHash = href.startsWith('/#')
+      ? href.slice(1)
+      : href.startsWith('#')
+        ? href
+        : null;
+
+    // Pengecualian khusus: Jika di halaman artikel dan klik Berita (#artikel), gulir di halaman artikel; jika /#artikel (Kembali), kembali ke Beranda
     const isArticleToArticle = currentPath.startsWith('/artikel') && href === '#artikel';
-    const isCrossPageHash = currentPath !== '/' && href.startsWith('#') && !isArticleToArticle;
-    
-    // Cegah error "not a valid selector" jika href adalah '/'
-    const isValidSelector = href.startsWith('#');
-    const target = (!isRoute && !isCrossPageHash && isValidSelector) ? document.querySelector(href) : null;
-    
-    // Cek apakah pengunjung sudah berada di section tersebut (rect.top berada di dekat area pandang)
+    const isCrossPageHash = currentPath !== '/' && Boolean(normalizedHash) && !isArticleToArticle;
+
+    const target = !isCrossPageHash && normalizedHash
+      ? document.querySelector(normalizedHash) as HTMLElement | null
+      : null;
+
     let isAlreadyInSection = false;
     if (target) {
       const rect = target.getBoundingClientRect();
-      const viewportHeight = window.innerHeight;
-      // Jika jarak atas elemen kurang dari setengah layar, berarti kita sedang melihatnya
-      if (Math.abs(rect.top) < viewportHeight * 0.5) {
+      if (Math.abs(rect.top) < window.innerHeight * 0.5) {
         isAlreadyInSection = true;
       }
     }
-    
-    // Tirai dipicu jika: rute berubah, lompat dari halaman lain, target valid TAPI belum dilihat, atau kembali ke atas
-    const computedIsRoute = isRoute || (href.startsWith('/') && href !== currentPath);
-    const isReturnToTop = href === '/' && currentPath === '/' && window.scrollY > 0;
-    const shouldRunCurtain = (target && !isArticleToArticle && !isAlreadyInSection) || computedIsRoute || isCrossPageHash || isReturnToTop;
-    
-    if (shouldRunCurtain && curtainRef.current && contentRef.current) {
-      isAnimating.current = true;
-      const svg = curtainRef.current;
-      const paths = [
-        svg.querySelector('.layer-gold') as SVGPathElement,
-        svg.querySelector('.layer-ink') as SVGPathElement
-      ];
-      
-      const content = contentRef.current;
-      const logoWrapper = content.querySelector('.logo-wrapper');
-      const logoImage = content.querySelector('.logo-wrapper img');
-      const pulseRing = content.querySelector('.pulse-ring');
-      
-      content.style.pointerEvents = 'auto'; // Block clicks
-      
-      const tl = gsap.timeline();
-      const easeInOut = "power4.inOut";
-      const duration = 1.0;
-      const staggerDelay = 0.12;
-      
-      // 1. Initial State
-      tl.set(svg, { autoAlpha: 1 });
-      tl.set(content, { autoAlpha: 0 });
-      tl.set(logoImage, { scale: 0.85, opacity: 0 });
-      tl.set(pulseRing, { scale: 1, opacity: 0 });
-      paths.forEach(p => p?.setAttribute("d", "M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z"));
-      
-      // 2. Liquid Drop (IN)
-      paths.forEach((path, index) => {
-         if (!path) return;
-         const progress = { value: 0 };
-         tl.to(progress, {
-            value: 100,
-            duration: duration,
-            ease: easeInOut,
-            onUpdate: () => {
-               // AWWWARDS STANDARD: Pure sine wave for perfect symmetrical liquid sweep
-               const x = progress.value / 100;
-               const bow = Math.sin(x * Math.PI) * 150; // Deep elegant curve
-               path.setAttribute("d", `M 0 0 L 100 0 L 100 ${progress.value} Q 50 ${progress.value + bow} 0 ${progress.value} Z`);
-            }
-         }, index * staggerDelay);
-      });
-      
-      // 3. Reveal Content (Logo & Vignette fade in as the curtain covers the screen)
-      tl.to(content, { autoAlpha: 1, duration: 0.5, ease: "power2.out" }, duration * 0.4);
-      tl.to(logoImage, { scale: 1, opacity: 1, duration: 1.2, ease: "expo.out" }, duration * 0.4);
-      
-      // 4. Centerpiece Micro-interactions
-      const contentReadyTime = duration + staggerDelay; 
-      tl.to(pulseRing, {
-         scale: 2, opacity: 0, duration: 0.8, ease: "power2.out", startAt: { scale: 1, opacity: 0.8 }
-      }, contentReadyTime);
-      
-      // 5. Trigger Routing / Scrolling in the background
-      tl.add(() => {
-         const syncAnimations = () => {
-           requestAnimationFrame(() => {
-             requestAnimationFrame(() => {
-               ScrollTrigger.getAll().forEach(t => {
-                 if (t.animation) {
-                   t.animation.progress(t.progress);
-                 }
-               });
-             });
-           });
-         };
-         
-         const resetToTopAnimations = () => {
-           requestAnimationFrame(() => {
-             requestAnimationFrame(() => {
-               ScrollTrigger.getAll().forEach(t => {
-                 if (t.animation) {
-                   t.animation.progress(0);
-                 }
-               });
-             });
-           });
-         };
 
-         if (isCrossPageHash) {
-           sessionStorage.setItem('skipNextReveal', 'true');
-           router.push('/');
-           setTimeout(() => {
-             const t = document.querySelector(href);
-             if (t) {
-               t.scrollIntoView({ behavior: 'auto', block: 'start' });
-               ScrollTrigger.refresh();
-               syncAnimations();
-             }
-           }, 600);
-          } else if (computedIsRoute) {
-            sessionStorage.setItem('skipNextReveal', 'true');
-            router.push(href);
-          } else if (href === '/' || href === currentPath) {
-            window.scrollTo({ top: 0, behavior: 'auto' });
-            setScrolledAttr(false);
-            ScrollTrigger.refresh();
-            resetToTopAnimations();
-          } else if (target) {
-            target.scrollIntoView({ behavior: 'auto', block: 'start' });
-            ScrollTrigger.refresh();
-            syncAnimations();
+    const computedIsRoute = isRoute || (href.startsWith('/') && !href.startsWith('/#') && href !== currentPath);
+    const isReturnToTop = href === '/' && currentPath === '/' && window.scrollY > 0;
+    const shouldRunCurtain = (Boolean(target) && !isArticleToArticle && !isAlreadyInSection) || computedIsRoute || isCrossPageHash || isReturnToTop;
+
+    const lenis = (window as LenisWindow).__lenis;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const jumpToHashAfterRoute = (hashSelector: string) => {
+      let attempts = 0;
+      const tryLocate = () => {
+        if (window.location.pathname === '/') {
+          const el = document.querySelector(hashSelector) as HTMLElement | null;
+          if (el) {
+            requestAnimationFrame(() => {
+              const activeLenis = (window as LenisWindow).__lenis;
+              if (activeLenis) {
+                activeLenis.scrollTo(el, { immediate: true, force: true });
+              } else {
+                el.scrollIntoView({ behavior: 'auto', block: 'start' });
+              }
+              ScrollTrigger.refresh();
+            });
+            return;
           }
-      }, contentReadyTime + 0.2);
-      
-      // 6. Liquid Lift (OUT)
-      const reversePaths = [...paths].reverse();
-      const liftStartTime = contentReadyTime + 0.8;
-      
-      // Fade out content perfectly seamlessly as the lift begins
-      tl.to(content, { autoAlpha: 0, duration: 0.5, ease: "power2.inOut" }, liftStartTime);
-      
-      reversePaths.forEach((path, index) => {
-         if (!path) return;
-         const liftProgress = { value: 0 };
-         tl.to(liftProgress, {
-            value: 100,
-            duration: duration,
-            ease: easeInOut,
-            onUpdate: () => {
-               const x = liftProgress.value / 100;
-               const bow = Math.sin(x * Math.PI) * 150; 
-               // Lift animation: The liquid drains downwards seamlessly
-               path.setAttribute("d", `M 0 ${liftProgress.value} Q 50 ${liftProgress.value + bow} 100 ${liftProgress.value} L 100 100 L 0 100 Z`);
-            },
-            onComplete: index === 1 ? () => {
-               gsap.set(svg, { autoAlpha: 0 });
-               content.style.pointerEvents = 'none';
-               isAnimating.current = false;
-               
-               // Bypassing radar for GatePage since it might pierce through fading elements
-               // GSAP ScrollTrigger will auto-update the theme based on position after jump
-            } : undefined
-         }, liftStartTime + (index * staggerDelay));
+        }
+        attempts += 1;
+        if (attempts < 120) {
+          requestAnimationFrame(tryLocate);
+        }
+      };
+      requestAnimationFrame(tryLocate);
+    };
+
+    const leadPanel = leadPanelRef.current;
+    const leadBottomCap = leadBottomCapRef.current;
+    const leadTopCap = leadTopCapRef.current;
+    const mainPanel = mainPanelRef.current;
+    const mainBottomCap = mainBottomCapRef.current;
+    const mainTopCap = mainTopCapRef.current;
+    const content = contentRef.current;
+
+    if (
+      shouldRunCurtain &&
+      !prefersReducedMotion &&
+      leadPanel &&
+      leadBottomCap &&
+      leadTopCap &&
+      mainPanel &&
+      mainBottomCap &&
+      mainTopCap &&
+      content
+    ) {
+      isAnimating.current = true;
+      lenis?.stop();
+
+      const allPanels = [leadPanel, mainPanel];
+      const allCaps = [leadBottomCap, leadTopCap, mainBottomCap, mainTopCap];
+      [...allPanels, ...allCaps].forEach((el) => {
+        el.style.willChange = 'transform';
+      });
+
+      const logoImage = content.querySelector('.logo-medallion');
+      const pulseRing = content.querySelector('.pulse-ring');
+
+      content.style.pointerEvents = 'auto';
+
+      const tl = gsap.timeline();
+      const dropDuration = 0.44;
+      const staggerDelay = 0.08;
+
+      // 1. State Awal di Atas Layar
+      tl.set(allPanels, { autoAlpha: 1, yPercent: -105 });
+      tl.set(allCaps, { scaleY: 0 });
+      tl.set(content, { autoAlpha: 0 });
+      if (logoImage) tl.set(logoImage, { scale: 0.88, opacity: 0 });
+      if (pulseRing) tl.set(pulseRing, { scale: 1, opacity: 0 });
+
+      // 2. Drop GPU Wave Curtain (Navy Blue Royale -> Midnight Oxford)
+      [
+        { panel: leadPanel, bottomCap: leadBottomCap, offset: 0 },
+        { panel: mainPanel, bottomCap: mainBottomCap, offset: staggerDelay },
+      ].forEach(({ panel, bottomCap, offset }) => {
+        tl.to(panel, { yPercent: 0, duration: dropDuration, ease: 'power3.inOut' }, offset);
+        tl.to(bottomCap, { scaleY: 1, duration: dropDuration * 0.48, ease: 'power2.out' }, offset);
+        tl.to(bottomCap, { scaleY: 0, duration: dropDuration * 0.52, ease: 'power2.in' }, offset + dropDuration * 0.48);
+      });
+
+      // 3. Reveal Logo & Motif Emas saat tirai menutup
+      const fullCoverTime = dropDuration + staggerDelay;
+      tl.to(content, { autoAlpha: 1, duration: 0.25, ease: 'power2.out' }, dropDuration * 0.45);
+      if (logoImage) {
+        tl.to(logoImage, { scale: 1, opacity: 1, duration: 0.45, ease: 'expo.out' }, dropDuration * 0.45);
+      }
+      if (pulseRing) {
+        tl.to(
+          pulseRing,
+          { scale: 1.85, opacity: 0, duration: 0.48, ease: 'power2.out', startAt: { scale: 1, opacity: 0.7 } },
+          fullCoverTime
+        );
+      }
+
+      // 4. Jalankan Navigasi / Reset Lenis di balik tirai tertutup penuh
+      tl.add(() => {
+        if (isCrossPageHash && normalizedHash) {
+          router.push('/');
+          jumpToHashAfterRoute(normalizedHash);
+        } else if (computedIsRoute) {
+          lenis?.scrollTo(0, { immediate: true, force: true });
+          window.scrollTo({ top: 0, behavior: 'auto' });
+          router.push(href);
+        } else if (href === '/' || href === currentPath) {
+          if (lenis) {
+            lenis.scrollTo(0, { immediate: true, force: true });
+          } else {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+          }
+          setScrolledAttr(false);
+        } else if (target) {
+          if (lenis) {
+            lenis.scrollTo(target, { immediate: true, force: true });
+          } else {
+            target.scrollIntoView({ behavior: 'auto', block: 'start' });
+          }
+        }
+      }, fullCoverTime + 0.06);
+
+      // 5. Drain / Lift Wave Curtain ke Bawah (Midnight Oxford turun lebih dulu, Navy menyusul)
+      const liftStartTime = fullCoverTime + 0.34;
+      const liftDuration = 0.46;
+
+      tl.to(content, { autoAlpha: 0, duration: 0.22, ease: 'power2.inOut' }, liftStartTime);
+
+      [
+        { panel: mainPanel, topCap: mainTopCap, offset: liftStartTime },
+        { panel: leadPanel, topCap: leadTopCap, offset: liftStartTime + 0.07 },
+      ].forEach(({ panel, topCap, offset }, idx) => {
+        tl.to(panel, { yPercent: 105, duration: liftDuration, ease: 'power3.inOut' }, offset);
+        tl.to(topCap, { scaleY: 1, duration: liftDuration * 0.48, ease: 'power2.out' }, offset);
+        tl.to(topCap, { scaleY: 0, duration: liftDuration * 0.52, ease: 'power2.in' }, offset + liftDuration * 0.48);
+
+        if (idx === 1) {
+          tl.add(() => {
+            gsap.set(allPanels, { autoAlpha: 0, yPercent: -105 });
+            gsap.set(allCaps, { scaleY: 0 });
+            [...allPanels, ...allCaps].forEach((el) => {
+              el.style.willChange = '';
+            });
+            content.style.pointerEvents = 'none';
+            isAnimating.current = false;
+            (window as LenisWindow).__lenis?.start();
+            requestAnimationFrame(() => ScrollTrigger.refresh());
+          }, offset + liftDuration);
+        }
       });
     } else if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (isRoute) {
-      router.push(href);
-    } else if (isCrossPageHash) {
+      if (lenis) {
+        lenis.scrollTo(target, { duration: 0.9 });
+      } else {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } else if (isCrossPageHash && normalizedHash) {
       router.push('/');
-      setTimeout(() => {
-        const t = document.querySelector(href);
-        if (t) {
-          t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 600);
-    } else if (computedIsRoute) {
+      jumpToHashAfterRoute(normalizedHash);
+    } else if (computedIsRoute || isRoute) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
       router.push(href);
     } else if (isReturnToTop) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (lenis) {
+        lenis.scrollTo(0, { duration: 0.9 });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
-  };
+  }, [router, setScrolledAttr]);
 
   useEffect(() => {
     const listener = (e: Event) => {
-      const customEvent = e as CustomEvent<{ href: string, isRoute?: boolean }>;
+      const customEvent = e as CustomEvent<{ href: string; isRoute?: boolean }>;
       if (customEvent.detail && customEvent.detail.href) {
         executeTransition(customEvent.detail.href, customEvent.detail.isRoute);
       }
     };
     window.addEventListener('navigate-curtain', listener);
     return () => window.removeEventListener('navigate-curtain', listener);
-  }, []);
+  }, [executeTransition]);
 
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
@@ -418,16 +444,55 @@ export const Navbar = ({
       </div>
     </header>
 
-      {/* Cinematic Liquid Color Cascade (SVG) */}
-      <svg 
-        className="fixed inset-0 w-full h-[100dvh] scale-[1.02] z-[9998] pointer-events-none invisible opacity-0"
-        viewBox="0 0 100 100" 
-        preserveAspectRatio="none"
-        ref={curtainRef}
+      {/* Cinematic Curved Wave GPU Panels (Layer 1: Navy Blue Royale, Layer 2: Midnight Oxford) */}
+      <div
+        ref={leadPanelRef}
+        aria-hidden="true"
+        className="fixed inset-0 w-full h-[100dvh] z-[9997] pointer-events-none invisible bg-navy"
       >
-        <path className="layer-gold" d="M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z" fill="#c79a45" />
-        <path className="layer-ink" d="M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z" fill="var(--ink)" />
-      </svg>
+        <div
+          ref={leadTopCapRef}
+          className="absolute left-0 w-full h-[22dvh] bottom-[calc(100%-2px)] origin-bottom pointer-events-none"
+        >
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full block">
+            <path d="M 0 0 L 0 100 L 100 100 L 100 0 Q 50 100 0 0 Z" fill="var(--navy)" />
+            <path d="M 0 0 Q 50 100 100 0" fill="none" stroke="#c79a45" strokeOpacity="0.45" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+        <div
+          ref={leadBottomCapRef}
+          className="absolute left-0 w-full h-[22dvh] top-[calc(100%-2px)] origin-top pointer-events-none"
+        >
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full block">
+            <path d="M 0 0 Q 50 100 100 0 Z" fill="var(--navy)" />
+            <path d="M 0 0 Q 50 100 100 0" fill="none" stroke="#c79a45" strokeOpacity="0.55" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      </div>
+
+      <div
+        ref={mainPanelRef}
+        aria-hidden="true"
+        className="fixed inset-0 w-full h-[100dvh] z-[9998] pointer-events-none invisible bg-dark-ink-2"
+      >
+        <div
+          ref={mainTopCapRef}
+          className="absolute left-0 w-full h-[22dvh] bottom-[calc(100%-2px)] origin-bottom pointer-events-none"
+        >
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full block">
+            <path d="M 0 0 L 0 100 L 100 100 L 100 0 Q 50 100 0 0 Z" fill="var(--ink-2)" />
+          </svg>
+        </div>
+        <div
+          ref={mainBottomCapRef}
+          className="absolute left-0 w-full h-[22dvh] top-[calc(100%-2px)] origin-top pointer-events-none"
+        >
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full block">
+            <path d="M 0 0 Q 50 100 100 0 Z" fill="var(--ink-2)" />
+            <path d="M 0 0 Q 50 100 100 0" fill="none" stroke="#c79a45" strokeOpacity="0.35" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
+      </div>
 
       {/* Page Transition Centerpiece Overlay */}
       <div 
@@ -436,12 +501,12 @@ export const Navbar = ({
       >
         <IslamicPattern color="#c79a45" opacity={0.08} />
         <div 
-          className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_20%,rgba(0,0,0,0.85)_100%)]" 
+          className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_20%,rgba(5,11,28,0.88)_100%)]" 
         />
         <div className="logo-wrapper relative flex flex-col items-center justify-center">
           <div className="relative flex items-center justify-center">
-            <div className="pulse-ring absolute w-48 h-48 rounded-full border border-accent-gold/50 opacity-0" />
-            <div className="relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(0,0,0,0.45)] p-6">
+            <div className="pulse-ring absolute w-48 h-48 rounded-full border border-gold/50 opacity-0" />
+            <div className="logo-medallion relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(5,11,28,0.55)] p-6">
               <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
             </div>
           </div>

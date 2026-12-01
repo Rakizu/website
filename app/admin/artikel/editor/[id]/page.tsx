@@ -755,15 +755,15 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
             </div>
 
             {/* Right Pane: Live Preview */}
-            <div className="w-full lg:w-1/2 flex flex-col overflow-hidden bg-[#f6efe2]">
-              <div className="flex-shrink-0 h-10 bg-[#ebe2d3] border-b border-[#2a201a]/10 px-5 flex items-center justify-between">
+            <div className="w-full lg:w-1/2 flex flex-col overflow-hidden bg-[#F8F7F4]">
+              <div className="flex-shrink-0 h-10 bg-[#E6EAF2] border-b border-[#091229]/10 px-5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#4a3e35]">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#091229]">
                     Pratinjau Publik Real-time
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-[#8a7968]">Live Sync</span>
+                <span className="text-[11px] font-mono text-[#4D5B7C]">Live Sync</span>
               </div>
               <div className="flex-1 overflow-y-auto">
                 <ArticleLivePreview {...formData} />
@@ -774,12 +774,12 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
 
         {/* VIEW MODE: PREVIEW (Full Width) */}
         {viewMode === 'preview' && (
-          <div className="flex-1 flex flex-col overflow-hidden bg-[#f6efe2]">
-            <div className="flex-shrink-0 h-11 bg-[#ebe2d3] border-b border-[#2a201a]/10 px-6 flex items-center justify-between">
+          <div className="flex-1 flex flex-col overflow-hidden bg-[#F8F7F4]">
+            <div className="flex-shrink-0 h-11 bg-[#E6EAF2] border-b border-[#091229]/10 px-6 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#4a3e35]">
-                  Mode Pratinjau Publik Penuh — Sesuai Tampilan Pembaca Website
+                <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#091229]">
+                  Mode Pratinjau Publik Penuh - Sesuai Tampilan Pembaca Website
                 </span>
               </div>
               <button

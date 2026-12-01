@@ -5,10 +5,33 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
+import type { VisiMisiCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export const StoryVisionMission = () => {
+const FALLBACK_VISI_MISI: VisiMisiCms = {
+  eyebrow: 'Target Lulusan',
+  headlineLines: [
+    'Tidak sekadar menguasai',
+    'ilmu dunia, mereka adalah',
+    'penerus yang sholeh,',
+    'mandiri, kreatif,',
+    'dan berprestasi.',
+  ],
+  highlightIndex: 2,
+  deskripsi:
+    'Kami percaya setiap anak memiliki jalan cahayanya masing-masing. Tugas kami bukanlah menyeragamkan mereka, melainkan menuntun potensi unik mereka menjadi karya nyata di masa depan.',
+  image:
+    'https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=800&auto=format&fit=crop',
+  imageAlt: 'Perpustakaan Digital',
+};
+
+interface StoryVisionMissionProps {
+  visiMisi?: VisiMisiCms;
+}
+
+export const StoryVisionMission: React.FC<StoryVisionMissionProps> = ({ visiMisi }) => {
+  const vm = visiMisi || FALLBACK_VISI_MISI;
   const container = useRef<HTMLElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
 
@@ -60,8 +83,8 @@ export const StoryVisionMission = () => {
         <div className="w-full lg:w-5/12 aspect-[3/4] relative overflow-hidden rounded-[2rem] bg-canvas">
         <div className="visi-image absolute inset-[-10%] w-[120%] h-[120%]">
             <Image 
-              src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=800&auto=format&fit=crop" 
-              alt="Perpustakaan Digital" 
+              src={vm.image || FALLBACK_VISI_MISI.image} 
+              alt={vm.imageAlt || FALLBACK_VISI_MISI.imageAlt} 
               fill
               loading="eager"
               className="object-cover scale-110"
@@ -73,20 +96,23 @@ export const StoryVisionMission = () => {
         {/* Right Side: Massive Serif Storytelling */}
         <div className="w-full lg:w-7/12 flex flex-col" ref={textRef}>
           <div className="story-line text-royale font-semibold uppercase tracking-[0.25em] text-lg mb-12">
-            Target Lulusan
+            {vm.eyebrow}
           </div>
           
           <h2 className="text-4xl md:text-6xl lg:text-7xl font-accent italic font-bold tracking-tighter leading-[1.1] text-ink">
-            <div className="story-line overflow-hidden pb-2">Tidak sekadar menguasai</div>
-            <div className="story-line overflow-hidden pb-2">ilmu dunia, mereka adalah</div>
-            <div className="story-line overflow-hidden pb-2 text-royale">penerus yang sholeh,</div>
-            <div className="story-line overflow-hidden pb-2">mandiri, kreatif,</div>
-            <div className="story-line overflow-hidden pb-2">dan berprestasi.</div>
+            {vm.headlineLines.map((line, idx) => (
+              <div
+                key={idx}
+                className={`story-line overflow-hidden pb-2 ${idx === vm.highlightIndex ? 'text-royale' : ''}`}
+              >
+                {line}
+              </div>
+            ))}
           </h2>
           
           <div className="story-line mt-12 max-w-xl">
             <p className="text-ink/80 text-[18px] md:text-[20px] lg:text-[22px] leading-[1.65] font-body max-w-[50ch]">
-              Kami percaya setiap anak memiliki jalan cahayanya masing-masing. Tugas kami bukanlah menyeragamkan mereka, melainkan menuntun potensi unik mereka menjadi karya nyata di masa depan.
+              {vm.deskripsi}
             </p>
           </div>
         </div>

@@ -60,7 +60,11 @@
         "waktu": "12.30 – 16.30",
         "fokus": "Diniyah, Tahfidz, & Pembinaan Karakter. Pulang setelah Ashar berjamaah"
       }
-    ]
+    ],
+    "badge": "Struktur Pembelajaran",
+    "judul": "Proses Terpadu.",
+    "subjudul": "Kurikulum kami dirancang untuk menyeimbangkan keunggulan akademik nasional dengan pembentukan karakter Islami yang kuat.",
+    "fokusKonsep": "Sistem terpadu yang memastikan setiap jam yang dihabiskan siswa bernilai ibadah dan ilmu."
   },
   "spmb": {
     "gelombang": [
@@ -81,7 +85,11 @@
       "FC KTP Orang Tua (1 lembar)",
       "Pas Foto 3x4 (2 lembar)",
       "Lunas Biaya Awal"
-    ]
+    ],
+    "judul": "Waktunya Memilih.",
+    "deskripsi": "Pendaftaran siswa baru tahun ajaran 2026/2027 telah dibuka. Amankan kursi untuk putra-putri Anda.",
+    "whatsapp": "6285326999906",
+    "emailKontak": "admin@thoriquljannah.sch.id"
   },
   "kontak": [
     {
@@ -358,5 +366,19 @@
       "image": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
       "content": "Untuk memperdalam pemahaman materi Tata Surya pada pelajaran IPA Terpadu, siswa kelas VIII mengadakan kunjungan edukatif ke Pusat Observasi Astronomi terdekat. Kunjungan ini bukan sekadar wisata, melainkan tadabbur alam semesta untuk meresapi kebesaran Sang Pencipta.\n\nDengan didampingi oleh instruktur observatorium, para siswa berkesempatan melihat langsung kawah bulan dan cincin Saturnus melalui teleskop binokular raksasa. Decak kagum terdengar bersahutan setiap kali sebuah objek angkasa berhasil ditangkap oleh lensa.\n\n'Sesungguhnya dalam penciptaan langit dan bumi, dan silih bergantinya malam dan siang terdapat tanda-tanda bagi orang-orang yang berakal.' Ayat ini dibacakan saat sesi penutupan, meninggalkan kesan mendalam bagi para siswa bahwa sains dan agama bukanlah dua kutub yang berseberangan, melainkan dua sayap yang akan menerbangkan manusia menuju kebenaran absolut."
     }
-  ]
+  ],
+  "visiMisi": {
+    "eyebrow": "Target Lulusan",
+    "headlineLines": [
+      "Tidak sekadar menguasai",
+      "ilmu dunia, mereka adalah",
+      "penerus yang sholeh,",
+      "mandiri, kreatif,",
+      "dan berprestasi."
+    ],
+    "highlightIndex": 2,
+    "deskripsi": "Kami percaya setiap anak memiliki jalan cahayanya masing-masing. Tugas kami bukanlah menyeragamkan mereka, melainkan menuntun potensi unik mereka menjadi karya nyata di masa depan.",
+    "image": "https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=800&auto=format&fit=crop",
+    "imageAlt": "Perpustakaan Digital"
+  }
 }

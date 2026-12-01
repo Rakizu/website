@@ -10,9 +10,13 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface KurikulumProps {
   kurikulum: {
+    badge?: string;
+    judul?: string;
+    subjudul?: string;
     konsep: string;
+    fokusKonsep?: string;
     sesi: Array<{ nama: string; waktu: string; fokus: string }>;
-    programUnggulan: string[];
+    programUnggulan?: string[];
   };
 }
 
@@ -91,7 +95,7 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
     {
       nama: "Utama",
       waktu: kurikulum.konsep,
-      fokus: "Sistem terpadu yang memastikan setiap jam yang dihabiskan siswa bernilai ibadah dan ilmu."
+      fokus: kurikulum.fokusKonsep || "Sistem terpadu yang memastikan setiap jam yang dihabiskan siswa bernilai ibadah dan ilmu."
     },
     ...kurikulum.sesi
   ];
@@ -109,13 +113,13 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
         {/* Header */}
         <div className="text-center mb-32 md:mb-48 relative">
           <div className="inline-flex border border-ink/12 px-5 py-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold-deep mb-8 rounded-full bg-card-bg shadow-sm">
-            Struktur Pembelajaran
+            {kurikulum.badge || 'Struktur Pembelajaran'}
           </div>
           <h2 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink mb-6">
-            Proses Terpadu.
+            {kurikulum.judul || 'Proses Terpadu.'}
           </h2>
           <p className="text-lg md:text-xl lg:text-[21px] leading-[1.6] text-muted-fg max-w-[50ch] mx-auto font-body">
-            Kurikulum kami dirancang untuk menyeimbangkan keunggulan akademik nasional dengan pembentukan karakter Islami yang kuat.
+            {kurikulum.subjudul || 'Kurikulum kami dirancang untuk menyeimbangkan keunggulan akademik nasional dengan pembentukan karakter Islami yang kuat.'}
           </p>
         </div>
 

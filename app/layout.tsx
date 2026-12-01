@@ -6,6 +6,7 @@ import { Footer } from '@/components/layout/Footer';
 import { SmoothScroll } from '@/components/layout/SmoothScroll';
 import { CustomCursor } from '@/components/ui/CustomCursor';
 import { getIdentitasData } from '@/lib/cms/identitas';
+import { getKontenData } from '@/lib/cms/konten';
 
 const plusJakartaSans = Plus_Jakarta_Sans({ 
   subsets: ['latin'],
@@ -37,6 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const { sekolah } = getIdentitasData();
+  const { spmbConfig } = getKontenData();
 
   return (
     <html lang="id" className={`${plusJakartaSans.variable} ${outfit.variable} ${lora.variable}`}>
@@ -51,6 +53,7 @@ export default function RootLayout({
             tagline={sekolah.tagline}
             npsn={sekolah.npsn}
             address={sekolah.alamat}
+            contactEmail={spmbConfig.emailKontak}
           />
         </div>
       </body>

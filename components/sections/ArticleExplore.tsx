@@ -21,6 +21,7 @@ interface ArticleExploreProps {
 export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
   const [query, setQuery] = useState('');
   const gridRef = useRef<HTMLDivElement>(null);
+  const isFirstFilterRender = useRef(true);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return articles;
@@ -30,16 +31,20 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
     );
   }, [articles, query]);
 
-  // Animate grid items when filtered list changes
+  // Animate grid items only when search query updates (avoid initial layout jitter)
   useEffect(() => {
+    if (isFirstFilterRender.current) {
+      isFirstFilterRender.current = false;
+      return;
+    }
     if (!gridRef.current) return;
     const cards = gridRef.current.querySelectorAll('.explore-card');
     if (cards.length === 0) return;
     
     gsap.killTweensOf(cards);
     gsap.fromTo(cards, 
-      { opacity: 0, y: 30 },
-      { opacity: 1, y: 0, stagger: 0.1, duration: 0.8, ease: "power3.out" }
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, stagger: 0.06, duration: 0.45, ease: "power3.out" }
     );
   }, [filtered]);
 
@@ -65,12 +70,19 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                 const section = inputElement.closest('section');
                 if (section) {
                   setTimeout(() => {
-                    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    const win = window as unknown as {
+                      __lenis?: { scrollTo: (el: HTMLElement, opts?: { duration?: number }) => void };
+                    };
+                    if (win.__lenis) {
+                      win.__lenis.scrollTo(section, { duration: 0.7 });
+                    } else {
+                      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                   }, 150);
                 }
               }
             }}
-            className="w-full bg-transparent border-none outline-none font-heading text-2xl md:text-4xl lg:text-5xl tracking-tight text-ink placeholder:text-muted-fg/55 py-4 transition-all"
+            className="w-full bg-transparent border-none outline-none font-heading text-2xl md:text-4xl lg:text-5xl tracking-tight text-ink placeholder:text-muted-fg/55 py-4 transition-colors"
           />
           {/* Animated Gold Underline */}
           <div className="absolute bottom-0 left-0 w-full h-[2px] bg-ink/10">
@@ -78,15 +90,15 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
           </div>
         </div>
 
-        {/* Asymmetric Grid */}
-        <div ref={gridRef} className="columns-1 md:columns-2 lg:columns-3 gap-8 space-y-8">
+        {/* Clean Responsive Grid (eliminates multi-column reflow overhead) */}
+        <div ref={gridRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-start">
           {filtered.length > 0 ? (
             filtered.map((a) => (
               <CurtainLink 
                 key={a.id} 
                 href={`/artikel/${a.id}`} 
                 isRoute={true}
-                className="explore-card group block break-inside-avoid relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500"
+                className="explore-card group block relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500"
               >
                 <div className="w-full aspect-[4/3] rounded-lg overflow-hidden mb-6 relative">
                   <div className="absolute inset-0 bg-dark-ink/20 group-hover:bg-transparent transition-colors duration-500 z-10" />
@@ -94,7 +106,7 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                     src={a.image} 
                     alt={a.judul}
                     fill
-                    className="object-cover grayscale group-hover:grayscale-0 group-hover:scale-110 transition-all duration-[1s] ease-[cubic-bezier(0.19,1,0.22,1)]"
+                    className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   />
                 </div>

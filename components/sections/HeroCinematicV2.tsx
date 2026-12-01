@@ -134,6 +134,16 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
   const restWords = brandParts.slice(1).join(' ') || 'Jannah';
   const cleanTagline = tagline.endsWith('.') ? tagline : `${tagline}.`;
 
+  const triggerCurtain = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      e.preventDefault();
+      window.dispatchEvent(
+        new CustomEvent('navigate-curtain', { detail: { href, isRoute: false } })
+      );
+    },
+    []
+  );
+
   const scrollToSection = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>, selector: string) => {
       const el = document.querySelector(selector) as HTMLElement | null;
@@ -297,7 +307,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
             <div className="hero-enter mt-8 flex flex-wrap items-center gap-6">
               <a
                 href="#daftar"
-                onClick={(e) => scrollToSection(e, '#daftar')}
+                onClick={(e) => triggerCurtain(e, '#daftar')}
                 className="group relative overflow-hidden inline-flex items-center justify-center min-h-[48px] px-7 py-3.5 rounded-sm bg-ink text-cream font-heading font-semibold text-xs sm:text-sm uppercase tracking-[0.16em] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
               >
                 <span className="relative z-10">

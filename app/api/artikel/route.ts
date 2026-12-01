@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { revalidatePath } from 'next/cache';
+import { requireSessionRole } from '@/lib/auth/session';
 
 const dataFilePath = path.join(process.cwd(), 'content', 'data.json');
 
@@ -28,6 +29,9 @@ export async function GET() {
 // POST new article
 export async function POST(request: Request) {
   try {
+    const auth = await requireSessionRole(['publisher', 'writer']);
+    if (!auth.ok) return auth.response;
+
     const body = await request.json();
     const data = await readData();
     
@@ -68,6 +72,7 @@ export async function POST(request: Request) {
     
     await writeData(data);
     revalidatePath('/');
+    revalidatePath(`/artikel/${newId}`);
     
     return NextResponse.json({ success: true, data: newArticle }, { status: 201 });
   } catch (error) {

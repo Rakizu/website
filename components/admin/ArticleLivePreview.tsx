@@ -70,7 +70,7 @@ export function ArticleLivePreview({
     if (text.startsWith('## ') || text.startsWith('<h2')) {
       const cleanH2 = text.replace('## ', '').replace(/<\/?h2[^>]*>/gi, '');
       return (
-        <h2 className="font-heading font-bold text-2xl sm:text-3xl text-[#2a201a] tracking-tight mt-10 mb-4 pb-2 border-b border-[#2a201a]/10">
+        <h2 className="font-heading font-bold text-2xl sm:text-3xl text-[#091229] tracking-tight mt-10 mb-4 pb-2 border-b border-[#091229]/10">
           {cleanH2}
         </h2>
       );
@@ -80,7 +80,7 @@ export function ArticleLivePreview({
     if (text.startsWith('### ') || text.startsWith('<h3')) {
       const cleanH3 = text.replace('### ', '').replace(/<\/?h3[^>]*>/gi, '');
       return (
-        <h3 className="font-heading font-bold text-xl sm:text-2xl text-[#6b8e23] tracking-tight mt-8 mb-3">
+        <h3 className="font-heading font-bold text-xl sm:text-2xl text-[#1B45B4] tracking-tight mt-8 mb-3">
           {cleanH3}
         </h3>
       );
@@ -93,11 +93,11 @@ export function ArticleLivePreview({
       return (
         <div className={`my-8 p-6 rounded-2xl border-l-4 ${
           isHadits 
-            ? 'bg-[#6b8e23]/10 border-[#6b8e23] text-[#2a201a]' 
-            : 'bg-[#c79a45]/10 border-[#c79a45] text-[#2a201a]'
+            ? 'bg-[#1B45B4]/10 border-[#1B45B4] text-[#091229]' 
+            : 'bg-[#c79a45]/10 border-[#c79a45] text-[#091229]'
         }`}>
           <div className="flex items-start gap-3">
-            {isHadits ? <BookOpen size={20} className="text-[#6b8e23] shrink-0 mt-1" /> : <Quote size={20} className="text-[#c79a45] shrink-0 mt-1" />}
+            {isHadits ? <BookOpen size={20} className="text-[#1B45B4] shrink-0 mt-1" /> : <Quote size={20} className="text-[#8C6419] shrink-0 mt-1" />}
             <div className="font-serif italic text-base sm:text-lg leading-relaxed whitespace-pre-line">
               {cleanQuote}
             </div>
@@ -135,9 +135,9 @@ export function ArticleLivePreview({
     if (text.trim() === '---' || text.trim().startsWith('<hr')) {
       return (
         <div className="my-10 flex items-center justify-center gap-4 opacity-30">
-          <span className="h-px w-12 bg-[#2a201a]" />
+          <span className="h-px w-12 bg-[#091229]" />
           <div className="w-2 h-2 rotate-45 bg-[#c79a45]" />
-          <span className="h-px w-12 bg-[#2a201a]" />
+          <span className="h-px w-12 bg-[#091229]" />
         </div>
       );
     }
@@ -159,8 +159,8 @@ export function ArticleLivePreview({
     // 7. Regular paragraph with Drop Cap on the first paragraph
     if (isFirst && firstLetter) {
       return (
-        <p className="text-lg sm:text-[20px] text-[#2a201a] leading-[1.8] font-sans mb-6 text-justify">
-          <span className="float-left text-6xl sm:text-7xl font-serif italic text-[#6b8e23] leading-[0.8] pr-4 pt-1 font-light select-none">
+        <p className="text-lg sm:text-[20px] text-[#091229] leading-[1.8] font-sans mb-6 text-justify">
+          <span className="float-left text-6xl sm:text-7xl font-serif italic text-[#1B45B4] leading-[0.8] pr-4 pt-1 font-light select-none">
             {firstLetter}
           </span>
           <span dangerouslySetInnerHTML={{ __html: parseInlineStyles(restOfFirstParagraph) }} />
@@ -180,14 +180,14 @@ export function ArticleLivePreview({
 
     return (
       <p 
-        className={`text-base sm:text-lg text-[#4a3e35] leading-[1.85] font-sans mb-6 whitespace-pre-line ${alignClass}`}
+        className={`text-base sm:text-lg text-[#091229]/85 leading-[1.85] font-sans mb-6 whitespace-pre-line ${alignClass}`}
         dangerouslySetInnerHTML={{ __html: parseInlineStyles(text) }}
       />
     );
   };
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#f6efe2] text-[#2a201a] pb-32">
+    <div className="w-full h-full overflow-y-auto bg-[#F8F7F4] text-[#091229] pb-32">
       {/* Top Reading Simulator Bar */}
       <div className="sticky top-0 z-20 w-full h-1 bg-[#c79a45]/20">
         <div className="h-full w-2/3 bg-[#c79a45]" />
@@ -197,41 +197,41 @@ export function ArticleLivePreview({
         
         {/* Category & Date Metadata Header */}
         <div className="flex flex-wrap items-center gap-3 mb-6 text-xs font-mono tracking-wider uppercase">
-          <span className="px-3 py-1 rounded-full bg-[#c79a45] text-white font-bold">
+          <span className="px-3 py-1 rounded-full bg-[#0B1E4D] text-[#F8F7F4] font-bold">
             {kategori || 'Edukasi'}
           </span>
           <span className="text-slate-400">•</span>
-          <span className="flex items-center gap-1.5 text-slate-600">
-            <Calendar size={13} className="text-[#c79a45]" />
+          <span className="flex items-center gap-1.5 text-[#4D5B7C]">
+            <Calendar size={13} className="text-[#8C6419]" />
             <span>{formattedDate}</span>
           </span>
           <span className="text-slate-400">•</span>
-          <span className="flex items-center gap-1.5 text-[#6b8e23] font-semibold">
+          <span className="flex items-center gap-1.5 text-[#8C6419] font-semibold">
             <Clock size={13} />
             <span>{readingTime} Menit Baca</span>
           </span>
         </div>
 
         {/* Monumental Headline */}
-        <h1 className="font-heading font-extrabold text-3xl sm:text-5xl text-[#2a201a] leading-[1.1] tracking-tight mb-8">
+        <h1 className="font-heading font-extrabold text-3xl sm:text-5xl text-[#091229] leading-[1.1] tracking-tight mb-8">
           {judul || 'Judul Artikel Anda...'}
         </h1>
 
         {/* Excerpt / Lead Paragraph */}
         {excerpt && (
-          <p className="text-lg sm:text-xl font-serif italic text-slate-600 leading-relaxed mb-8 border-l-2 border-[#c79a45] pl-5">
+          <p className="text-lg sm:text-xl font-serif italic text-[#4D5B7C] leading-relaxed mb-8 border-l-2 border-[#c79a45] pl-5">
             &ldquo;{excerpt}&rdquo;
           </p>
         )}
 
         {/* Author Byline */}
-        <div className="flex items-center gap-3 py-4 mb-10 border-y border-[#2a201a]/10">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#2a201a] to-[#4a3e35] text-white flex items-center justify-center font-bold text-xs font-serif shadow-sm">
+        <div className="flex items-center gap-3 py-4 mb-10 border-y border-[#091229]/10">
+          <div className="w-10 h-10 rounded-full bg-[#091229] text-[#E3C179] flex items-center justify-center font-bold text-xs font-heading shadow-sm">
             {penulis ? penulis.charAt(0).toUpperCase() : 'T'}
           </div>
           <div>
-            <p className="text-sm font-bold text-[#2a201a]">{penulis || 'Tim Redaksi'}</p>
-            <p className="text-[11px] text-slate-500 font-mono tracking-wide">{author_role || 'Editor Utama'}</p>
+            <p className="text-sm font-bold text-[#091229]">{penulis || 'Tim Redaksi'}</p>
+            <p className="text-[11px] text-[#8C6419] font-mono tracking-wide uppercase font-bold">{author_role || 'Editor Utama'}</p>
           </div>
         </div>
 
@@ -266,16 +266,16 @@ export function ArticleLivePreview({
 
         {/* Tags Section */}
         {tagsList.length > 0 && (
-          <div className="mt-14 pt-8 border-t border-[#2a201a]/10">
-            <p className="text-xs font-mono uppercase tracking-widest text-slate-500 mb-3 flex items-center gap-1.5">
-              <Tag size={12} className="text-[#c79a45]" />
+          <div className="mt-14 pt-8 border-t border-[#091229]/10">
+            <p className="text-xs font-mono uppercase tracking-widest text-[#4D5B7C] mb-3 flex items-center gap-1.5">
+              <Tag size={12} className="text-[#8C6419]" />
               <span>Kategori &amp; Topik Terkait:</span>
             </p>
             <div className="flex flex-wrap gap-2">
               {tagsList.map((tag, idx) => (
                 <span
                   key={idx}
-                  className="px-3 py-1 rounded-full text-xs font-medium bg-[#ece3d1] text-[#2a201a] hover:bg-[#c79a45] hover:text-white transition-colors"
+                  className="px-3 py-1 rounded-full text-xs font-medium bg-[#E6EAF2] text-[#091229] hover:bg-[#0B1E4D] hover:text-[#F8F7F4] transition-colors"
                 >
                   #{tag}
                 </span>
@@ -287,12 +287,12 @@ export function ArticleLivePreview({
         {/* Public Footer Signature Ornament */}
         <div className="mt-16 flex flex-col items-center justify-center">
           <div className="flex items-center gap-4 opacity-40 mb-6">
-            <span className="h-px w-16 bg-[#2a201a]" />
+            <span className="h-px w-16 bg-[#091229]" />
             <div className="w-2.5 h-2.5 rotate-45 bg-[#c79a45]" />
-            <span className="h-px w-16 bg-[#2a201a]" />
+            <span className="h-px w-16 bg-[#091229]" />
           </div>
-          <p className="text-[11px] font-mono tracking-[0.2em] uppercase text-slate-400">
-            SMPIT THORIQUL JANNAH · BEKASI
+          <p className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#4D5B7C]">
+            SMPIT THORIQUL JANNAH · SINJAI
           </p>
         </div>
 

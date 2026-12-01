@@ -12,10 +12,10 @@ const navLinks = [
   { label: 'Visi', href: '#visi' },
   { label: 'Fasilitas', href: '#fasilitas' },
   { label: 'Guru', href: '#guru' },
-  { label: 'Akademik', href: '#kurikulum' },
-  { label: 'Unggulan', href: '#unggulan' },
-  { label: 'Ekskul', href: '#ekskul' },
-  { label: 'Alumni', href: '#alumni' },
+  { label: 'Kurikulum', href: '#kurikulum' },
+  { label: 'Akademik', href: '#ekskul-akademik' },
+  { label: 'Ekskul', href: '#ekskul-non-akademik' },
+  { label: 'Prestasi', href: '#hall-of-fame' },
   { label: 'Artikel', href: '#artikel' },
 ];
 export interface FooterProps {
@@ -23,6 +23,7 @@ export interface FooterProps {
   tagline?: string;
   npsn?: string;
   address?: string;
+  contactEmail?: string;
 }
 
 export const Footer = ({
@@ -30,6 +31,7 @@ export const Footer = ({
   tagline = 'Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi.',
   npsn = '70054289',
   address = 'Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615',
+  contactEmail = 'admin@thoriquljannah.sch.id',
 }: FooterProps) => {
   const container = useRef<HTMLElement>(null);
   const pathname = usePathname();
@@ -122,7 +124,7 @@ export const Footer = ({
                 <p className="leading-relaxed">
                   {address}
                 </p>
-                <a href="mailto:admin@thoriquljannah.sch.id" className="hover:text-gold-soft transition-colors mt-2 inline-flex items-center gap-3 group rounded-sm focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4">
+                <a href={`mailto:${contactEmail}`} className="hover:text-gold-soft transition-colors mt-2 inline-flex items-center gap-3 group rounded-sm focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4">
                   <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-gold/20 transition-colors duration-500">
                     <svg aria-hidden="true" className="w-4 h-4 text-mist group-hover:text-gold-soft transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -138,8 +140,26 @@ export const Footer = ({
         <div className="w-full flex flex-col md:flex-row items-center justify-between mt-24 pt-8 border-t border-white/10 text-sm text-mist/80 font-body">
           <p>&copy; {new Date().getFullYear()} {schoolName}. All rights reserved.</p>
           <div className="flex gap-8 mt-6 md:mt-0">
-            <a href="#visi" className="hover:text-white transition-colors relative after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-1 after:h-1 after:bg-mist/40 after:rounded-full focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4">Kebijakan Privasi</a>
-            <a href="#daftar" className="hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4">Syarat & Ketentuan</a>
+            <a
+              href="#visi"
+              onClick={(e) => {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('navigate-curtain', { detail: { href: '#visi' } }));
+              }}
+              className="hover:text-white transition-colors relative after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-1 after:h-1 after:bg-mist/40 after:rounded-full focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4"
+            >
+              Kebijakan Privasi
+            </a>
+            <a
+              href="#daftar"
+              onClick={(e) => {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('navigate-curtain', { detail: { href: '#daftar' } }));
+              }}
+              className="hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4"
+            >
+              Syarat &amp; Ketentuan
+            </a>
           </div>
         </div>
       </div>

@@ -8,9 +8,23 @@ import { IslamicPattern } from '@/components/ui/IslamicPattern';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const OFFICIAL_SPMB_WA = '6285326999906';
+const DEFAULT_SPMB_WA = '6285326999906';
+const DEFAULT_SPMB_DESC =
+  'Pendaftaran siswa baru tahun ajaran 2026/2027 telah dibuka. Amankan kursi untuk putra-putri Anda.';
 
-export const AdmissionForm = () => {
+interface AdmissionFormProps {
+  judul?: string;
+  deskripsi?: string;
+  whatsapp?: string;
+  tahunAjaran?: string;
+}
+
+export const AdmissionForm: React.FC<AdmissionFormProps> = ({
+  judul = 'Waktunya Memilih.',
+  deskripsi = DEFAULT_SPMB_DESC,
+  whatsapp: officialWhatsapp = DEFAULT_SPMB_WA,
+  tahunAjaran = '2026/2027',
+}) => {
   const container = useRef<HTMLElement>(null);
   const [namaAnak, setNamaAnak] = useState('');
   const [namaOrtu, setNamaOrtu] = useState('');
@@ -71,10 +85,11 @@ export const AdmissionForm = () => {
       return;
     }
 
+    const cleanWaTarget = officialWhatsapp.replace(/\D/g, '') || DEFAULT_SPMB_WA;
     const pesan = encodeURIComponent(
       `Assalamu'alaikum, saya ${cleanOrtu} ingin mendaftarkan ananda ${cleanAnak} ke SMPIT Thoriqul Jannah (WA: ${cleanWa}).`
     );
-    window.open(`https://wa.me/${OFFICIAL_SPMB_WA}?text=${pesan}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/${cleanWaTarget}?text=${pesan}`, '_blank', 'noopener,noreferrer');
 
     setFeedback({
       type: 'success',
@@ -102,10 +117,12 @@ export const AdmissionForm = () => {
 
       <div className="max-w-[800px] mx-auto px-6 md:px-16 relative z-10 text-center">
         <h2 className="spmb-reveal text-5xl md:text-7xl font-heading font-medium tracking-tighter mb-6">
-          Waktunya Memilih.
+          {judul}
         </h2>
         <p className="spmb-reveal text-lg md:text-xl lg:text-[22px] text-cream/90 mb-16 max-w-xl mx-auto leading-[1.6]">
-          Pendaftaran siswa baru tahun ajaran 2026/2027 telah dibuka. Amankan kursi untuk putra-putri Anda.
+          {deskripsi === DEFAULT_SPMB_DESC && tahunAjaran !== '2026/2027'
+            ? deskripsi.replace('2026/2027', tahunAjaran)
+            : deskripsi}
         </p>
 
         <form

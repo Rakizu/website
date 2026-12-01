@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { requireSessionRole } from '@/lib/auth/session';
 
 const dataPath = path.join(process.cwd(), 'content/data.json');
 
@@ -29,6 +30,9 @@ export async function PUT(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireSessionRole(['publisher']);
+    if (!auth.ok) return auth.response;
+
     const { id } = await context.params;
     const body = await request.json();
     const file = fs.readFileSync(dataPath, 'utf-8');
@@ -55,6 +59,9 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireSessionRole(['publisher']);
+    if (!auth.ok) return auth.response;
+
     const { id } = await context.params;
     const file = fs.readFileSync(dataPath, 'utf-8');
     const data = JSON.parse(file);

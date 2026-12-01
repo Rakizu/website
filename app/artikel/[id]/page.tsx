@@ -35,6 +35,9 @@ function getArtikelData(id: string) {
   return { artikel, prevArtikel, nextArtikel, remainingArticles };
 }
 
+export const revalidate = 60;
+export const dynamicParams = true;
+
 // Generate static params for SSG
 export async function generateStaticParams() {
   const filePath = path.join(process.cwd(), 'content/data.json');
@@ -71,7 +74,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
       <nav className="fixed top-24 left-0 w-full p-6 md:p-12 z-50 pointer-events-none hidden md:block">
         <CurtainLink 
           href="/#artikel" 
-          isRoute={true}
+          isRoute={false}
           className="inline-flex items-center gap-3 hover:gap-5 transition-all duration-500 text-sm tracking-widest uppercase font-semibold text-muted-fg hover:text-ink pointer-events-auto"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -153,7 +156,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
                 src={prevArtikel.image} 
                 alt={prevArtikel.judul} 
                 fill
-                className="object-cover grayscale opacity-20 group-hover:scale-110 group-hover:opacity-40 transition-all duration-[1.5s] ease-[cubic-bezier(0.19,1,0.22,1)]"
+                className="object-cover opacity-25 group-hover:opacity-45 group-hover:scale-105 transition-[transform,opacity] duration-700 ease-out"
                 sizes="(max-width: 768px) 100vw, 50vw"
               />
             </div>
@@ -182,7 +185,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
                 src={nextArtikel.image} 
                 alt={nextArtikel.judul} 
                 fill
-                className="object-cover grayscale opacity-20 group-hover:scale-110 group-hover:opacity-40 transition-all duration-[1.5s] ease-[cubic-bezier(0.19,1,0.22,1)]"
+                className="object-cover opacity-25 group-hover:opacity-45 group-hover:scale-105 transition-[transform,opacity] duration-700 ease-out"
                 sizes="(max-width: 768px) 100vw, 50vw"
               />
             </div>
