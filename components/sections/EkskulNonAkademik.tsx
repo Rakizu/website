@@ -69,7 +69,7 @@ const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, ma
 
     // 1. Initial State
     gsap.set(overlayRef.current, { backgroundColor: 'transparent' });
-    tl.to(overlayRef.current, { backgroundColor: '#191310', duration: 0.9, ease: "power2.inOut" }, 0);
+    tl.to(overlayRef.current, { backgroundColor: '#050B1C', duration: 0.9, ease: "power2.inOut" }, 0);
 
     // Siapkan dummy elemen untuk memenuhi layar penuh
     gsap.set(flipDummyRef.current, {
@@ -336,8 +336,13 @@ const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, ma
           <h3 className="text-3xl md:text-5xl font-heading font-bold text-white mb-2">{ekskul.nama}</h3>
           <p className="text-cream text-sm md:text-base max-w-md">Galeri kegiatan & dokumentasi aksi</p>
         </div>
-        <button onClick={handleClose} className="bg-white/10 hover:bg-white/20 backdrop-blur-md p-4 rounded-full text-white transition-all active:scale-95 border border-white/20">
-          <X className="w-6 h-6" />
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Tutup galeri kegiatan"
+          className="bg-white/10 hover:bg-white/20 backdrop-blur-md p-4 rounded-full text-white transition-all active:scale-95 border border-white/20 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+        >
+          <X className="w-6 h-6" aria-hidden="true" />
         </button>
       </div>
 
@@ -489,7 +494,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
   }, [activeEkskulId]);
 
   return (
-    <section id="ekskul-non-akademik" data-theme="dark" ref={sectionRef} className="relative bg-charcoal-ink text-pure-surface overflow-clip [isolation:isolate]">
+    <section id="ekskul-non-akademik" data-theme="dark" ref={sectionRef} className="relative bg-dark-ink-2 text-card-bg overflow-clip [isolation:isolate]">
       
       {/* ─── DOF ATMOSPHERIC LIGHTING (Zero-Blur Radial Gradient Glow) ─── */}
       <div className="absolute inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
@@ -505,7 +510,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
 
       {/* ─── DEEP PARALLAX EDITORIAL WATERMARK ─── */}
       <div ref={bgTitleRef} className="absolute top-10 md:top-14 left-8 md:left-16 z-0 pointer-events-none select-none will-change-transform">
-        <span className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-accent-gold/50 block mb-3">
+        <span className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-gold-soft/75 block mb-3">
           PENGEMBANGAN KARAKTER & BAKAT
         </span>
         <h2 className="text-[11vw] font-heading font-bold tracking-tighter leading-none text-white/[0.05] whitespace-nowrap">
@@ -516,7 +521,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
       <div ref={trackRef} className="flex w-max min-h-[100dvh] will-change-transform items-center z-10 relative">
         {ekskul.map((e, i) => (
           <div key={e.id} ref={el => { wrapperRefs.current[i] = el; }} className="w-screen min-h-[100dvh] flex items-center justify-center shrink-0 relative">
-            <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full transform-gpu overflow-hidden origin-center will-change-transform rounded-3xl md:rounded-[2.5rem] shadow-[0_25px_60px_rgba(0,0,0,0.85)] border border-white/10">
+            <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full transform-gpu overflow-hidden origin-center will-change-transform rounded-3xl md:rounded-[2.5rem] shadow-[0_25px_60px_rgba(5,11,28,0.85)] border border-white/10">
               <Image src={e.mainImage || fallbackMainImages[i % fallbackMainImages.length]} alt={e.nama} fill loading="eager" className="object-cover" sizes="100vw" priority={i === 0} />
               <div ref={el => { darkOverlayRefs.current[i] = el; }} className="absolute inset-0 bg-black" /> 
             </div>
@@ -525,8 +530,12 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
               <h3 className="text-5xl md:text-7xl font-heading font-bold tracking-tight mb-6 text-white drop-shadow-lg">{e.nama}</h3>
               <p className="text-lg md:text-2xl text-cream/90 leading-relaxed mb-10 drop-shadow-md">{e.deskripsi}</p>
               
-              <button onClick={() => setActiveEkskulId(e.id)} className="group flex items-center gap-3 bg-[#100D0B]/75 hover:bg-[#100D0B]/90 border border-white/25 text-white px-8 py-4 rounded-full transition-[background-color,transform] duration-300 active:scale-95">
-                <Eye className="w-5 h-5" />
+              <button
+                type="button"
+                onClick={() => setActiveEkskulId(e.id)}
+                className="group flex items-center gap-3 bg-dark-ink-2/80 hover:bg-navy border border-white/25 text-white px-8 py-4 rounded-full transition-[background-color,transform] duration-300 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+              >
+                <Eye className="w-5 h-5" aria-hidden="true" />
                 <span className="font-heading font-medium tracking-wide uppercase text-sm">Lihat Kegiatan</span>
               </button>
             </div>

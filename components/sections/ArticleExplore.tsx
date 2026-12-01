@@ -44,13 +44,14 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
   }, [filtered]);
 
   return (
-    <section id="artikel" className="py-24 md:py-32 bg-pure-surface text-charcoal-ink border-t border-charcoal-ink/10 relative z-10">
+    <section id="artikel" className="py-24 md:py-32 bg-card-bg text-ink border-t border-ink/10 relative z-10">
       <div className="max-w-[1400px] mx-auto px-6 md:px-16">
         
         {/* Giant Typographic Search */}
         <div className="mb-20 relative group max-w-4xl">
           <input 
             type="text" 
+            aria-label="Cari artikel"
             placeholder="Cari Artikel..." 
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -69,11 +70,11 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                 }
               }
             }}
-            className="w-full bg-transparent border-none outline-none font-heading text-2xl md:text-4xl lg:text-5xl tracking-tight text-charcoal-ink placeholder-charcoal-ink/20 py-4 transition-all"
+            className="w-full bg-transparent border-none outline-none font-heading text-2xl md:text-4xl lg:text-5xl tracking-tight text-ink placeholder:text-muted-fg/55 py-4 transition-all"
           />
           {/* Animated Gold Underline */}
-          <div className="absolute bottom-0 left-0 w-full h-[2px] bg-charcoal-ink/10">
-             <div className="h-full bg-accent-gold w-0 group-focus-within:w-full transition-all duration-700 ease-in-out" />
+          <div className="absolute bottom-0 left-0 w-full h-[2px] bg-ink/10">
+             <div className="h-full bg-gold w-0 group-focus-within:w-full transition-all duration-700 ease-in-out" />
           </div>
         </div>
 
@@ -85,10 +86,10 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                 key={a.id} 
                 href={`/artikel/${a.id}`} 
                 isRoute={true}
-                className="explore-card group block break-inside-avoid relative overflow-hidden bg-charcoal-ink/5 rounded-xl p-4 md:p-6 border border-charcoal-ink/5 hover:border-accent-gold/30 transition-colors duration-500 will-change-transform transform-gpu"
+                className="explore-card group block break-inside-avoid relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500 will-change-transform transform-gpu"
               >
                 <div className="w-full aspect-[4/3] rounded-lg overflow-hidden mb-6 relative">
-                  <div className="absolute inset-0 bg-charcoal-ink/20 group-hover:bg-transparent transition-colors duration-500 z-10" />
+                  <div className="absolute inset-0 bg-dark-ink/20 group-hover:bg-transparent transition-colors duration-500 z-10" />
                   <Image 
                     src={a.image} 
                     alt={a.judul}
@@ -98,20 +99,20 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                   />
                 </div>
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="text-xs uppercase tracking-widest font-semibold text-accent-gold">
+                  <span className="text-xs uppercase tracking-widest font-semibold text-gold-deep">
                     {a.kategori}
                   </span>
-                  <span className="text-xs font-mono text-muted-steel">
+                  <span className="text-xs font-mono text-muted-fg">
                     {a.tanggal}
                   </span>
                 </div>
-                <h3 className="text-2xl font-heading font-medium tracking-tight group-hover:text-accent-gold transition-colors duration-300">
+                <h3 className="text-2xl font-heading font-medium tracking-tight text-ink group-hover:text-royale transition-colors duration-300">
                   {a.judul}
                 </h3>
               </CurtainLink>
             ))
           ) : (
-            <div className="col-span-full py-20 text-center text-muted-steel text-xl break-inside-avoid">
+            <div className="col-span-full py-20 text-center text-muted-fg text-xl break-inside-avoid">
               Maaf, artikel yang Anda cari tidak ditemukan.
             </div>
           )}

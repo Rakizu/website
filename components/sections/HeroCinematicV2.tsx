@@ -378,7 +378,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
           {/* ── KOLOM KANAN: Fotografi Arsitektur Sekolah Utuh & Keterangan Tipografis ── */}
           <div className="lg:col-span-5 flex flex-col">
             <div ref={heroVisual} className="relative w-full">
-              <div className="relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-[4/5] w-full overflow-hidden rounded-sm border border-ink/10 bg-pure-surface shadow-[0_28px_72px_-24px_rgba(34,26,20,0.18)]">
+              <div className="relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-[4/5] w-full overflow-hidden rounded-sm border border-ink/10 bg-card-bg shadow-[0_28px_72px_-24px_rgba(9,18,41,0.16)]">
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent z-10 pointer-events-none"

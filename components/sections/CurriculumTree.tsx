@@ -101,19 +101,19 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
       id="kurikulum"
       data-theme="light"
       ref={container}
-      className="py-32 md:py-48 bg-canvas-white relative overflow-hidden"
+      className="py-32 md:py-48 bg-canvas relative overflow-hidden"
     >
       <div className="max-w-[1200px] mx-auto px-6 md:px-16 relative z-10">
         
         {/* Header */}
         <div className="text-center mb-32 md:mb-48 relative">
-          <div className="inline-flex border border-charcoal-ink/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.25em] text-accent-gold mb-8 rounded-full bg-white shadow-sm">
+          <div className="inline-flex border border-ink/12 px-5 py-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold-deep mb-8 rounded-full bg-card-bg shadow-sm">
             Struktur Pembelajaran
           </div>
-          <h2 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-charcoal-ink mb-6">
+          <h2 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink mb-6">
             Proses Terpadu.
           </h2>
-          <p className="text-lg md:text-xl lg:text-[21px] leading-[1.6] text-charcoal-ink/75 max-w-[50ch] mx-auto font-body">
+          <p className="text-lg md:text-xl lg:text-[21px] leading-[1.6] text-muted-fg max-w-[50ch] mx-auto font-body">
             Kurikulum kami dirancang untuk menyeimbangkan keunggulan akademik nasional dengan pembentukan karakter Islami yang kuat.
           </p>
         </div>
@@ -124,7 +124,7 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
             {/* Faint Background Wave */}
             <path 
               d="M 100 0 C 200 100, 200 200, 100 300 C 0 400, 0 500, 100 600 C 200 700, 200 800, 100 900 C 0 1000, 0 1100, 100 1200"
-              stroke="rgba(0,0,0,0.05)"
+              stroke="rgba(11,30,77,0.06)"
               strokeWidth="4"
               fill="none"
               strokeLinecap="round"
@@ -168,19 +168,19 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
                 className={`kurikulum-node w-full md:w-1/2 relative ${isLeft ? 'md:pr-32 self-start text-left md:text-right' : 'md:pl-32 self-end text-left'}`}
               >
                 {/* Mobile Dot */}
-                <div className="timeline-dot md:hidden absolute left-[-64px] top-3 w-4 h-4 rounded-full bg-canvas-white border-[3px] border-charcoal-ink/20 shadow-sm will-change-transform" />
+                <div className="timeline-dot md:hidden absolute left-[-64px] top-3 w-4 h-4 rounded-full bg-canvas border-[3px] border-ink/20 shadow-sm will-change-transform" />
                 {/* Desktop Dot */}
-                <div className={`timeline-dot hidden md:block absolute ${isLeft ? 'right-[-8px]' : 'left-[-8px]'} top-4 w-4 h-4 rounded-full bg-canvas-white border-[3px] border-charcoal-ink/20 shadow-sm will-change-transform`} />
+                <div className={`timeline-dot hidden md:block absolute ${isLeft ? 'right-[-8px]' : 'left-[-8px]'} top-4 w-4 h-4 rounded-full bg-canvas border-[3px] border-ink/20 shadow-sm will-change-transform`} />
                 
-                <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-accent-gold mb-4">
+                <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-gold-deep mb-4">
                   {i === 0 ? 'Konsep' : `Sesi ${s.nama}`}
                 </h3>
                 
-                <h4 className="text-3xl md:text-4xl lg:text-5xl font-heading font-bold text-charcoal-ink mb-6 tracking-tight leading-[1.2]">
+                <h4 className="text-3xl md:text-4xl lg:text-5xl font-heading font-bold text-ink mb-6 tracking-tight leading-[1.2]">
                   {s.waktu}
                 </h4>
                 
-                <p className={`text-[17px] md:text-[19px] lg:text-[21px] text-charcoal-ink/75 font-body leading-[1.55] max-w-[42ch] ${isLeft ? 'md:ml-auto' : ''}`}>
+                <p className={`text-[17px] md:text-[19px] lg:text-[21px] text-muted-fg font-body leading-[1.55] max-w-[42ch] ${isLeft ? 'md:ml-auto' : ''}`}>
                   {s.fokus}
                 </p>
               </div>

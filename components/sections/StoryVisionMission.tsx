@@ -52,19 +52,19 @@ export const StoryVisionMission = () => {
       id="visi"
       data-theme="light"
       ref={container}
-      className="relative py-32 md:py-48 bg-pure-surface overflow-hidden"
+      className="relative py-32 md:py-48 bg-card-bg overflow-hidden"
     >
       <div className="max-w-[1400px] mx-auto px-6 md:px-16 flex flex-col lg:flex-row items-center gap-20 lg:gap-32">
         
         {/* Left Side: Editorial Image */}
-        <div className="w-full lg:w-5/12 aspect-[3/4] relative overflow-hidden rounded-[2rem] bg-canvas-white">
+        <div className="w-full lg:w-5/12 aspect-[3/4] relative overflow-hidden rounded-[2rem] bg-canvas">
         <div className="visi-image absolute inset-[-10%] w-[120%] h-[120%] will-change-transform">
             <Image 
               src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=800&auto=format&fit=crop" 
               alt="Perpustakaan Digital" 
               fill
               loading="eager"
-              className="object-cover scale-110 sepia-[0.2] contrast-[1.1]"
+              className="object-cover scale-110 contrast-[1.06]"
               sizes="(max-width: 768px) 100vw, 50vw"
             />
           </div>
@@ -76,7 +76,7 @@ export const StoryVisionMission = () => {
             Target Lulusan
           </div>
           
-          <h2 className="text-4xl md:text-6xl lg:text-7xl font-accent italic font-bold tracking-tighter leading-[1.1] text-charcoal-ink">
+          <h2 className="text-4xl md:text-6xl lg:text-7xl font-accent italic font-bold tracking-tighter leading-[1.1] text-ink">
             <div className="story-line overflow-hidden pb-2">Tidak sekadar menguasai</div>
             <div className="story-line overflow-hidden pb-2">ilmu dunia, mereka adalah</div>
             <div className="story-line overflow-hidden pb-2 text-royale">penerus yang sholeh,</div>
@@ -85,7 +85,7 @@ export const StoryVisionMission = () => {
           </h2>
           
           <div className="story-line mt-12 max-w-xl">
-            <p className="text-charcoal-ink/80 text-[18px] md:text-[20px] lg:text-[22px] leading-[1.65] font-body max-w-[50ch]">
+            <p className="text-ink/80 text-[18px] md:text-[20px] lg:text-[22px] leading-[1.65] font-body max-w-[50ch]">
               Kami percaya setiap anak memiliki jalan cahayanya masing-masing. Tugas kami bukanlah menyeragamkan mereka, melainkan menuntun potensi unik mereka menjadi karya nyata di masa depan.
             </p>
           </div>

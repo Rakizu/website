@@ -52,16 +52,16 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas }) => {
       id="fasilitas"
       data-theme="light"
       ref={container}
-      className="py-24 md:py-32 bg-canvas-white relative z-10"
+      className="py-24 md:py-32 bg-canvas relative z-10"
     >
       <div className="max-w-[1400px] mx-auto px-6 md:px-16">
         
         {/* Section Header */}
-        <div className="mb-20 flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-whisper-border pb-12">
-          <h2 className="text-5xl md:text-7xl font-heading font-bold text-charcoal-ink tracking-tight">
+        <div className="mb-20 flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-border pb-12">
+          <h2 className="text-5xl md:text-7xl font-heading font-bold text-ink tracking-tight">
             Ruang<br />Tumbuh.
           </h2>
-          <p className="text-lg md:text-xl lg:text-[22px] text-charcoal-ink/75 max-w-md leading-[1.6]">
+          <p className="text-lg md:text-xl lg:text-[22px] text-muted-fg max-w-md leading-[1.6]">
             Fasilitas modern yang didesain secara khusus untuk menunjang eksplorasi tanpa batas.
           </p>
         </div>
@@ -78,7 +78,7 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas }) => {
             return (
               <div 
                 key={f.id} 
-                className={`fasilitas-item group relative rounded-[2rem] overflow-hidden bg-[#16110d] border border-white/10 hover:border-[#c79a45]/40 hover:shadow-2xl hover:-translate-y-2 transition-[border-color,box-shadow,transform] duration-500 ease-out ${spanClass}`}
+                className={`fasilitas-item group relative rounded-[2rem] overflow-hidden bg-dark-ink-2 border border-white/10 hover:border-gold/40 hover:shadow-2xl hover:-translate-y-2 transition-[border-color,box-shadow,transform] duration-500 ease-out ${spanClass}`}
               >
                 {/* Top edge light dispersion bar (Hairline Shimmer) */}
                 <div className="absolute inset-x-0 top-0 h-px rounded-t-[2rem] bg-gradient-to-r from-transparent via-white/20 to-transparent z-10 pointer-events-none" />
@@ -94,7 +94,7 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas }) => {
                 />
                 
                 {/* Gradient Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/90 via-charcoal-ink/20 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-dark-ink-2/90 via-dark-ink-2/25 to-transparent pointer-events-none" />
                 
                 {/* Content */}
                 <div className="absolute inset-0 p-8 md:p-12 flex flex-col justify-end">

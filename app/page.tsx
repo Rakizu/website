@@ -32,7 +32,7 @@ export default function Home() {
   const { sekolah, targetLulusan } = identitas;
 
   return (
-    <main className="bg-canvas-white text-charcoal-ink min-h-screen" data-theme="light">
+    <main className="bg-canvas text-ink min-h-screen" data-theme="light">
       <GatePageV4
         schoolName={sekolah.nama}
         eyebrowText={sekolah.eyebrowText}

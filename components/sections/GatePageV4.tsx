@@ -98,7 +98,7 @@ const BEATS: BeatItem[] = [
     studentAlt: 'Siswi perwakilan motto Mandiri',
     bg: '#1B45B4', // Blue Royale
     stripe: '#2555D4',
-    letterColor: '#fbf6ec',
+    letterColor: '#FDFCFA',
     wordColor: '#1B45B4',
     isItalic: true,
   },
@@ -111,7 +111,7 @@ const BEATS: BeatItem[] = [
     studentAlt: 'Siswa perwakilan motto Kreatif',
     bg: '#F95700', // Orange Electric
     stripe: '#FF7224',
-    letterColor: '#221a14',
+    letterColor: '#091229',
     wordColor: '#B83B00',
   },
   {
@@ -677,7 +677,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             <div
               key={beat.id}
               style={{ backgroundColor: beat.bg, zIndex: idx + 1 }}
-              className={`gate-beat-${idx + 1} isolate absolute inset-0 flex items-center justify-center overflow-hidden shadow-[-24px_0_64px_rgba(20,14,10,0.42)] will-change-transform`}
+              className={`gate-beat-${idx + 1} isolate absolute inset-0 flex items-center justify-center overflow-hidden shadow-[-24px_0_64px_rgba(5,11,28,0.42)] will-change-transform`}
             >
               {/* Dolly Background Layer (stripes + light + vignette scaling slower for depth) */}
               <div
@@ -694,7 +694,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                   ))}
                 </div>
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_68%_60%_at_54%_46%,rgba(255,255,255,0.16),transparent_65%)] pointer-events-none" />
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_46%,rgba(20,14,10,0.34)_100%)] pointer-events-none" />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_46%,rgba(5,11,28,0.34)_100%)] pointer-events-none" />
               </div>
 
               {/* Subtle architectural reticle circle */}
@@ -707,7 +707,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               {idx === 2 && (
                 <div
                   aria-hidden="true"
-                  className="gate-kreatif-ring opacity-0 absolute w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] md:w-[600px] md:h-[600px] rounded-full border border-[#221a14]/25 pointer-events-none will-change-transform"
+                  className="gate-kreatif-ring opacity-0 absolute w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] md:w-[600px] md:h-[600px] rounded-full border border-dark-ink/25 pointer-events-none will-change-transform"
                 />
               )}
 
@@ -719,7 +719,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                   <span
                     style={{
                       color: beat.letterColor,
-                      textShadow: '0 22px 48px rgba(20, 14, 10, 0.28)',
+                      textShadow: '0 22px 48px rgba(5, 11, 28, 0.30)',
                     }}
                     className="relative font-heading font-bold text-[152px] sm:text-[184px] md:text-[252px] inline-block tracking-tight"
                   >
@@ -728,7 +728,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                 </div>
 
                 <div
-                  className={`gate-b${idx + 1}-card opacity-0 w-full max-w-[310px] sm:max-w-[380px] md:max-w-[460px] bg-card-bg border border-ink/10 rounded-xl shadow-[0_32px_72px_-16px_rgba(20,14,10,0.32)] overflow-hidden will-change-transform`}
+                  className={`gate-b${idx + 1}-card opacity-0 w-full max-w-[310px] sm:max-w-[380px] md:max-w-[460px] bg-card-bg border border-ink/10 rounded-xl shadow-[0_32px_72px_-16px_rgba(5,11,28,0.32)] overflow-hidden will-change-transform`}
                 >
                   <div className="border-b border-ink/10 px-6 py-3 flex items-center justify-center font-body text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-fg">
                     <span>{beat.tag}</span>
@@ -914,7 +914,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         type="button"
         onClick={skipGate}
         aria-label="Lewati animasi pembuka"
-        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(20,14,10,0.25)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
       >
         Lewati Intro
       </button>

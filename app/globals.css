@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  /* Light parchment surfaces */
-  --background:  #f6efe2;
-  --foreground:  #2a201a;
-  --card:        #fbf6ec;
-  --muted:       #ece3d1;
-  --muted-fg:    #73644f;
-  --border-clr:  rgba(42, 32, 26, 0.12);
+  /* Light alabaster ivory surfaces (harmonized with Navy Blue Royale) */
+  --background:  #F8F7F4;
+  --foreground:  #141D33;
+  --card:        #FDFCFA;
+  --muted:       #E6EAF2;
+  --muted-fg:    #4D5B7C;
+  --mist:        #A8B4CC;
+  --border-clr:  rgba(11, 30, 77, 0.12);
 
   /* Brand Navy Blue Royale & Gold */
   --navy:        #0B1E4D;
@@ -16,16 +17,17 @@
   --royale-mid:  #1C429E;
   --gold:        #c79a45;
   --gold-soft:   #e3c179;
+  --gold-deep:   #8c6419;
   --accent:      #b98b32;
 
   /* Compatibility aliases so unmigrated references inherit Navy Royale cleanly */
   --sage:        var(--royale);
   --sage-deep:   var(--navy);
 
-  /* Dark editorial ink surfaces */
-  --ink:         #221a14;
-  --ink-2:       #191310;
-  --cream:       #f6efe2;
+  /* Midnight Oxford dark editorial surfaces */
+  --ink:         #091229;
+  --ink-2:       #050B1C;
+  --cream:       #F8F7F4;
 }
 
 @theme inline {
@@ -34,6 +36,7 @@
   --color-card-bg:       var(--card);
   --color-muted:         var(--muted);
   --color-muted-fg:      var(--muted-fg);
+  --color-mist:          var(--mist);
   --color-border:        var(--border-clr);
 
   --color-navy:          var(--navy);
@@ -46,6 +49,7 @@
   --color-sage-deep:     var(--sage-deep);
   --color-gold:          var(--gold);
   --color-gold-soft:     var(--gold-soft);
+  --color-gold-deep:     var(--gold-deep);
   --color-accent:        var(--accent);
 
   --color-dark-ink:      var(--ink);

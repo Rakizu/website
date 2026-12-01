@@ -104,14 +104,14 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
   }, { scope: sectionRef });
 
   return (
-    <section id="ekskul-akademik" ref={sectionRef} data-theme="light" className="relative bg-warm-50 pb-24 overflow-clip [isolation:isolate]">
+    <section id="ekskul-akademik" ref={sectionRef} data-theme="light" className="relative bg-canvas pb-24 overflow-clip [isolation:isolate]">
       
       {/* 1. Background Sticky Title (Anticipation Builder) */}
       <div ref={bgTextRef} className="sticky top-0 w-full h-[100dvh] flex flex-col items-center justify-center z-0 pointer-events-none px-6 text-center">
-         <h2 className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-primary-700 mb-6">
+         <h2 className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-royale mb-6">
            Minat & Bakat
          </h2>
-         <h3 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-warm-900">
+         <h3 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink">
            Ekskul<br/>Akademik
          </h3>
       </div>
@@ -128,10 +128,10 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
             className="absolute top-0 left-0 w-full h-full flex flex-col items-center justify-center pt-24 pb-6 px-4 md:pt-32 md:pb-12 md:px-8 origin-top will-change-transform transform-gpu"
           >
             {/* Double-Bezel Massive Card */}
-            <div className="group/card w-full max-w-[1400px] h-full rounded-[2rem] md:rounded-[2.5rem] p-[1px] bg-gradient-to-b from-white/10 via-transparent to-transparent hover:from-gold-300/40 hover:via-white/5 hover:to-transparent transition-colors duration-700 shadow-xl relative flex-1">
+            <div className="group/card w-full max-w-[1400px] h-full rounded-[2rem] md:rounded-[2.5rem] p-[1px] bg-gradient-to-b from-white/10 via-transparent to-transparent hover:from-gold/40 hover:via-white/5 hover:to-transparent transition-colors duration-700 shadow-xl relative flex-1">
               
               {/* Inner Core */}
-              <div className="relative w-full h-full rounded-[calc(2rem-1px)] md:rounded-[calc(2.5rem-1px)] overflow-hidden group bg-charcoal-ink transform-gpu backface-hidden">
+              <div className="relative w-full h-full rounded-[calc(2rem-1px)] md:rounded-[calc(2.5rem-1px)] overflow-hidden group bg-dark-ink-2 transform-gpu backface-hidden">
                 
                 {/* Parallax Wrapper - Ditambahkan backface-hidden dan scale-[1.01] untuk menghilangkan white line sub-pixel glitch */}
                 <div className="parallax-wrapper absolute inset-[-10%] w-[120%] h-[120%] will-change-transform transform-gpu backface-hidden scale-[1.01] outline outline-1 outline-transparent">
@@ -148,15 +148,15 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
                 </div>
                 
                 {/* Cinematic Vignettes */}
-                <div className="absolute inset-0 bg-gradient-to-t from-charcoal-ink/95 via-charcoal-ink/40 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-charcoal-ink/80 via-transparent to-transparent opacity-80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-dark-ink-2/95 via-dark-ink-2/40 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-dark-ink-2/80 via-transparent to-transparent opacity-80" />
                 
                 {/* Content Overlay */}
                 <div className="absolute inset-0 flex flex-col justify-end p-6 md:p-12 lg:p-16 text-white">
                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 md:gap-12">
                       
                       <div className="flex flex-col items-start">
-                        <span className="inline-flex items-center justify-center font-accent italic text-3xl md:text-4xl text-white font-bold bg-accent-gold px-5 py-2 rounded-xl mb-4 shadow-md">
+                        <span className="inline-flex items-center justify-center font-accent italic text-3xl md:text-4xl text-dark-ink font-bold bg-gold px-5 py-2 rounded-xl mb-4 shadow-md">
                           0{i + 1}
                         </span>
                         <h4 className="text-3xl md:text-4xl lg:text-5xl font-heading font-bold uppercase tracking-tighter text-white drop-shadow-lg leading-[1.1]">
@@ -165,7 +165,7 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
                       </div>
 
                       <div className="md:w-[52%] lg:w-[56%] shrink-0">
-                        <p className="text-white text-[20px] md:text-[24px] lg:text-[32px] leading-[1.35] md:leading-[1.4] font-body font-normal border-l-4 border-accent-gold pl-5 md:pl-8 py-1 max-w-[55ch] drop-shadow-md">
+                        <p className="text-white text-[20px] md:text-[24px] lg:text-[32px] leading-[1.35] md:leading-[1.4] font-body font-normal border-l-4 border-gold pl-5 md:pl-8 py-1 max-w-[55ch] drop-shadow-md">
                           {p.deskripsi}
                         </p>
                       </div>

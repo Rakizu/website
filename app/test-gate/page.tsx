@@ -30,7 +30,7 @@ export default function TestGatePage() {
           type="button"
           onClick={handleReplay}
           aria-label="Putar ulang gerbang pembuka"
-          className="fixed bottom-24 left-6 md:bottom-6 md:left-1/2 md:-translate-x-1/2 z-40 inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-card-bg border border-gold/60 text-ink font-body text-xs font-semibold tracking-wide cursor-pointer shadow-[0_8px_20px_rgba(34,26,20,0.12)] transition-colors hover:bg-navy hover:text-cream hover:border-navy focus-visible:outline-2 focus-visible:outline-navy focus-visible:outline-offset-2"
+          className="fixed bottom-24 left-6 md:bottom-6 md:left-1/2 md:-translate-x-1/2 z-40 inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-card-bg border border-gold/60 text-ink font-body text-xs font-semibold tracking-wide cursor-pointer shadow-[0_8px_20px_rgba(9,18,41,0.14)] transition-colors hover:bg-navy hover:text-cream hover:border-navy focus-visible:outline-2 focus-visible:outline-navy focus-visible:outline-offset-2"
         >
           <RotateCcw size={14} aria-hidden="true" />
           <span>Ulangi Gerbang</span>

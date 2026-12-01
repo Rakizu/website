@@ -360,20 +360,20 @@ export const CustomCursor = () => {
       >
         <div
           ref={ringVisualRef}
-          className="relative w-9 h-9 rounded-full border border-[#c79a45]/45 will-change-transform"
+          className="relative w-9 h-9 rounded-full border border-gold/45 will-change-transform"
         >
           <div
             ref={ringHoverFillRef}
-            className="absolute inset-0 rounded-full bg-[#c79a45]/15 border border-[#c79a45]/75 will-change-[opacity]"
+            className="absolute inset-0 rounded-full bg-gold/15 border border-gold/75 will-change-[opacity]"
           />
         </div>
         <div
           ref={badgeVisualRef}
-          className="absolute w-16 h-16 rounded-full bg-[#c79a45] border border-[#f5e4a8]/60 shadow-[0_6px_24px_rgba(199,154,69,0.4)] flex items-center justify-center will-change-transform"
+          className="absolute w-16 h-16 rounded-full bg-gold border border-gold-soft/60 shadow-[0_6px_24px_rgba(199,154,69,0.4)] flex items-center justify-center will-change-transform"
         >
           <span
             ref={badgeTextRef}
-            className="text-[9px] font-heading font-black tracking-[0.16em] text-[#100D0B] uppercase select-none"
+            className="text-[9px] font-heading font-black tracking-[0.16em] text-dark-ink uppercase select-none"
           >
             GESER
           </span>
@@ -388,7 +388,7 @@ export const CustomCursor = () => {
       >
         <div
           ref={coreVisualRef}
-          className="w-2.5 h-2.5 rounded-full bg-[#c79a45] shadow-[0_0_10px_rgba(199,154,69,0.65)] will-change-transform"
+          className="w-2.5 h-2.5 rounded-full bg-gold shadow-[0_0_10px_rgba(199,154,69,0.65)] will-change-transform"
         />
       </div>
     </>

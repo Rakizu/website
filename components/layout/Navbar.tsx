@@ -316,9 +316,9 @@ export const Navbar = ({
     return null;
   }
 
-  // Warm Parchment Editorial Translucent Capsule (1 glass surface per screen per R-10)
+  // Translucent editorial capsule matched to Alabaster Ivory + Midnight Oxford shadows (1 glass surface per R-10)
   const navCapsuleClass =
-    'bg-card-bg/90 group-data-[scrolled=true]/nav:bg-card-bg/95 backdrop-blur-md border border-ink/10 shadow-[0_8px_28px_rgba(34,26,20,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(34,26,20,0.10)]';
+    'bg-card-bg/90 group-data-[scrolled=true]/nav:bg-card-bg/95 backdrop-blur-md border border-ink/10 shadow-[0_8px_28px_rgba(9,18,41,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(9,18,41,0.10)]';
 
   return (
     <>
@@ -337,13 +337,13 @@ export const Navbar = ({
             href="/" 
             aria-label={`Beranda ${schoolName}`}
             onClick={(e) => handleNav(e, '/')}
-            className="pointer-events-auto relative flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-full bg-white border border-ink/12 shadow-[0_8px_24px_rgba(34,26,20,0.08)] p-1.5 transition-transform duration-300 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4 cursor-pointer"
+            className="pointer-events-auto relative flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-full bg-white border border-ink/12 shadow-[0_8px_24px_rgba(9,18,41,0.08)] p-1.5 transition-transform duration-300 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4 cursor-pointer"
           >
             <img src={logoSrc} alt={`Logo ${schoolName}`} className="w-full h-full object-contain" />
           </Link>
         </div>
 
-        {/* CENTER: Warm Parchment Editorial Navigation Capsule */}
+        {/* CENTER: Editorial Navigation Capsule */}
         <div className="items-center justify-center z-20 pointer-events-none hidden md:flex">
           <nav 
             aria-label="Navigasi utama"
@@ -366,7 +366,7 @@ export const Navbar = ({
                 {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
                 {link.children && (
                   <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200 ease-out translate-y-2 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
-                    <div className="flex flex-col min-w-[216px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(34,26,20,0.16)]">
+                    <div className="flex flex-col min-w-[216px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(9,18,41,0.16)]">
                       {link.children.map(child => (
                         <a 
                           key={child.label}
@@ -390,7 +390,7 @@ export const Navbar = ({
           <a
             href="#daftar"
             onClick={(e) => handleNav(e, '#daftar')}
-            className="pointer-events-auto relative hidden md:inline-flex px-6 h-[44px] rounded-sm overflow-hidden group shrink-0 items-center justify-center bg-ink text-cream shadow-[0_8px_20px_rgba(34,26,20,0.12)] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+            className="pointer-events-auto relative hidden md:inline-flex px-6 h-[44px] rounded-sm overflow-hidden group shrink-0 items-center justify-center bg-dark-ink text-cream shadow-[0_8px_20px_rgba(9,18,41,0.14)] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
           >
             <span className="relative z-10 text-xs font-heading font-semibold uppercase tracking-[0.16em]">
               Daftar
@@ -405,7 +405,7 @@ export const Navbar = ({
           <button 
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden pointer-events-auto relative min-w-[44px] min-h-[44px] px-3.5 inline-flex items-center justify-center gap-2 rounded-sm transition-colors duration-200 text-ink bg-card-bg/95 border border-ink/12 shadow-[0_8px_20px_rgba(34,26,20,0.08)] cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+            className="md:hidden pointer-events-auto relative min-w-[44px] min-h-[44px] px-3.5 inline-flex items-center justify-center gap-2 rounded-sm transition-colors duration-200 text-ink bg-card-bg/95 border border-ink/12 shadow-[0_8px_20px_rgba(9,18,41,0.08)] cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
             aria-label={isMobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={isMobileMenuOpen}
           >
@@ -451,7 +451,7 @@ export const Navbar = ({
       {/* Full-Screen Mobile Menu Overlay */}
       <div 
         aria-hidden={!isMobileMenuOpen}
-        className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-ink ${
+        className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-dark-ink-2 ${
           isMobileMenuOpen ? 'visible opacity-100 pointer-events-auto translate-y-0' : 'invisible opacity-0 pointer-events-none translate-y-[-100%]'
         }`}
       >

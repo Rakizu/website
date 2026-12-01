@@ -146,7 +146,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
 
             return (
               <figure key={idx} className="reveal-p my-10 will-change-transform transform-gpu">
-                <div className="relative w-full h-[40vh] md:h-[55vh] rounded-2xl overflow-hidden shadow-xl bg-charcoal-ink/5">
+                <div className="relative w-full h-[40vh] md:h-[55vh] rounded-2xl overflow-hidden shadow-xl bg-dark-ink/5">
                   <img 
                     src={srcUrl} 
                     alt={altText || 'Gambar artikel'} 
@@ -154,7 +154,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
                   />
                 </div>
                 {captionText && (
-                  <figcaption className="mt-3 text-center text-xs md:text-sm text-charcoal-ink/60 italic font-body">
+                  <figcaption className="mt-3 text-center text-xs md:text-sm text-muted-fg italic font-body">
                     {captionText.replace(/\*/g, '')}
                   </figcaption>
                 )}
@@ -165,10 +165,10 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           // 5. Divider
           if (text === '---' || text.startsWith('<hr')) {
             return (
-              <div key={idx} className="reveal-p my-12 flex items-center justify-center gap-4 opacity-30 will-change-transform transform-gpu">
-                <span className="h-px w-12 bg-charcoal-ink" />
-                <div className="w-2 h-2 rotate-45 bg-accent-gold" />
-                <span className="h-px w-12 bg-charcoal-ink" />
+              <div key={idx} className="reveal-p my-12 flex items-center justify-center gap-4 opacity-40 will-change-transform transform-gpu">
+                <span className="h-px w-12 bg-ink" />
+                <div className="w-2 h-2 rotate-45 bg-gold" />
+                <span className="h-px w-12 bg-ink" />
               </div>
             );
           }
@@ -177,7 +177,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           if (text.startsWith('- ')) {
             const items = text.split('\n').filter((l) => l.startsWith('- '));
             return (
-              <ul key={idx} className="reveal-p my-6 space-y-2.5 list-disc list-inside text-charcoal-ink/80 will-change-transform transform-gpu">
+              <ul key={idx} className="reveal-p my-6 space-y-2.5 list-disc list-inside text-ink/85 will-change-transform transform-gpu">
                 {items.map((it, i) => (
                   <li key={i} className="text-lg md:text-xl font-body leading-relaxed">
                     {it.replace('- ', '')}
@@ -201,7 +201,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           return (
             <p 
               key={idx} 
-              className={`reveal-p text-xl md:text-[22px] text-muted-steel leading-[1.8] font-body mb-8 will-change-transform transform-gpu whitespace-pre-line ${alignClass}`}
+              className={`reveal-p text-xl md:text-[22px] text-ink/85 leading-[1.8] font-body mb-8 will-change-transform transform-gpu whitespace-pre-line ${alignClass}`}
               dangerouslySetInnerHTML={{ __html: parseInlineStyles(text) }}
             />
           );
@@ -209,10 +209,10 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
 
         {/* End of Article Ornament */}
         <div className="reveal-p flex flex-col items-center justify-center mt-24 will-change-transform transform-gpu">
-          <div className="flex items-center gap-4 opacity-40 mb-12">
-            <span className="h-px w-12 bg-charcoal-ink" />
-            <div className="w-2 h-2 rotate-45 bg-accent-gold" />
-            <span className="h-px w-12 bg-charcoal-ink" />
+          <div className="flex items-center gap-4 opacity-45 mb-12">
+            <span className="h-px w-12 bg-ink" />
+            <div className="w-2 h-2 rotate-45 bg-gold" />
+            <span className="h-px w-12 bg-ink" />
           </div>
 
           {/* Tags */}
@@ -221,7 +221,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
               {tags.map((tag, idx) => (
                 <span 
                   key={idx}
-                  className="px-4 py-2 border border-charcoal-ink/10 rounded-full text-[10px] uppercase tracking-widest font-bold text-charcoal-ink/60 hover:border-accent-gold hover:text-accent-gold transition-colors cursor-default"
+                  className="px-4 py-2 border border-ink/15 rounded-full text-xs uppercase tracking-widest font-bold text-muted-fg hover:border-gold-deep hover:text-gold-deep transition-colors cursor-default"
                 >
                   #{tag}
                 </span>
