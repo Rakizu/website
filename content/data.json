@@ -17,32 +17,32 @@
     {
       "id": "sholeh",
       "judul": "Sholeh",
-      "tag": "AKHLAK MULIA",
-      "deskripsi": "Memiliki aqidah yang lurus, tertib melaksanakan ibadah wajib dan sunnah, serta memiliki hafalan Al-Qur'an sesuai target.",
+      "tag": "BERAKHLAK MULIA",
+      "deskripsi": "Memiliki akidah yang lurus, tertib menjalankan ibadah wajib dan sunnah, serta mencapai target hafalan Al-Qur'an.",
       "image": "/uploads/pillar-sholeh.webp",
       "alt": "Siswa perwakilan motto Sholeh SMPIT Thoriqul Jannah"
     },
     {
       "id": "mandiri",
       "judul": "Mandiri",
-      "tag": "TANGGUH & DISIPLIN",
-      "deskripsi": "Memiliki kecakapan hidup (life skill), disiplin waktu, dan kemampuan melayani diri sendiri dalam aktivitas harian.",
+      "tag": "DISIPLIN & TERAMPIL",
+      "deskripsi": "Terlatih dalam kecakapan hidup, disiplin mengatur waktu, dan mampu mengurus kebutuhan diri sendiri dalam keseharian.",
       "image": "/uploads/pillar-mandiri.webp",
       "alt": "Siswi perwakilan motto Mandiri SMPIT Thoriqul Jannah"
     },
     {
       "id": "kreatif",
       "judul": "Kreatif",
-      "tag": "INOVATIF BERKARYA",
-      "deskripsi": "Mampu mengembangkan potensi, berpikir kritis, dan menghasilkan karya inovatif baik akademik maupun non-akademik.",
+      "tag": "AKTIF BERKARYA",
+      "deskripsi": "Mampu mengembangkan potensi diri, berpikir kritis, dan menghasilkan karya bermanfaat di bidang akademik maupun non-akademik.",
       "image": "/uploads/pillar-kreatif.webp",
       "alt": "Siswa perwakilan motto Kreatif SMPIT Thoriqul Jannah"
     },
     {
       "id": "berprestasi",
       "judul": "Berprestasi",
-      "tag": "JUARA BERDAMPAK",
-      "deskripsi": "Mampu mencapai standar kompetensi nasional dan siap berkompetisi untuk meraih prestasi terbaik.",
+      "tag": "BERDAYA SAING",
+      "deskripsi": "Memenuhi standar kompetensi nasional serta siap berkompetisi untuk meraih prestasi terbaik.",
       "image": "/uploads/pillar-berprestasi.webp",
       "alt": "Siswi perwakilan motto Berprestasi SMPIT Thoriqul Jannah"
     }

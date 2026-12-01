@@ -53,36 +53,36 @@ const PILLARS: PillarEditorial[] = [
   {
     id: 'sholeh',
     judul: 'Sholeh',
-    tag: 'AKHLAK MULIA',
+    tag: 'BERAKHLAK MULIA',
     defaultDesc:
-      "Memiliki aqidah yang lurus, tertib melaksanakan ibadah wajib dan sunnah, serta memiliki hafalan Al-Qur'an sesuai target.",
-    accentBar: '#0B1E4D',
-    textAccent: '#0B1E4D',
+      "Memiliki akidah yang lurus, tertib menjalankan ibadah wajib dan sunnah, serta mencapai target hafalan Al-Qur'an.",
+    accentBar: '#14532D',
+    textAccent: '#14532D',
   },
   {
     id: 'mandiri',
     judul: 'Mandiri',
-    tag: 'TANGGUH & DISIPLIN',
+    tag: 'DISIPLIN & TERAMPIL',
     defaultDesc:
-      'Memiliki kecakapan hidup (life skill), disiplin waktu, dan kemampuan melayani diri sendiri dalam aktivitas harian.',
-    accentBar: '#1B45B4',
-    textAccent: '#1B45B4',
+      'Terlatih dalam kecakapan hidup, disiplin mengatur waktu, dan mampu mengurus kebutuhan diri sendiri dalam keseharian.',
+    accentBar: '#0B1E4D',
+    textAccent: '#0B1E4D',
   },
   {
     id: 'kreatif',
     judul: 'Kreatif',
-    tag: 'INOVATIF BERKARYA',
+    tag: 'AKTIF BERKARYA',
     defaultDesc:
-      'Mampu mengembangkan potensi, berpikir kritis, dan menghasilkan karya inovatif baik akademik maupun non-akademik.',
+      'Mampu mengembangkan potensi diri, berpikir kritis, dan menghasilkan karya bermanfaat di bidang akademik maupun non-akademik.',
     accentBar: '#F95700',
     textAccent: '#B83B00',
   },
   {
     id: 'berprestasi',
     judul: 'Berprestasi',
-    tag: 'JUARA BERDAMPAK',
+    tag: 'BERDAYA SAING',
     defaultDesc:
-      'Mampu mencapai standar kompetensi nasional dan siap berkompetisi untuk meraih prestasi terbaik.',
+      'Memenuhi standar kompetensi nasional serta siap berkompetisi untuk meraih prestasi terbaik.',
     accentBar: '#6D0E1B',
     textAccent: '#6D0E1B',
   },

@@ -70,6 +70,10 @@ type BeatItem = {
   stripe: string;
   letterColor: string;
   wordColor: string;
+  quartetLetterColor: string;
+  quartetLetterOpacity: number;
+  quartetLetterShadow: string;
+  reverseStripes: boolean;
   isItalic?: boolean;
 };
 
@@ -81,50 +85,66 @@ const BEATS: BeatItem[] = [
     id: 'sholeh',
     letter: 'S',
     word: 'Sholeh',
-    tag: 'AKHLAK MULIA',
+    tag: 'BERAKHLAK MULIA',
     studentSrc: '/uploads/pillar-sholeh.webp',
     studentAlt: 'Siswa perwakilan motto Sholeh',
-    bg: '#0B1E4D', // Navy Royale
-    stripe: '#132B69',
-    letterColor: '#e3c179',
-    wordColor: '#0B1E4D',
+    bg: '#14532D', // Hijau Archer
+    stripe: '#1A6839',
+    letterColor: '#FDFCFA',
+    wordColor: '#14532D',
+    quartetLetterColor: '#FDFCFA',
+    quartetLetterOpacity: 0.92,
+    quartetLetterShadow: '0 12px 32px rgba(6, 36, 18, 0.38)',
+    reverseStripes: false,
   },
   {
     id: 'mandiri',
     letter: 'M',
     word: 'Mandiri',
-    tag: 'TANGGUH & DISIPLIN',
+    tag: 'DISIPLIN & TERAMPIL',
     studentSrc: '/uploads/pillar-mandiri.webp',
     studentAlt: 'Siswi perwakilan motto Mandiri',
-    bg: '#1B45B4', // Blue Royale
-    stripe: '#2555D4',
+    bg: '#0B1E4D', // Biru Navy Royale
+    stripe: '#132B69',
     letterColor: '#FDFCFA',
-    wordColor: '#1B45B4',
+    wordColor: '#0B1E4D',
+    quartetLetterColor: '#FDFCFA',
+    quartetLetterOpacity: 0.92,
+    quartetLetterShadow: '0 12px 32px rgba(4, 10, 28, 0.44)',
+    reverseStripes: true,
     isItalic: true,
   },
   {
     id: 'kreatif',
     letter: 'K',
     word: 'Kreatif',
-    tag: 'INOVATIF BERKARYA',
+    tag: 'AKTIF BERKARYA',
     studentSrc: '/uploads/pillar-kreatif.webp',
     studentAlt: 'Siswa perwakilan motto Kreatif',
     bg: '#F95700', // Orange Electric
     stripe: '#FF7224',
-    letterColor: '#091229',
+    letterColor: '#FDFCFA',
     wordColor: '#B83B00',
+    quartetLetterColor: '#FDFCFA',
+    quartetLetterOpacity: 0.92,
+    quartetLetterShadow: '0 12px 32px rgba(96, 24, 0, 0.44)',
+    reverseStripes: false,
   },
   {
     id: 'berprestasi',
     letter: 'B',
     word: 'Berprestasi',
-    tag: 'JUARA BERDAMPAK',
+    tag: 'BERDAYA SAING',
     studentSrc: '/uploads/pillar-berprestasi.webp',
     studentAlt: 'Siswi perwakilan motto Berprestasi',
     bg: '#6D0E1B', // Maroon Kerajaan
     stripe: '#841524',
-    letterColor: '#e2ad42',
+    letterColor: '#FDFCFA',
     wordColor: '#6D0E1B',
+    quartetLetterColor: '#FDFCFA',
+    quartetLetterOpacity: 0.92,
+    quartetLetterShadow: '0 12px 32px rgba(42, 4, 10, 0.44)',
+    reverseStripes: true,
   },
 ];
 
@@ -133,7 +153,7 @@ const STRIPE_COUNT = Array.from({ length: 16 }, (_, idx) => idx);
 /**
  * GatePageV4 - Koreografi pembuka Blend S OP ergonomis (5,70 detik)
  *
- * - Step 1 (0.00s-2.80s): S (Navy Royale), M (Blue Royale), K (Orange Electric), B (Maroon Kerajaan)
+ * - Step 1 (0.00s-2.80s): S (Hijau Archer), M (Biru Navy Royale), K (Orange Electric), B (Maroon Kerajaan)
  * - Step 2 (2.80s-4.15s): 4 kolom sejajar bersatu dengan cutout siswa perwakilan per motto
  * - Step 3 (4.15s-5.30s): Finale identitas SMPIT Thoriqul Jannah + crest + eyebrow + NPSN resmi
  * - Step 4 (5.30s-5.70s): Tirai pintu terbuka mulus & memicu 'gate:complete' pada 5,33s
@@ -144,7 +164,6 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
   showProgressBar = true,
   npsn = '70054289',
   address = 'Jl. Lamatti, Sinjai Utara',
-  regionTag = 'Sulawesi Selatan',
   academicYear = 'TA 2026/2027',
   pillars,
   logoSrc = '/uploads/school-logo.png',
@@ -333,6 +352,10 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
           gsap.set('.gate-beat-dolly-bg', { scale: 1, transformOrigin: 'center center' });
           gsap.set('.gate-beat-ring', { rotation: -14, scale: 0.84, transformOrigin: 'center center' });
+          gsap.set(
+            '.gate-b1-letter-dolly, .gate-b2-letter-dolly, .gate-b3-letter-dolly, .gate-b4-letter-dolly, .gate-b1-card-dolly, .gate-b2-card-dolly, .gate-b3-card-dolly, .gate-b4-card-dolly',
+            { scale: 1, transformOrigin: 'center center' }
+          );
           gsap.set('.gate-b1-letter, .gate-b2-letter, .gate-b3-letter, .gate-b4-letter', {
             scale: 0.54,
             y: 24,
@@ -346,7 +369,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             transformOrigin: 'center center',
           });
           gsap.set('.gate-kreatif-ring', { scale: 0.68, opacity: 0 });
-          gsap.set('.gate-stripes-track', { x: 0 });
+          gsap.set('.gate-stripes-fwd, .gate-stripes-rev', { x: 0 });
 
           // Step 2: Quartet Sejajar + Multi-Plane Student Parallax Push
           gsap.set('.gate-quartet-layer', { opacity: 0, scale: 1, transformOrigin: 'center center' });
@@ -355,7 +378,8 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
           gsap.set('.gate-q-2', isMobile ? { xPercent: -104 } : { yPercent: -104 });
           gsap.set('.gate-q-3', isMobile ? { xPercent: 104 } : { yPercent: 104 });
           gsap.set('.gate-q-bg-letter', { scale: 1.04 });
-          gsap.set('.gate-q-student', { y: 42, scale: 0.94, opacity: 0, transformOrigin: 'bottom center' });
+          gsap.set('.gate-q-student', { y: 54, opacity: 0 });
+          gsap.set('.gate-q-student-dolly', { scale: 0.96, transformOrigin: 'bottom center' });
           gsap.set('.gate-q-caption', { y: 18, opacity: 0 });
 
           // Step 3: Finale School Identity Lockup (Cinematic Dolly Settle)
@@ -391,19 +415,34 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             0.06
           )
             .to(
-              '.gate-stripes-track',
+              '.gate-stripes-fwd',
               { x: 160, duration: 4.3, ease: 'none' },
+              0
+            )
+            .to(
+              '.gate-stripes-rev',
+              { x: -160, duration: 4.3, ease: 'none' },
               0
             )
             // ── BEAT 1: S · Sholeh - Hijau Archer (0.00s -> 0.70s) + Dolly Z-Push ──
             .to(
               '.gate-b1-letter',
-              { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: 'back.out(1.7)' },
+              { scale: 1, y: 0, opacity: 1, duration: 0.3, ease: 'back.out(1.6)' },
+              0
+            )
+            .to(
+              '.gate-b1-letter-dolly',
+              { scale: 1.08, duration: 0.7, ease: 'none' },
               0
             )
             .to(
               '.gate-b1-card',
-              { y: 0, scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.4)' },
+              { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: 'back.out(1.35)' },
+              0.05
+            )
+            .to(
+              '.gate-b1-card-dolly',
+              { scale: 1.04, duration: 0.65, ease: 'none' },
               0.05
             )
             .to(
@@ -412,21 +451,11 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               0
             )
             .to(
-              '.gate-b1-letter',
-              { scale: 1.08, duration: 0.42, ease: 'none' },
-              0.28
-            )
-            .to(
-              '.gate-b1-card',
-              { scale: 1.04, duration: 0.4, ease: 'none' },
-              0.35
-            )
-            .to(
               '.gate-beat-1 .gate-beat-ring',
               { rotation: 22, scale: 1.04, duration: 0.65, ease: 'power2.out' },
               0
             )
-            // ── BEAT 2: M · Mandiri - Blue Royale (0.70s -> 1.40s) + Dolly Z-Push ──
+            // ── BEAT 2: M · Mandiri - Biru Navy Royale (0.70s -> 1.40s) + Dolly Z-Push ──
             .to(
               '.gate-beat-2',
               { xPercent: 0, duration: 0.22, ease: 'power4.inOut' },
@@ -434,28 +463,28 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             )
             .to(
               '.gate-b2-letter',
-              { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: 'back.out(1.7)' },
+              { scale: 1, y: 0, opacity: 1, duration: 0.3, ease: 'back.out(1.6)' },
               0.75
             )
             .to(
+              '.gate-b2-letter-dolly',
+              { scale: 1.08, duration: 0.7, ease: 'none' },
+              0.7
+            )
+            .to(
               '.gate-b2-card',
-              { y: 0, scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.4)' },
+              { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: 'back.out(1.35)' },
               0.8
+            )
+            .to(
+              '.gate-b2-card-dolly',
+              { scale: 1.04, duration: 0.65, ease: 'none' },
+              0.75
             )
             .to(
               '.gate-beat-2 .gate-beat-dolly-bg',
               { scale: 1.05, duration: 0.7, ease: 'power1.out' },
               0.7
-            )
-            .to(
-              '.gate-b2-letter',
-              { scale: 1.08, duration: 0.42, ease: 'none' },
-              1.03
-            )
-            .to(
-              '.gate-b2-card',
-              { scale: 1.04, duration: 0.38, ease: 'none' },
-              1.1
             )
             .to(
               '.gate-beat-2 .gate-beat-ring',
@@ -470,28 +499,28 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             )
             .to(
               '.gate-b3-letter',
-              { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: 'back.out(1.7)' },
+              { scale: 1, y: 0, opacity: 1, duration: 0.3, ease: 'back.out(1.6)' },
               1.45
             )
             .to(
+              '.gate-b3-letter-dolly',
+              { scale: 1.08, duration: 0.7, ease: 'none' },
+              1.4
+            )
+            .to(
               '.gate-b3-card',
-              { y: 0, scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.4)' },
+              { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: 'back.out(1.35)' },
               1.5
+            )
+            .to(
+              '.gate-b3-card-dolly',
+              { scale: 1.04, duration: 0.65, ease: 'none' },
+              1.45
             )
             .to(
               '.gate-beat-3 .gate-beat-dolly-bg',
               { scale: 1.05, duration: 0.7, ease: 'power1.out' },
               1.4
-            )
-            .to(
-              '.gate-b3-letter',
-              { scale: 1.08, duration: 0.42, ease: 'none' },
-              1.73
-            )
-            .to(
-              '.gate-b3-card',
-              { scale: 1.04, duration: 0.38, ease: 'none' },
-              1.8
             )
             .to(
               '.gate-beat-3 .gate-beat-ring',
@@ -512,28 +541,28 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
           )
             .to(
               '.gate-b4-letter',
-              { scale: 1, y: 0, opacity: 1, duration: 0.28, ease: 'back.out(1.7)' },
+              { scale: 1, y: 0, opacity: 1, duration: 0.3, ease: 'back.out(1.6)' },
               2.15
             )
             .to(
+              '.gate-b4-letter-dolly',
+              { scale: 1.08, duration: 0.7, ease: 'none' },
+              2.1
+            )
+            .to(
               '.gate-b4-card',
-              { y: 0, scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.4)' },
+              { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: 'back.out(1.35)' },
               2.2
+            )
+            .to(
+              '.gate-b4-card-dolly',
+              { scale: 1.04, duration: 0.65, ease: 'none' },
+              2.15
             )
             .to(
               '.gate-beat-4 .gate-beat-dolly-bg',
               { scale: 1.05, duration: 0.7, ease: 'power1.out' },
               2.1
-            )
-            .to(
-              '.gate-b4-letter',
-              { scale: 1.08, duration: 0.42, ease: 'none' },
-              2.43
-            )
-            .to(
-              '.gate-b4-card',
-              { scale: 1.04, duration: 0.38, ease: 'none' },
-              2.5
             )
             .to(
               '.gate-beat-4 .gate-beat-ring',
@@ -549,23 +578,28 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             .set('.gate-beats-layer', { opacity: 0 }, 3.18)
             .to(
               '.gate-q-student',
-              { y: 0, scale: 1.04, opacity: 1, duration: 1.18, stagger: 0.04, ease: 'power2.out' },
-              2.88
+              { y: 0, opacity: 1, duration: 0.38, stagger: 0.05, ease: 'back.out(1.15)' },
+              2.86
+            )
+            .to(
+              '.gate-q-student-dolly',
+              { scale: 1.04, duration: 1.25, ease: 'none' },
+              2.86
             )
             .to(
               '.gate-q-bg-letter',
-              { scale: 0.94, duration: 1.15, ease: 'none' },
-              2.9
+              { scale: 0.94, duration: 1.35, ease: 'none' },
+              2.85
             )
             .to(
               '.gate-q-caption',
               { y: 0, opacity: 1, duration: 0.32, stagger: 0.05, ease: 'power3.out' },
-              2.98
+              2.95
             )
             .to(
               '.gate-quartet-layer',
-              { scale: 1.05, duration: 1.15, ease: 'power1.out' },
-              3.0
+              { scale: 1.05, duration: 1.35, ease: 'power1.out' },
+              2.85
             )
             // ── STEP 3: Finale Lockup SMPIT Thoriqul Jannah + Dolly Settle (4.15s -> 5.30s) ──
             .to(
@@ -661,18 +695,24 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
       className="fixed inset-0 w-full min-h-[100dvh] h-[100dvh] z-[99999] overflow-hidden select-none bg-transparent text-ink"
     >
       {/* Pintu gerbang Navy Royale membelah menuju Hero */}
-      <div className="gate-door-left z-10 absolute top-0 left-0 w-[calc(50%+1px)] h-full bg-navy shadow-[16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none">
+      <div
+        style={{ backgroundColor: '#0B1E4D' }}
+        className="gate-door-left z-10 absolute top-0 left-0 w-[calc(50%+1px)] h-full bg-navy shadow-[16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none"
+      >
         <div className="gate-seam opacity-0 absolute top-0 right-0 w-px h-full bg-gold-soft/75" />
       </div>
 
-      <div className="gate-door-right z-10 absolute top-0 right-0 w-[calc(50%+1px)] h-full bg-navy shadow-[-16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none">
+      <div
+        style={{ backgroundColor: '#0B1E4D' }}
+        className="gate-door-right z-10 absolute top-0 right-0 w-[calc(50%+1px)] h-full bg-navy shadow-[-16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none"
+      >
         <div className="gate-seam opacity-0 absolute top-0 left-0 w-px h-full bg-gold-soft/75" />
       </div>
 
       {/* ── Panggung Koreografi Utama ── */}
       <div className="gate-stage relative z-20 w-full h-full pointer-events-none overflow-hidden">
         {/* Step 1: Individual Beats S -> M -> K -> B */}
-        <div className="gate-beats-layer absolute inset-0 overflow-hidden">
+        <div className="gate-beats-layer z-10 isolate absolute inset-0 overflow-hidden">
           {resolvedBeats.map((beat, idx) => (
             <div
               key={beat.id}
@@ -684,7 +724,11 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                 aria-hidden="true"
                 className="gate-beat-dolly-bg absolute inset-0 pointer-events-none will-change-transform"
               >
-                <div className="gate-stripes-track absolute -inset-40 flex gap-10 md:gap-14 -rotate-12 pointer-events-none">
+                <div
+                  className={`${
+                    beat.reverseStripes ? 'gate-stripes-rev' : 'gate-stripes-fwd'
+                  } absolute -inset-40 flex gap-10 md:gap-14 -rotate-12 pointer-events-none`}
+                >
                   {STRIPE_COUNT.map((s) => (
                     <div
                       key={s}
@@ -693,7 +737,13 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                     />
                   ))}
                 </div>
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_68%_60%_at_54%_46%,rgba(255,255,255,0.16),transparent_65%)] pointer-events-none" />
+                <div
+                  className={`absolute inset-0 pointer-events-none ${
+                    idx === 2
+                      ? 'bg-[radial-gradient(ellipse_68%_60%_at_54%_46%,rgba(255,255,255,0.06),transparent_65%)]'
+                      : 'bg-[radial-gradient(ellipse_68%_60%_at_54%_46%,rgba(255,255,255,0.16),transparent_65%)]'
+                  }`}
+                />
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_46%,rgba(5,11,28,0.34)_100%)] pointer-events-none" />
               </div>
 
@@ -707,43 +757,52 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               {idx === 2 && (
                 <div
                   aria-hidden="true"
-                  className="gate-kreatif-ring opacity-0 absolute w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] md:w-[600px] md:h-[600px] rounded-full border border-dark-ink/25 pointer-events-none will-change-transform"
+                  className="gate-kreatif-ring opacity-0 absolute w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] md:w-[600px] md:h-[600px] rounded-full border border-white/28 pointer-events-none will-change-transform"
                 />
               )}
 
               {/* Restored Side-by-Side Blend-S Kinetic Choreography + Current Numberless Typography */}
-              <div className="relative z-10 flex flex-col md:flex-row items-center justify-center gap-6 md:gap-11 px-6 max-w-4xl w-full">
-                <div
-                  className={`gate-b${idx + 1}-letter opacity-0 relative leading-[0.88] shrink-0 will-change-transform`}
-                >
-                  <span
-                    style={{
-                      color: beat.letterColor,
-                      textShadow: '0 22px 48px rgba(5, 11, 28, 0.30)',
-                    }}
-                    className="relative font-heading font-bold text-[152px] sm:text-[184px] md:text-[252px] inline-block tracking-tight"
+              <div className="relative z-10 flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12 px-6 max-w-5xl w-full">
+                <div className={`gate-b${idx + 1}-letter-dolly shrink-0 will-change-transform`}>
+                  <div
+                    className={`gate-b${idx + 1}-letter opacity-0 relative leading-[0.88] will-change-transform`}
                   >
-                    {beat.letter}
-                  </span>
+                    <span
+                      style={{
+                        color: beat.letterColor,
+                        textShadow:
+                          idx === 2
+                            ? '0 22px 48px rgba(96, 24, 0, 0.38)'
+                            : '0 22px 48px rgba(5, 11, 28, 0.30)',
+                      }}
+                      className="relative font-heading font-bold text-[152px] sm:text-[184px] md:text-[260px] lg:text-[310px] inline-block tracking-tight"
+                    >
+                      {beat.letter}
+                    </span>
+                  </div>
                 </div>
 
                 <div
-                  className={`gate-b${idx + 1}-card opacity-0 w-full max-w-[310px] sm:max-w-[380px] md:max-w-[460px] bg-card-bg border border-ink/10 rounded-xl shadow-[0_32px_72px_-16px_rgba(5,11,28,0.32)] overflow-hidden will-change-transform`}
+                  className={`gate-b${idx + 1}-card-dolly w-full max-w-[310px] sm:max-w-[400px] md:max-w-[500px] lg:max-w-[560px] will-change-transform`}
                 >
-                  <div className="border-b border-ink/10 px-6 py-3 flex items-center justify-center font-body text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-fg">
-                    <span>{beat.tag}</span>
-                  </div>
-                  <div className="px-6 py-6 md:px-10 md:py-8 flex items-center justify-center">
-                    <span
-                      style={{ color: beat.wordColor }}
-                      className={
-                        beat.isItalic
-                          ? 'font-accent italic font-semibold text-[44px] sm:text-[56px] md:text-[68px] leading-none tracking-[-0.015em]'
-                          : 'font-heading font-bold text-[42px] sm:text-[54px] md:text-[66px] leading-none tracking-[-0.03em]'
-                      }
-                    >
-                      {beat.word}
-                    </span>
+                  <div
+                    className={`gate-b${idx + 1}-card opacity-0 w-full bg-card-bg border border-ink/10 rounded-xl shadow-[0_32px_72px_-16px_rgba(5,11,28,0.32)] overflow-hidden will-change-transform`}
+                  >
+                    <div className="border-b border-ink/10 px-6 py-3 flex items-center justify-center font-body text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-fg">
+                      <span>{beat.tag}</span>
+                    </div>
+                    <div className="px-6 py-6 md:px-10 md:py-8 flex items-center justify-center">
+                      <span
+                        style={{ color: beat.wordColor }}
+                        className={
+                          beat.isItalic
+                            ? 'font-accent italic font-semibold text-[46px] sm:text-[58px] md:text-[70px] lg:text-[80px] leading-none tracking-[-0.015em]'
+                            : 'font-heading font-bold text-[44px] sm:text-[56px] md:text-[68px] lg:text-[78px] leading-none tracking-[-0.03em]'
+                        }
+                      >
+                        {beat.word}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -752,7 +811,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         </div>
 
         {/* Step 2: 4 Kolom Ensemble Sejajar + Cutout Siswa + Cinema Vignette */}
-        <div className="gate-quartet-layer opacity-0 absolute inset-0 grid grid-cols-2 grid-rows-2 md:grid-cols-4 md:grid-rows-1 overflow-hidden will-change-transform">
+        <div className="gate-quartet-layer z-20 isolate opacity-0 absolute inset-0 grid grid-cols-2 grid-rows-2 md:grid-cols-4 md:grid-rows-1 overflow-hidden will-change-transform">
           {resolvedBeats.map((beat, idx) => (
             <div
               key={`quartet-${beat.id}`}
@@ -765,7 +824,9 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             >
               <div
                 aria-hidden="true"
-                className="gate-stripes-track absolute -inset-40 flex gap-8 md:gap-12 -rotate-12 pointer-events-none"
+                className={`${
+                  idx % 2 === 1 ? 'gate-stripes-rev' : 'gate-stripes-fwd'
+                } absolute -inset-40 flex gap-8 md:gap-12 -rotate-12 pointer-events-none`}
               >
                 {STRIPE_COUNT.map((s) => (
                   <div
@@ -776,12 +837,21 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                 ))}
               </div>
 
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[34%] z-[4] bg-gradient-to-b from-dark-ink-2/26 to-transparent pointer-events-none"
+              />
+
               <span
                 aria-hidden="true"
-                style={{ color: beat.letterColor }}
+                style={{
+                  color: beat.quartetLetterColor,
+                  opacity: beat.quartetLetterOpacity,
+                  textShadow: beat.quartetLetterShadow,
+                }}
                 className={`gate-q-bg-letter absolute ${
-                  idx < 2 ? 'top-12 md:top-20' : 'top-3 md:top-20'
-                } font-heading font-bold text-[84px] sm:text-[102px] md:text-[148px] leading-none opacity-14 pointer-events-none will-change-transform`}
+                  idx < 2 ? 'top-12 md:top-[76px]' : 'top-3 md:top-[76px]'
+                } font-heading font-bold text-[72px] sm:text-[88px] md:text-[132px] lg:text-[154px] leading-none z-[5] pointer-events-none will-change-transform`}
               >
                 {beat.letter}
               </span>
@@ -793,9 +863,9 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                   maskImage:
                     'linear-gradient(to bottom, black 78%, transparent 100%)',
                 }}
-                className="gate-q-student relative z-10 w-full flex-1 min-h-0 flex items-end justify-center overflow-hidden -mb-2 md:-mb-3 will-change-transform"
+                className="gate-q-student relative z-10 w-full flex-1 min-h-0 mt-14 sm:mt-16 md:mt-24 flex items-end justify-center overflow-hidden -mb-2 md:-mb-3 will-change-transform"
               >
-                <div className="relative w-full max-w-[92%] h-[210px] sm:h-[260px] md:h-[520px] max-h-full">
+                <div className="gate-q-student-dolly relative w-full max-w-[92%] h-[190px] sm:h-[240px] md:h-[52vh] lg:h-[56vh] max-h-full will-change-transform">
                   <Image
                     src={beat.studentSrc}
                     alt={beat.studentAlt}
@@ -810,7 +880,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               {/* Rich cinema floor vignette */}
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-[44%] z-10 bg-gradient-to-t from-dark-ink-2/80 via-dark-ink-2/30 to-transparent pointer-events-none"
+                className="absolute inset-x-0 bottom-0 h-[44%] z-10 bg-gradient-to-t from-dark-ink-2/88 via-dark-ink-2/42 to-transparent pointer-events-none"
               />
 
               {/* Unboxed Editorial Typography Caption */}
@@ -834,7 +904,10 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         </div>
 
         {/* Step 3: Finale Lockup Blue Navy Royale + Logo Sekolah Asli */}
-        <div className="gate-beat-6 opacity-0 absolute inset-0 bg-navy flex items-center justify-center px-5 will-change-transform">
+        <div
+          style={{ backgroundColor: '#0B1E4D' }}
+          className="gate-beat-6 z-30 isolate opacity-0 absolute inset-0 bg-navy flex items-center justify-center px-5 will-change-transform"
+        >
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-[radial-gradient(ellipse_70%_58%_at_50%_44%,rgba(28,66,158,0.45),transparent_68%)] pointer-events-none"
@@ -904,8 +977,8 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.16em] text-card-bg">
           {academicYear}
         </div>
-        <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.14em] text-gold-soft">
-          {regionTag}
+        <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.14em] text-gold-soft tabular-nums">
+          NPSN {npsn}
         </div>
       </div>
 
@@ -922,7 +995,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
       {showProgressBar && (
         <div
           aria-hidden="true"
-          className="gate-progress-track fixed bottom-0 left-0 right-0 z-30 h-[3px] bg-ink/15 pointer-events-none"
+          className="gate-progress-track fixed bottom-0 left-0 right-0 z-30 h-[3px] bg-white/18 pointer-events-none"
         >
           <div className="gate-progress-bar w-full h-full bg-gold will-change-transform origin-left scale-x-0" />
         </div>
