@@ -82,7 +82,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
 
       <article ref={containerRef} className="max-w-[70ch] mx-auto px-6 mt-24 md:mt-32 relative z-10">
         {/* Drop Cap Paragraph with Justify Alignment */}
-        <p className="reveal-p text-xl md:text-[22px] text-charcoal-ink leading-[1.8] font-body mb-8 will-change-transform transform-gpu text-justify">
+        <p className="reveal-p text-xl md:text-[22px] text-charcoal-ink leading-[1.8] font-body mb-8 text-justify">
           <span className="float-left text-7xl md:text-[8rem] font-accent italic text-royale leading-[0.8] pr-6 pt-2 font-light">
             {firstLetter}
           </span>
@@ -96,7 +96,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           // 0. Render pre-formatted HTML blocks directly (figure, custom blockquote, custom div)
           if (text.startsWith('<figure') || text.startsWith('<blockquote') || text.startsWith('<div')) {
             return (
-              <div key={idx} className="reveal-p my-8 will-change-transform transform-gpu" dangerouslySetInnerHTML={{ __html: text }} />
+              <div key={idx} className="reveal-p my-8" dangerouslySetInnerHTML={{ __html: text }} />
             );
           }
 
@@ -104,7 +104,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           if (text.startsWith('## ') || text.startsWith('<h2')) {
             const cleanH2 = text.replace('## ', '').replace(/<\/?h2[^>]*>/gi, '');
             return (
-              <h2 key={idx} className="reveal-p font-heading font-bold text-2xl md:text-4xl text-charcoal-ink tracking-tight mt-12 mb-5 pb-2 border-b border-charcoal-ink/10 will-change-transform transform-gpu">
+              <h2 key={idx} className="reveal-p font-heading font-bold text-2xl md:text-4xl text-charcoal-ink tracking-tight mt-12 mb-5 pb-2 border-b border-charcoal-ink/10">
                 {cleanH2}
               </h2>
             );
@@ -114,7 +114,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           if (text.startsWith('### ') || text.startsWith('<h3')) {
             const cleanH3 = text.replace('### ', '').replace(/<\/?h3[^>]*>/gi, '');
             return (
-              <h3 key={idx} className="reveal-p font-heading font-bold text-xl md:text-2xl text-royale tracking-tight mt-8 mb-4 will-change-transform transform-gpu">
+              <h3 key={idx} className="reveal-p font-heading font-bold text-xl md:text-2xl text-royale tracking-tight mt-8 mb-4">
                 {cleanH3}
               </h3>
             );
@@ -125,7 +125,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
             const cleanQuote = text.replace(/^>\s*/gm, '');
             const isHadits = text.includes('Mutiara Hikmah') || text.includes('💡');
             return (
-              <blockquote key={idx} className={`reveal-p my-8 p-6 md:p-8 rounded-2xl border-l-4 will-change-transform transform-gpu ${
+              <blockquote key={idx} className={`reveal-p my-8 p-6 md:p-8 rounded-2xl border-l-4 ${
                 isHadits 
                   ? 'bg-royale/10 border-royale text-charcoal-ink' 
                   : 'bg-accent-gold/10 border-accent-gold text-charcoal-ink'
@@ -145,7 +145,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
             const captionText = text.replace(imgMatch[0], '').replace(/^\n\*(.*?)\*$/, '$1').trim();
 
             return (
-              <figure key={idx} className="reveal-p my-10 will-change-transform transform-gpu">
+              <figure key={idx} className="reveal-p my-10">
                 <div className="relative w-full h-[40vh] md:h-[55vh] rounded-2xl overflow-hidden shadow-xl bg-dark-ink/5">
                   <img 
                     src={srcUrl} 
@@ -165,7 +165,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           // 5. Divider
           if (text === '---' || text.startsWith('<hr')) {
             return (
-              <div key={idx} className="reveal-p my-12 flex items-center justify-center gap-4 opacity-40 will-change-transform transform-gpu">
+              <div key={idx} className="reveal-p my-12 flex items-center justify-center gap-4 opacity-40">
                 <span className="h-px w-12 bg-ink" />
                 <div className="w-2 h-2 rotate-45 bg-gold" />
                 <span className="h-px w-12 bg-ink" />
@@ -177,7 +177,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           if (text.startsWith('- ')) {
             const items = text.split('\n').filter((l) => l.startsWith('- '));
             return (
-              <ul key={idx} className="reveal-p my-6 space-y-2.5 list-disc list-inside text-ink/85 will-change-transform transform-gpu">
+              <ul key={idx} className="reveal-p my-6 space-y-2.5 list-disc list-inside text-ink/85">
                 {items.map((it, i) => (
                   <li key={i} className="text-lg md:text-xl font-body leading-relaxed">
                     {it.replace('- ', '')}
@@ -201,14 +201,14 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           return (
             <p 
               key={idx} 
-              className={`reveal-p text-xl md:text-[22px] text-ink/85 leading-[1.8] font-body mb-8 will-change-transform transform-gpu whitespace-pre-line ${alignClass}`}
+              className={`reveal-p text-xl md:text-[22px] text-ink/85 leading-[1.8] font-body mb-8 whitespace-pre-line ${alignClass}`}
               dangerouslySetInnerHTML={{ __html: parseInlineStyles(text) }}
             />
           );
         })}
 
         {/* End of Article Ornament */}
-        <div className="reveal-p flex flex-col items-center justify-center mt-24 will-change-transform transform-gpu">
+        <div className="reveal-p flex flex-col items-center justify-center mt-24">
           <div className="flex items-center gap-4 opacity-45 mb-12">
             <span className="h-px w-12 bg-ink" />
             <div className="w-2 h-2 rotate-45 bg-gold" />

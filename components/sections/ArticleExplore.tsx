@@ -86,7 +86,7 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                 key={a.id} 
                 href={`/artikel/${a.id}`} 
                 isRoute={true}
-                className="explore-card group block break-inside-avoid relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500 will-change-transform transform-gpu"
+                className="explore-card group block break-inside-avoid relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500"
               >
                 <div className="w-full aspect-[4/3] rounded-lg overflow-hidden mb-6 relative">
                   <div className="absolute inset-0 bg-dark-ink/20 group-hover:bg-transparent transition-colors duration-500 z-10" />

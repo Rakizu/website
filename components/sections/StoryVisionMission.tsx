@@ -58,13 +58,13 @@ export const StoryVisionMission = () => {
         
         {/* Left Side: Editorial Image */}
         <div className="w-full lg:w-5/12 aspect-[3/4] relative overflow-hidden rounded-[2rem] bg-canvas">
-        <div className="visi-image absolute inset-[-10%] w-[120%] h-[120%] will-change-transform">
+        <div className="visi-image absolute inset-[-10%] w-[120%] h-[120%]">
             <Image 
               src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=800&auto=format&fit=crop" 
               alt="Perpustakaan Digital" 
               fill
               loading="eager"
-              className="object-cover scale-110 contrast-[1.06]"
+              className="object-cover scale-110"
               sizes="(max-width: 768px) 100vw, 50vw"
             />
           </div>

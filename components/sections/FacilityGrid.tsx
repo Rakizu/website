@@ -99,10 +99,10 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas }) => {
                 {/* Content */}
                 <div className="absolute inset-0 p-8 md:p-12 flex flex-col justify-end">
                   <div className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)]">
-                    <h3 className="text-2xl md:text-3xl font-heading text-white mb-2.5 tracking-tight drop-shadow-md">
+                    <h3 className="text-2xl md:text-3xl font-heading text-white mb-2.5 tracking-tight">
                       {f.nama}
                     </h3>
-                    <p className="text-white/90 text-[15px] md:text-[16px] font-body leading-relaxed max-w-md opacity-0 group-hover:opacity-100 transition-opacity duration-700 delay-100 drop-shadow-sm">
+                    <p className="text-white/90 text-[15px] md:text-[16px] font-body leading-relaxed max-w-md opacity-0 group-hover:opacity-100 transition-opacity duration-700 delay-100">
                       {f.deskripsi}
                     </p>
                   </div>

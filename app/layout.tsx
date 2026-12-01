@@ -4,7 +4,6 @@ import './globals.css';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { SmoothScroll } from '@/components/layout/SmoothScroll';
-import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import { CustomCursor } from '@/components/ui/CustomCursor';
 import { getIdentitasData } from '@/lib/cms/identitas';
 
@@ -42,9 +41,6 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${plusJakartaSans.variable} ${outfit.variable} ${lora.variable}`}>
       <body className="antialiased selection:bg-accent-gold selection:text-white relative">
-        <div className="fixed inset-0 pointer-events-none z-40">
-          <IslamicPattern color="var(--gold-soft)" opacity={0.015} />
-        </div>
         <div className="relative z-10">
           <CustomCursor />
           <Navbar logoSrc={sekolah.logo} schoolName={sekolah.nama} />

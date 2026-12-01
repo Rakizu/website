@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
+import { IslamicPattern } from '@/components/ui/IslamicPattern';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -266,6 +267,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
         className="absolute inset-0 pointer-events-none transform-gpu"
       >
         <div className="absolute inset-0 bg-[radial-gradient(65%_50%_at_72%_24%,rgba(199,154,69,0.10),transparent_72%)]" />
+        <IslamicPattern color="#0B1E4D" opacity={0.058} vignette="radial-soft" />
         <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-pure-surface to-transparent" />
       </div>
 

@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { IslamicPattern } from '@/components/ui/IslamicPattern';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -39,7 +40,7 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
         trigger: container.current,
         start: "top 40%",
         end: "bottom 80%",
-        scrub: 1.5,
+        scrub: true,
       }
     });
 
@@ -73,7 +74,6 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
                   scale: 1.6, 
                   backgroundColor: '#D4AF37', // accent-gold
                   borderColor: '#D4AF37',
-                  boxShadow: '0 0 25px rgba(212,175,55,0.7)',
                   duration: 1,
                   ease: "back.out(2)"
                 });
@@ -103,6 +103,7 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
       ref={container}
       className="py-32 md:py-48 bg-canvas relative overflow-hidden"
     >
+      <IslamicPattern color="#0B1E4D" opacity={0.055} vignette="radial-soft" />
       <div className="max-w-[1200px] mx-auto px-6 md:px-16 relative z-10">
         
         {/* Header */}
@@ -168,9 +169,9 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
                 className={`kurikulum-node w-full md:w-1/2 relative ${isLeft ? 'md:pr-32 self-start text-left md:text-right' : 'md:pl-32 self-end text-left'}`}
               >
                 {/* Mobile Dot */}
-                <div className="timeline-dot md:hidden absolute left-[-64px] top-3 w-4 h-4 rounded-full bg-canvas border-[3px] border-ink/20 shadow-sm will-change-transform" />
+                <div className="timeline-dot md:hidden absolute left-[-64px] top-3 w-4 h-4 rounded-full bg-canvas border-[3px] border-ink/20 shadow-sm" />
                 {/* Desktop Dot */}
-                <div className={`timeline-dot hidden md:block absolute ${isLeft ? 'right-[-8px]' : 'left-[-8px]'} top-4 w-4 h-4 rounded-full bg-canvas border-[3px] border-ink/20 shadow-sm will-change-transform`} />
+                <div className={`timeline-dot hidden md:block absolute ${isLeft ? 'right-[-8px]' : 'left-[-8px]'} top-4 w-4 h-4 rounded-full bg-canvas border-[3px] border-ink/20 shadow-sm`} />
                 
                 <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-gold-deep mb-4">
                   {i === 0 ? 'Konsep' : `Sesi ${s.nama}`}

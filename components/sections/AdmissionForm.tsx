@@ -36,29 +36,16 @@ export const AdmissionForm = () => {
       { y: 0, opacity: 1, stagger: 0.15, duration: 1.2, ease: 'power3.out' }
     );
 
-    const inputs = container.current.querySelectorAll('input');
-    inputs.forEach((input) => {
-      const wrapper = input.parentElement;
-      if (!wrapper) return;
-
-      const line = document.createElement('div');
-      line.className =
-        'absolute bottom-0 left-0 h-[2px] bg-charcoal-ink/20 w-full origin-left transform scale-x-0 pointer-events-none';
-      wrapper.style.position = 'relative';
-      input.classList.remove('border-b-2', 'border-whisper-border');
-      input.classList.add('border-b-2', 'border-transparent');
-      wrapper.appendChild(line);
-
-      tl.to(
-        line,
-        {
-          scaleX: 1,
-          duration: 1,
-          ease: 'power4.inOut',
-        },
-        '-=0.8'
-      );
-    });
+    tl.to(
+      '.spmb-line',
+      {
+        scaleX: 1,
+        stagger: 0.08,
+        duration: 0.9,
+        ease: 'power4.inOut',
+      },
+      '-=0.8'
+    );
   }, { scope: container });
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -110,7 +97,7 @@ export const AdmissionForm = () => {
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_50%,rgba(4,10,26,0.48)_100%)] pointer-events-none"
       />
-      <IslamicPattern color="#c79a45" opacity={0.05} />
+      <IslamicPattern color="#c79a45" opacity={0.095} />
       <div className="absolute top-0 right-0 w-1/2 h-full bg-card-bg/5 skew-x-12 translate-x-1/4 pointer-events-none" />
 
       <div className="max-w-[800px] mx-auto px-6 md:px-16 relative z-10 text-center">
@@ -126,7 +113,7 @@ export const AdmissionForm = () => {
           noValidate
           className="spmb-reveal text-left flex flex-col gap-8 bg-pure-surface p-8 sm:p-10 md:p-16 rounded-[2rem] shadow-2xl"
         >
-          <div className="flex flex-col gap-2">
+          <div className="relative flex flex-col gap-2">
             <label
               htmlFor="spmb-nama"
               className="text-sm font-medium uppercase tracking-widest text-charcoal-ink"
@@ -142,13 +129,14 @@ export const AdmissionForm = () => {
                 setFeedback(null);
               }}
               required
-              className="w-full min-h-[48px] border-b-2 border-whisper-border bg-transparent py-3.5 text-lg text-charcoal-ink rounded-sm focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 focus:border-royale transition-colors placeholder:text-ink/60"
+              className="w-full min-h-[48px] border-b-2 border-transparent bg-transparent py-3.5 text-lg text-charcoal-ink rounded-sm focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 focus:border-royale transition-colors placeholder:text-ink/60"
               placeholder="Sesuai Akta Kelahiran"
             />
+            <div aria-hidden="true" className="spmb-line absolute bottom-0 left-0 h-[2px] bg-charcoal-ink/20 w-full origin-left scale-x-0 pointer-events-none" />
           </div>
 
           <div className="flex flex-col md:flex-row gap-8">
-            <div className="flex flex-col gap-2 w-full">
+            <div className="relative flex flex-col gap-2 w-full">
               <label
                 htmlFor="spmb-ortu"
                 className="text-sm font-medium uppercase tracking-widest text-charcoal-ink"
@@ -164,11 +152,12 @@ export const AdmissionForm = () => {
                   setFeedback(null);
                 }}
                 required
-                className="w-full min-h-[48px] border-b-2 border-whisper-border bg-transparent py-3.5 text-lg text-charcoal-ink rounded-sm focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 focus:border-royale transition-colors placeholder:text-ink/60"
+                className="w-full min-h-[48px] border-b-2 border-transparent bg-transparent py-3.5 text-lg text-charcoal-ink rounded-sm focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 focus:border-royale transition-colors placeholder:text-ink/60"
                 placeholder="Ayah atau Ibu"
               />
+              <div aria-hidden="true" className="spmb-line absolute bottom-0 left-0 h-[2px] bg-charcoal-ink/20 w-full origin-left scale-x-0 pointer-events-none" />
             </div>
-            <div className="flex flex-col gap-2 w-full">
+            <div className="relative flex flex-col gap-2 w-full">
               <label
                 htmlFor="spmb-wa"
                 className="text-sm font-medium uppercase tracking-widest text-charcoal-ink"
@@ -185,9 +174,10 @@ export const AdmissionForm = () => {
                   setFeedback(null);
                 }}
                 required
-                className="w-full min-h-[48px] border-b-2 border-whisper-border bg-transparent py-3.5 text-lg text-charcoal-ink rounded-sm focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 focus:border-royale transition-colors placeholder:text-ink/60"
+                className="w-full min-h-[48px] border-b-2 border-transparent bg-transparent py-3.5 text-lg text-charcoal-ink rounded-sm focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 focus:border-royale transition-colors placeholder:text-ink/60"
                 placeholder="08..."
               />
+              <div aria-hidden="true" className="spmb-line absolute bottom-0 left-0 h-[2px] bg-charcoal-ink/20 w-full origin-left scale-x-0 pointer-events-none" />
             </div>
           </div>
 

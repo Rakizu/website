@@ -51,6 +51,7 @@ export const Footer = ({
         scrollTrigger: {
           trigger: container.current,
           start: "top 75%",
+          once: true,
         }
       }
     );
@@ -83,7 +84,7 @@ export const Footer = ({
               {tagline} Sebuah langkah nyata untuk masa depan.
             </p>
             <div className="inline-flex items-center gap-3 bg-white/5 border border-white/12 px-4 py-2 rounded-full">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-gold animate-pulse" />
+              <span aria-hidden="true" className="w-2 h-2 rotate-45 bg-gold inline-block" />
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-card-bg/90">
                 NPSN: {npsn}
               </span>

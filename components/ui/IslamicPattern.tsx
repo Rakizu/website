@@ -1,52 +1,49 @@
 'use client';
 
-import { useId } from 'react';
-
-// Subtle geometric Islamic ornament — used as background texture & dividers.
-// Kept low-opacity per PRD (§6: ornament subtle, not dominant).
+// Precision 8-point Islamic star (Khatam / Rub el Hizb) geometry tile cached once in GPU memory via CSS mask-image.
+const KHATAM_TILE_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.35' stroke-linejoin='miter'%3E%3Cpath d='M36 6L43.5 21L58.5 13.5L51 28.5L66 36L51 43.5L58.5 58.5L43.5 51L36 66L28.5 51L13.5 58.5L21 43.5L6 36L21 28.5L13.5 13.5L28.5 21Z'/%3E%3Ccircle cx='36' cy='36' r='6.5'/%3E%3Cpath d='M0 0L11 11M72 0L61 11M0 72L11 61M72 72L61 61'/%3E%3C/g%3E%3C/svg%3E")`;
 
 export function IslamicPattern({
-  className = "",
-  color = "currentColor",
+  className = '',
+  color = 'currentColor',
   opacity = 0.08,
+  vignette = 'none',
 }: {
   className?: string;
   color?: string;
   opacity?: number;
+  vignette?: 'none' | 'radial-soft';
 }) {
-  const patternId = useId();
+  const vignetteMask =
+    vignette === 'radial-soft'
+      ? 'radial-gradient(ellipse 82% 76% at 50% 45%, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.88) 60%, rgba(0,0,0,1) 100%)'
+      : undefined;
 
   return (
-    <svg
-      className={`absolute inset-0 pointer-events-none ${className}`}
+    <div
       aria-hidden="true"
-      width="100%"
-      height="100%"
-      style={{ opacity }}
+      className={`absolute inset-0 pointer-events-none ${className}`}
+      style={vignetteMask ? { WebkitMaskImage: vignetteMask, maskImage: vignetteMask } : undefined}
     >
-      <defs>
-        <pattern
-          id={patternId}
-          width="56"
-          height="56"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(0)"
-        >
-          {/* eight-point star tessellation */}
-          <g fill="none" stroke={color} strokeWidth="1">
-            <path d="M28 4 L34 16 L46 10 L40 22 L52 28 L40 34 L46 46 L34 40 L28 52 L22 40 L10 46 L16 34 L4 28 L16 22 L10 10 L22 16 Z" />
-            <circle cx="28" cy="28" r="5" />
-            <path d="M0 0 L8 8 M56 0 L48 8 M0 56 L8 48 M56 56 L48 48" />
-          </g>
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
-    </svg>
+      <div
+        className="w-full h-full"
+        style={{
+          backgroundColor: color,
+          opacity,
+          WebkitMaskImage: KHATAM_TILE_MASK,
+          maskImage: KHATAM_TILE_MASK,
+          WebkitMaskRepeat: 'repeat',
+          maskRepeat: 'repeat',
+          WebkitMaskSize: '72px 72px',
+          maskSize: '72px 72px',
+        }}
+      />
+    </div>
   );
 }
 
 // A small centered ornament used to separate narrative beats.
-export function OrnamentDivider({ className = "" }: { className?: string }) {
+export function OrnamentDivider({ className = '' }: { className?: string }) {
   return (
     <div className={`flex items-center justify-center gap-4 ${className}`}>
       <span className="h-px w-16 bg-current opacity-30" />

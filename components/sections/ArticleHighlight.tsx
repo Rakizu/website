@@ -4,7 +4,7 @@ import React, { useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import Link from 'next/link';
+import Image from 'next/image';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -44,26 +44,6 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
         }
       }
     );
-
-    // Parallax inside the thumbnail when scrolled
-    items.forEach(item => {
-      const img = item.querySelector('img');
-      if (!img) return;
-      
-      gsap.fromTo(img, 
-        { yPercent: -15, scale: 1.1 },
-        { 
-          yPercent: 15, 
-          ease: "none",
-          scrollTrigger: {
-            trigger: item,
-            start: "top bottom",
-            end: "bottom top",
-            scrub: true
-          }
-        }
-      );
-    });
   }, { scope: container });
 
   return (
@@ -131,14 +111,15 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
                 </div>
 
                 {/* Thumbnail */}
-                <div className="md:col-span-3 aspect-[16/9] md:aspect-[4/3] overflow-hidden rounded-xl group-hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)] transition-shadow duration-700">
-                  <div className="w-full h-full group-hover:scale-105 transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform">
-                    <img
+                <div className="md:col-span-3 aspect-[16/9] md:aspect-[4/3] relative overflow-hidden rounded-xl group-hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.5)] transition-shadow duration-700">
+                  <div className="relative w-full h-full group-hover:scale-105 transition-transform duration-700 ease-[cubic-bezier(0.19,1,0.22,1)]">
+                    <Image
                       src={a.image}
                       alt={a.judul}
+                      fill
                       loading="eager"
-                      decoding="async"
-                      className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-[filter] duration-700 ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform"
+                      className="object-cover grayscale-[0.5] group-hover:grayscale-0 transition-[filter] duration-700 ease-[cubic-bezier(0.19,1,0.22,1)]"
+                      sizes="(max-width: 768px) 100vw, 25vw"
                     />
                   </div>
                 </div>

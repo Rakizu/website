@@ -70,6 +70,7 @@ const RealisticWaxSeal = () => (
 // KOMPONEN UTAMA
 // ═══════════════════════════════════════════════════════
 export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => {
+  const trackRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const bookContainerRef = useRef<HTMLDivElement>(null);
   const pageFlipRef = useRef<import('page-flip').PageFlip | null>(null);
@@ -78,6 +79,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
   // ─── Awwwards Polish Refs ───
   const glowRef = useRef<HTMLDivElement>(null);
   const totalPages = (prestasi.length * 2) + 2;
+  const scrollLength = 200 + (prestasi.length * 130);
 
   // Inisialisasi page-flip Canvas engine
   useEffect(() => {
@@ -193,15 +195,13 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
     section.addEventListener('pointerleave', handlePointerLeave);
 
     // ─── GSAP Scroll Sequence ───
-    const scrollLength = 200 + (prestasi.length * 130);
+    if (!trackRef.current) return;
     const tl = gsap.timeline({
       scrollTrigger: {
-        trigger: sectionRef.current,
+        trigger: trackRef.current,
         start: 'top top',
-        end: `+=${scrollLength}%`,
-        pin: true,
-        scrub: 1,
-        anticipatePin: 1,
+        end: 'bottom bottom',
+        scrub: true,
         onUpdate: (self) => {
           const pf = pageFlipRef.current;
           if (!pf) return;
@@ -277,7 +277,8 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
   }, { scope: sectionRef });
 
   return (
-    <section id="hall-of-fame" ref={sectionRef} className="relative min-h-[100dvh] bg-[#0A0604] overflow-clip [isolation:isolate] text-[#F8F7F2] font-sans">
+    <div id="hall-of-fame" ref={trackRef} style={{ height: `${100 + scrollLength}dvh` }} className="relative bg-[#0A0604]">
+      <section ref={sectionRef} className="sticky top-0 h-[100dvh] bg-[#0A0604] overflow-clip [isolation:isolate] text-[#F8F7F2] font-sans">
       
       {/* ─── FIX CSS 3D GLITCH ─── */}
       <style dangerouslySetInnerHTML={{__html: `
@@ -467,6 +468,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
         >&ldquo;Kejayaan Bukanlah Akhir,<br />Melainkan Awal dari Sejarah Baru.&rdquo;</h2>
         <span className="text-[#F8F7F2]/40 text-[10px] md:text-xs font-mono tracking-[0.5em] uppercase">Teruslah Berkarya</span>
       </div>
-    </section>
+      </section>
+    </div>
   );
 };

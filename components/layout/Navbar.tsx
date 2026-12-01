@@ -316,9 +316,9 @@ export const Navbar = ({
     return null;
   }
 
-  // Translucent editorial capsule matched to Alabaster Ivory + Midnight Oxford shadows (1 glass surface per R-10)
+  // Solid pearl capsule eliminates per-frame fixed backdrop-blur GPU readback on scroll
   const navCapsuleClass =
-    'bg-card-bg/90 group-data-[scrolled=true]/nav:bg-card-bg/95 backdrop-blur-md border border-ink/10 shadow-[0_8px_28px_rgba(9,18,41,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(9,18,41,0.10)]';
+    'bg-card-bg/95 group-data-[scrolled=true]/nav:bg-card-bg border border-ink/12 shadow-[0_8px_28px_rgba(9,18,41,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(9,18,41,0.10)]';
 
   return (
     <>
@@ -326,7 +326,7 @@ export const Navbar = ({
       id="global-navbar"
       ref={navRef}
       data-scrolled="false"
-      className={`group/nav fixed top-1 left-0 w-full ${isMobileMenuOpen ? 'z-[9995]' : 'z-[1000]'} px-4 md:px-[58px] pointer-events-none flex justify-center will-change-transform`}
+      className={`group/nav fixed top-1 left-0 w-full ${isMobileMenuOpen ? 'z-[9995]' : 'z-[1000]'} px-4 md:px-[58px] pointer-events-none flex justify-center`}
     >
       <div 
         className="relative flex items-center justify-between md:justify-center gap-4 md:gap-6 h-[64px] transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-full md:w-max mx-auto md:px-4 opacity-100 translate-y-0"
@@ -434,7 +434,7 @@ export const Navbar = ({
         ref={contentRef}
         className="fixed inset-0 w-full h-[100dvh] z-[9999] pointer-events-none flex flex-col items-center justify-center invisible opacity-0 overflow-hidden"
       >
-        <IslamicPattern color="#c79a45" opacity={0.04} />
+        <IslamicPattern color="#c79a45" opacity={0.08} />
         <div 
           className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_20%,rgba(0,0,0,0.85)_100%)]" 
         />
@@ -455,7 +455,7 @@ export const Navbar = ({
           isMobileMenuOpen ? 'visible opacity-100 pointer-events-auto translate-y-0' : 'invisible opacity-0 pointer-events-none translate-y-[-100%]'
         }`}
       >
-        <IslamicPattern color="var(--gold)" opacity={0.05} />
+        <IslamicPattern color="var(--gold)" opacity={0.09} />
         <nav aria-label="Navigasi seluler" className="flex flex-col items-center gap-6 w-full px-8 relative z-10 overflow-y-auto max-h-[85dvh] pt-16 pb-10">
           {navLinks.map((link, i) => (
             <div 

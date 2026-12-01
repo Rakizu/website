@@ -396,87 +396,65 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
   const contentRefs = useRef<(HTMLDivElement | null)[]>([]);
   const darkOverlayRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  const trackHeightCss = `calc(100dvh + ${Math.max(1, ekskul.length) * 1500}px)`;
+
   useGSAP(() => {
     if (!sectionRef.current || !trackRef.current) return;
-    
-    // Ignore mobile for this test component
-    if (window.innerWidth < 768) return;
 
-    const wrappers = wrapperRefs.current.filter(Boolean) as HTMLElement[];
-    if (wrappers.length === 0) return;
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 768px)', () => {
+      const wrappers = wrapperRefs.current.filter(Boolean) as HTMLElement[];
+      if (wrappers.length === 0 || !trackRef.current || !sectionRef.current) return;
 
-    const scrollDistance = (wrappers.length - 1) * window.innerWidth;
-    const totalScrollLength = wrappers.length * 1500;
+      const count = wrappers.length;
+      const scrollDistance = (count - 1) * window.innerWidth;
+      const span = Math.max(1, count - 1);
 
-    const tween = gsap.to(trackRef.current, {
-      x: -scrollDistance,
-      ease: "none",
-      scrollTrigger: {
-        trigger: sectionRef.current,
-        start: "top top",
-        end: `+=${totalScrollLength}`,
-        pin: true,
-        scrub: 1.2,
-        anticipatePin: 1,
-      }
-    });
-
-    // Background Editorial Parallax (Moves at 0.25x slower speed for 3D DOF depth)
-    if (bgTitleRef.current) {
-      gsap.to(bgTitleRef.current, {
-        x: -scrollDistance * 0.25,
-        ease: "none",
+      // Single timeline + CSS sticky track collapses 38 nested ScrollTriggers to 1, eliminating pin reflow and CLS
+      const masterTl = gsap.timeline({
         scrollTrigger: {
           trigger: sectionRef.current,
-          start: "top top",
-          end: `+=${totalScrollLength}`,
-          scrub: 1.2,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+        },
+      });
+
+      masterTl.to(trackRef.current, { x: -scrollDistance, ease: 'none', duration: span }, 0);
+      if (bgTitleRef.current) {
+        masterTl.to(bgTitleRef.current, { x: -scrollDistance * 0.25, ease: 'none', duration: span }, 0);
+      }
+
+      wrappers.forEach((_, i) => {
+        const card = cardRefs.current[i];
+        const content = contentRefs.current[i];
+        const overlay = darkOverlayRefs.current[i];
+        if (!card || !content || !overlay) return;
+
+        if (i === 0) {
+          gsap.set(card, { scale: 1, opacity: 1 });
+          gsap.set(overlay, { opacity: 0.3 });
+          gsap.set(content, { opacity: 1, y: 0 });
+        } else {
+          gsap.set(card, { scale: 0.6, opacity: 0.35 });
+          gsap.set(overlay, { opacity: 0.8 });
+          gsap.set(content, { opacity: 0, y: 50 });
+
+          masterTl.to(card, { scale: 1, opacity: 1, ease: 'power2.inOut', duration: 0.65 }, i - 0.75);
+          masterTl.to(overlay, { opacity: 0.3, ease: 'power2.inOut', duration: 0.65 }, i - 0.75);
+          masterTl.to(content, { opacity: 1, y: 0, ease: 'power2.out', duration: 0.35 }, i - 0.35);
+        }
+
+        if (i < count - 1) {
+          masterTl.to(card, { scale: 0.6, opacity: 0.35, ease: 'power2.inOut', duration: 0.65 }, i + 0.1);
+          masterTl.to(overlay, { opacity: 0.8, ease: 'power2.inOut', duration: 0.65 }, i + 0.1);
+          masterTl.to(content, { opacity: 0, y: -50, ease: 'power2.in', duration: 0.35 }, i);
         }
       });
-    }
-
-    wrappers.forEach((wrapper, i) => {
-      const card = cardRefs.current[i];
-      const content = contentRefs.current[i];
-      const overlay = darkOverlayRefs.current[i];
-      if (!card || !content || !overlay) return;
-
-      // Card scale & Depth of Field (GPU Transform & Opacity, zero blur)
-      gsap.fromTo(card, 
-        { scale: 0.6, opacity: 0.35 }, 
-        { scale: 1, opacity: 1, ease: "power2.inOut",
-          scrollTrigger: { trigger: wrapper, containerAnimation: tween, start: "left right", end: "center center", scrub: true } }
-      );
-      gsap.fromTo(card, 
-        { scale: 1, opacity: 1 },
-        { scale: 0.6, opacity: 0.35, ease: "power2.inOut",
-          scrollTrigger: { trigger: wrapper, containerAnimation: tween, start: "center center", end: "right left", scrub: true } }
-      );
-
-      // Dynamic Exposure Overlay (Terang saat di tengah, Gelap saat menyusut)
-      gsap.fromTo(overlay,
-        { opacity: 0.8 },
-        { opacity: 0.3, ease: "power2.inOut",
-          scrollTrigger: { trigger: wrapper, containerAnimation: tween, start: "left right", end: "center center", scrub: true } }
-      );
-      gsap.fromTo(overlay,
-        { opacity: 0.3 },
-        { opacity: 0.8, ease: "power2.inOut",
-          scrollTrigger: { trigger: wrapper, containerAnimation: tween, start: "center center", end: "right left", scrub: true } }
-      );
-
-      gsap.fromTo(content, 
-        { opacity: 0, y: 50 },
-        { opacity: 1, y: 0, ease: "power2.out",
-          scrollTrigger: { trigger: wrapper, containerAnimation: tween, start: "center 60%", end: "center center", scrub: true } }
-      );
-      gsap.fromTo(content, 
-        { opacity: 1, y: 0 },
-        { opacity: 0, y: -50, ease: "power2.in",
-          scrollTrigger: { trigger: wrapper, containerAnimation: tween, start: "center center", end: "center 40%", scrub: true } }
-      );
     });
-  }, { scope: sectionRef });
+
+    return () => mm.revert();
+  }, { scope: sectionRef, dependencies: [ekskul.length] });
 
   useEffect(() => {
     const lenis = (window as unknown as { __lenis?: { stop: () => void; start: () => void } }).__lenis;
@@ -494,9 +472,15 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
   }, [activeEkskulId]);
 
   return (
-    <section id="ekskul-non-akademik" data-theme="dark" ref={sectionRef} className="relative bg-dark-ink-2 text-card-bg overflow-clip [isolation:isolate]">
-      
-      {/* ─── DOF ATMOSPHERIC LIGHTING (Zero-Blur Radial Gradient Glow) ─── */}
+    <section
+      id="ekskul-non-akademik"
+      data-theme="dark"
+      ref={sectionRef}
+      style={{ '--ekskul-track-h': trackHeightCss } as React.CSSProperties}
+      className="relative bg-dark-ink-2 text-card-bg md:h-[var(--ekskul-track-h)] overflow-x-clip [isolation:isolate]"
+    >
+      <div className="md:sticky md:top-0 w-full min-h-[100dvh] md:h-[100dvh] md:overflow-hidden flex items-center relative">
+      {/* Radial Atmospheric Lighting (Zero-Blur GPU Gradient) */}
       <div className="absolute inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden">
         <div
           className="w-[75vw] h-[75vh] rounded-full"
@@ -508,27 +492,27 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
         />
       </div>
 
-      {/* ─── DEEP PARALLAX EDITORIAL WATERMARK ─── */}
-      <div ref={bgTitleRef} className="absolute top-10 md:top-14 left-8 md:left-16 z-0 pointer-events-none select-none will-change-transform">
+      {/* Deep Parallax Editorial Watermark */}
+      <div ref={bgTitleRef} className="absolute top-10 md:top-14 left-8 md:left-16 z-0 pointer-events-none select-none">
         <span className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-gold-soft/75 block mb-3">
-          PENGEMBANGAN KARAKTER & BAKAT
+          PENGEMBANGAN KARAKTER &amp; BAKAT
         </span>
         <h2 className="text-[11vw] font-heading font-bold tracking-tighter leading-none text-white/[0.05] whitespace-nowrap">
           EKSTRAKURIKULER
         </h2>
       </div>
 
-      <div ref={trackRef} className="flex w-max min-h-[100dvh] will-change-transform items-center z-10 relative">
+      <div ref={trackRef} className="flex w-max min-h-[100dvh] items-center z-10 relative">
         {ekskul.map((e, i) => (
           <div key={e.id} ref={el => { wrapperRefs.current[i] = el; }} className="w-screen min-h-[100dvh] flex items-center justify-center shrink-0 relative">
-            <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full transform-gpu overflow-hidden origin-center will-change-transform rounded-3xl md:rounded-[2.5rem] shadow-[0_25px_60px_rgba(5,11,28,0.85)] border border-white/10">
+            <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full overflow-hidden origin-center rounded-3xl md:rounded-[2.5rem] border border-white/10">
               <Image src={e.mainImage || fallbackMainImages[i % fallbackMainImages.length]} alt={e.nama} fill loading="eager" className="object-cover" sizes="100vw" priority={i === 0} />
               <div ref={el => { darkOverlayRefs.current[i] = el; }} className="absolute inset-0 bg-black" /> 
             </div>
 
             <div ref={el => { contentRefs.current[i] = el; }} className="relative z-10 flex flex-col items-center justify-center text-center max-w-3xl px-6 pointer-events-auto">
-              <h3 className="text-5xl md:text-7xl font-heading font-bold tracking-tight mb-6 text-white drop-shadow-lg">{e.nama}</h3>
-              <p className="text-lg md:text-2xl text-cream/90 leading-relaxed mb-10 drop-shadow-md">{e.deskripsi}</p>
+              <h3 className="text-5xl md:text-7xl font-heading font-bold tracking-tight mb-6 text-white">{e.nama}</h3>
+              <p className="text-lg md:text-2xl text-cream/90 leading-relaxed mb-10">{e.deskripsi}</p>
               
               <button
                 type="button"
@@ -541,6 +525,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
             </div>
           </div>
         ))}
+      </div>
       </div>
 
       {activeEkskulId && (() => {

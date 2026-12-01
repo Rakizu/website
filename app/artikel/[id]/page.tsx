@@ -65,7 +65,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
 
   return (
     <main data-theme="light" className="bg-canvas text-ink min-h-screen relative overflow-hidden pb-32">
-      <IslamicPattern color="#091229" opacity={0.03} />
+      <IslamicPattern color="#0B1E4D" opacity={0.06} vignette="radial-soft" />
       
       {/* Navigation (Floating Back Button) */}
       <nav className="fixed top-24 left-0 w-full p-6 md:p-12 z-50 pointer-events-none hidden md:block">
@@ -121,7 +121,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
             alt={artikel.judul} 
             fill
             priority
-            className="object-cover scale-100 group-hover:scale-105 transition-transform duration-[2s] ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform"
+            className="object-cover scale-100 group-hover:scale-105 transition-transform duration-[2s] ease-[cubic-bezier(0.19,1,0.22,1)]"
             sizes="(max-width: 1400px) 100vw, 1400px"
           />
         </div>
@@ -153,17 +153,17 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
                 src={prevArtikel.image} 
                 alt={prevArtikel.judul} 
                 fill
-                className="object-cover grayscale opacity-20 group-hover:scale-110 group-hover:opacity-40 transition-all duration-[1.5s] ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform"
+                className="object-cover grayscale opacity-20 group-hover:scale-110 group-hover:opacity-40 transition-all duration-[1.5s] ease-[cubic-bezier(0.19,1,0.22,1)]"
                 sizes="(max-width: 768px) 100vw, 50vw"
               />
             </div>
             <div className="absolute inset-0 bg-dark-ink-2/85 group-hover:bg-navy/75 transition-colors duration-[1s] z-10" />
             
             <div className="relative z-20 text-center flex flex-col items-center px-6">
-              <span className="text-gold-soft text-xs uppercase tracking-[0.4em] font-semibold mb-6 block transform group-hover:-translate-y-2 transition-transform duration-700 will-change-transform transform-gpu">
+              <span className="text-gold-soft text-xs uppercase tracking-[0.4em] font-semibold mb-6 block transform group-hover:-translate-y-2 transition-transform duration-700">
                 Sebelumnya
               </span>
-              <h2 className="text-2xl md:text-4xl font-heading text-card-bg max-w-sm tracking-tighter leading-tight transform group-hover:scale-105 transition-transform duration-1000 ease-out will-change-transform transform-gpu">
+              <h2 className="text-2xl md:text-4xl font-heading text-card-bg max-w-sm tracking-tighter leading-tight transform group-hover:scale-105 transition-transform duration-1000 ease-out">
                 {prevArtikel.judul}
               </h2>
             </div>
@@ -182,17 +182,17 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
                 src={nextArtikel.image} 
                 alt={nextArtikel.judul} 
                 fill
-                className="object-cover grayscale opacity-20 group-hover:scale-110 group-hover:opacity-40 transition-all duration-[1.5s] ease-[cubic-bezier(0.19,1,0.22,1)] will-change-transform"
+                className="object-cover grayscale opacity-20 group-hover:scale-110 group-hover:opacity-40 transition-all duration-[1.5s] ease-[cubic-bezier(0.19,1,0.22,1)]"
                 sizes="(max-width: 768px) 100vw, 50vw"
               />
             </div>
             <div className="absolute inset-0 bg-dark-ink-2/85 group-hover:bg-navy/75 transition-colors duration-[1s] z-10" />
             
             <div className="relative z-20 text-center flex flex-col items-center px-6">
-              <span className="text-gold-soft text-xs uppercase tracking-[0.4em] font-semibold mb-6 block transform group-hover:-translate-y-2 transition-transform duration-700 will-change-transform transform-gpu">
+              <span className="text-gold-soft text-xs uppercase tracking-[0.4em] font-semibold mb-6 block transform group-hover:-translate-y-2 transition-transform duration-700">
                 Selanjutnya
               </span>
-              <h2 className="text-2xl md:text-4xl font-heading text-card-bg max-w-sm tracking-tighter leading-tight transform group-hover:scale-105 transition-transform duration-1000 ease-out will-change-transform transform-gpu">
+              <h2 className="text-2xl md:text-4xl font-heading text-card-bg max-w-sm tracking-tighter leading-tight transform group-hover:scale-105 transition-transform duration-1000 ease-out">
                 {nextArtikel.judul}
               </h2>
             </div>
