@@ -84,10 +84,10 @@ const BEATS: BeatItem[] = [
     tag: 'AKHLAK MULIA',
     studentSrc: '/uploads/pillar-sholeh.webp',
     studentAlt: 'Siswa perwakilan motto Sholeh',
-    bg: '#14532D', // Hijau Archer
-    stripe: '#1A6839',
-    letterColor: '#fbf6ec',
-    wordColor: '#14532D',
+    bg: '#0B1E4D', // Navy Royale
+    stripe: '#132B69',
+    letterColor: '#e3c179',
+    wordColor: '#0B1E4D',
   },
   {
     id: 'mandiri',
@@ -133,7 +133,7 @@ const STRIPE_COUNT = Array.from({ length: 16 }, (_, idx) => idx);
 /**
  * GatePageV4 - Koreografi pembuka Blend S OP ergonomis (5,70 detik)
  *
- * - Step 1 (0.00s-2.80s): S (Hijau Archer), M (Blue Royale), K (Orange Electric), B (Maroon Kerajaan)
+ * - Step 1 (0.00s-2.80s): S (Navy Royale), M (Blue Royale), K (Orange Electric), B (Maroon Kerajaan)
  * - Step 2 (2.80s-4.15s): 4 kolom sejajar bersatu dengan cutout siswa perwakilan per motto
  * - Step 3 (4.15s-5.30s): Finale identitas SMPIT Thoriqul Jannah + crest + eyebrow + NPSN resmi
  * - Step 4 (5.30s-5.70s): Tirai pintu terbuka mulus & memicu 'gate:complete' pada 5,33s
@@ -660,13 +660,13 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
       data-theme="light"
       className="fixed inset-0 w-full min-h-[100dvh] h-[100dvh] z-[99999] overflow-hidden select-none bg-transparent text-ink"
     >
-      {/* ── Pintu Gerbang Kiri & Kanan (Blue Navy Royale membelah menuju Hero) ── */}
-      <div className="gate-door-left z-10 absolute top-0 left-0 w-[calc(50%+1px)] h-full bg-[#0B1E4D] shadow-[16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none">
-        <div className="gate-seam opacity-0 absolute top-0 right-0 w-px h-full bg-[#e3c179]/75" />
+      {/* Pintu gerbang Navy Royale membelah menuju Hero */}
+      <div className="gate-door-left z-10 absolute top-0 left-0 w-[calc(50%+1px)] h-full bg-navy shadow-[16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none">
+        <div className="gate-seam opacity-0 absolute top-0 right-0 w-px h-full bg-gold-soft/75" />
       </div>
 
-      <div className="gate-door-right z-10 absolute top-0 right-0 w-[calc(50%+1px)] h-full bg-[#0B1E4D] shadow-[-16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none">
-        <div className="gate-seam opacity-0 absolute top-0 left-0 w-px h-full bg-[#e3c179]/75" />
+      <div className="gate-door-right z-10 absolute top-0 right-0 w-[calc(50%+1px)] h-full bg-navy shadow-[-16px_0_48px_rgba(4,10,28,0.45)] will-change-transform pointer-events-none">
+        <div className="gate-seam opacity-0 absolute top-0 left-0 w-px h-full bg-gold-soft/75" />
       </div>
 
       {/* ── Panggung Koreografi Utama ── */}
@@ -810,19 +810,19 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               {/* Rich cinema floor vignette */}
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-[44%] z-10 bg-gradient-to-t from-[#191310]/80 via-[#191310]/30 to-transparent pointer-events-none"
+                className="absolute inset-x-0 bottom-0 h-[44%] z-10 bg-gradient-to-t from-dark-ink-2/80 via-dark-ink-2/30 to-transparent pointer-events-none"
               />
 
-              {/* Unboxed Editorial Typography Caption (No Cards, No Numbers) */}
+              {/* Unboxed Editorial Typography Caption */}
               <div className="gate-q-caption relative z-20 flex flex-col items-center text-center will-change-transform">
-                <span className="font-body text-[9px] md:text-[11px] font-semibold uppercase tracking-[0.22em] text-[#e3c179] mb-1">
+                <span className="font-body text-[9px] md:text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-soft mb-1">
                   {beat.tag}
                 </span>
                 <span
                   className={
                     beat.isItalic
-                      ? 'font-accent italic font-semibold text-base sm:text-xl md:text-2xl leading-none text-[#fbf6ec]'
-                      : 'font-heading font-bold text-sm sm:text-lg md:text-2xl leading-none text-[#fbf6ec] tracking-tight'
+                      ? 'font-accent italic font-semibold text-base sm:text-xl md:text-2xl leading-none text-card-bg'
+                      : 'font-heading font-bold text-sm sm:text-lg md:text-2xl leading-none text-card-bg tracking-tight'
                   }
                 >
                   {beat.word}
@@ -834,7 +834,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         </div>
 
         {/* Step 3: Finale Lockup Blue Navy Royale + Logo Sekolah Asli */}
-        <div className="gate-beat-6 opacity-0 absolute inset-0 bg-[#0B1E4D] flex items-center justify-center px-5 will-change-transform">
+        <div className="gate-beat-6 opacity-0 absolute inset-0 bg-navy flex items-center justify-center px-5 will-change-transform">
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-[radial-gradient(ellipse_70%_58%_at_50%_44%,rgba(28,66,158,0.45),transparent_68%)] pointer-events-none"
@@ -845,16 +845,16 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-4 md:inset-8 rounded-sm border border-[#e3c179]/28 pointer-events-none"
+            className="absolute inset-4 md:inset-8 rounded-sm border border-gold-soft/30 pointer-events-none"
           />
 
           <div className="relative z-10 flex flex-col items-center text-center max-w-4xl w-full">
             <div className="relative flex items-center justify-center w-[128px] h-[128px] md:w-[164px] md:h-[164px] mb-5 md:mb-6">
               <div
                 aria-hidden="true"
-                className="gate-climax-ring opacity-0 absolute inset-0 rounded-full border border-[#e3c179]/55"
+                className="gate-climax-ring opacity-0 absolute inset-0 rounded-full border border-gold-soft/55"
               />
-              <div className="gate-crest-medallion opacity-0 w-[106px] h-[106px] md:w-[136px] md:h-[136px] rounded-full bg-white border border-[#e3c179]/80 shadow-[0_24px_56px_-12px_rgba(4,10,28,0.55)] flex items-center justify-center p-3 md:p-4 will-change-transform">
+              <div className="gate-crest-medallion opacity-0 w-[106px] h-[106px] md:w-[136px] md:h-[136px] rounded-full bg-white border border-gold-soft/80 shadow-[0_24px_56px_-12px_rgba(4,10,28,0.55)] flex items-center justify-center p-3 md:p-4 will-change-transform">
                 <div className="relative w-[78px] h-[78px] md:w-[98px] md:h-[98px]">
                   <Image
                     src={logoSrc || '/uploads/school-logo.png'}
@@ -869,19 +869,19 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             </div>
 
             <div className="overflow-hidden mb-2 md:mb-3">
-              <span className="gate-eyebrow opacity-0 inline-block font-body font-semibold text-[11px] sm:text-xs md:text-sm tracking-[0.22em] uppercase text-[#e3c179]">
+              <span className="gate-eyebrow opacity-0 inline-block font-body font-semibold text-[11px] sm:text-xs md:text-sm tracking-[0.22em] uppercase text-gold-soft">
                 {eyebrowText} · SMP Islam Terpadu
               </span>
             </div>
 
             <h1 className="flex flex-col md:flex-row items-center justify-center gap-0 md:gap-5 font-heading font-bold text-[44px] sm:text-[60px] md:text-[76px] lg:text-[86px] leading-[0.98] tracking-[-0.03em]">
               <span className="overflow-hidden pb-1 inline-block">
-                <span className="gate-title-1 opacity-0 inline-block text-[#fbf6ec] will-change-transform">
+                <span className="gate-title-1 opacity-0 inline-block text-card-bg will-change-transform">
                   {firstWord}
                 </span>
               </span>
               <span className="overflow-hidden pb-1 inline-block">
-                <span className="gate-title-2 opacity-0 inline-block font-accent italic font-semibold text-[#e3c179] will-change-transform">
+                <span className="gate-title-2 opacity-0 inline-block font-accent italic font-semibold text-gold-soft will-change-transform">
                   {restWords}
                 </span>
               </span>
@@ -889,37 +889,36 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
             <div
               aria-hidden="true"
-              className="gate-gold-rule opacity-0 w-44 sm:w-64 md:w-80 h-px mt-4 bg-[linear-gradient(90deg,transparent,#e3c179,transparent)] will-change-transform"
+              className="gate-gold-rule opacity-0 w-44 sm:w-64 md:w-80 h-px mt-4 bg-[linear-gradient(90deg,transparent,var(--gold-soft),transparent)] will-change-transform"
             />
 
-            <p className="gate-meta-line opacity-0 mt-4 md:mt-5 font-body font-medium text-xs sm:text-sm md:text-base tracking-[0.06em] text-[#E8EEF8]/90 tabular-nums will-change-transform">
+            <p className="gate-meta-line opacity-0 mt-4 md:mt-5 font-body font-medium text-xs sm:text-sm md:text-base tracking-[0.06em] text-cream/90 tabular-nums will-change-transform">
               {address} · NPSN {npsn}
             </p>
           </div>
         </div>
       </div>
 
-      {/* ── HUD Sudut Atas Layaknya Slate Sinema Kontras Tinggi ── */}
+      {/* HUD sudut atas kontras tinggi */}
       <div className="gate-hud-top opacity-0 fixed top-4 left-4 right-4 md:top-7 md:left-9 md:right-9 z-30 flex items-center justify-between pointer-events-none">
-        <div className="bg-[#221a14]/75 backdrop-blur-sm border border-white/12 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.16em] text-[#fbf6ec]">
+        <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.16em] text-card-bg">
           {academicYear}
         </div>
-        <div className="bg-[#221a14]/75 backdrop-blur-sm border border-white/12 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.14em] text-[#e3c179]">
+        <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.14em] text-gold-soft">
           {regionTag}
         </div>
       </div>
 
-      {/* ── Tombol Interaktif Lewati Intro (WCAG AA + Min 44px Touch Target) ── */}
+      {/* Tombol Interaktif Lewati Intro */}
       <button
         type="button"
         onClick={skipGate}
         aria-label="Lewati animasi pembuka"
-        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-[#221a14]/82 backdrop-blur-sm border border-white/15 text-[#fbf6ec] font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(20,14,10,0.25)] transition-colors duration-200 hover:bg-[#14532D] hover:border-[#e3c179]/50 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[#e3c179] focus-visible:outline-offset-2"
+        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(20,14,10,0.25)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
       >
         Lewati Intro
       </button>
 
-      {/* ── Bilah Progres Bawah Halus (GPU scaleX only) ── */}
       {showProgressBar && (
         <div
           aria-hidden="true"

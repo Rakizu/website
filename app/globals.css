@@ -1,71 +1,78 @@
 @import "tailwindcss";
 
-/* ── Warm Islamic Cinematic — colour tokens from referensi ── */
 :root {
-  /* Light surfaces */
-  --background:  #f6efe2;   /* ivory / warm cream */
-  --foreground:  #2a201a;   /* deep espresso brown */
-  --card:        #fbf6ec;   /* soft ivory panel */
-  --muted:       #ece3d1;   /* warm sand */
-  --muted-fg:    #73644f;   /* deepened warm taupe for readability */
+  /* Light parchment surfaces */
+  --background:  #f6efe2;
+  --foreground:  #2a201a;
+  --card:        #fbf6ec;
+  --muted:       #ece3d1;
+  --muted-fg:    #73644f;
   --border-clr:  rgba(42, 32, 26, 0.12);
 
-  /* Brand (Selected: #6b8e23 - Olive Drab) */
-  --sage:        #6b8e23;   /* Olive Drab */
-  --sage-deep:   #354711;   /* Darkened for background contrast */
-  --gold:        #c79a45;   /* islamic gold */
+  /* Brand Navy Blue Royale & Gold */
+  --navy:        #0B1E4D;
+  --navy-deep:   #040A1A;
+  --royale:      #1B45B4;
+  --royale-mid:  #1C429E;
+  --gold:        #c79a45;
   --gold-soft:   #e3c179;
   --accent:      #b98b32;
 
-  /* Dark chapter surfaces */
+  /* Compatibility aliases so unmigrated references inherit Navy Royale cleanly */
+  --sage:        var(--royale);
+  --sage-deep:   var(--navy);
+
+  /* Dark editorial ink surfaces */
   --ink:         #221a14;
   --ink-2:       #191310;
   --cream:       #f6efe2;
 }
 
 @theme inline {
-  /* Map to Tailwind utility names */
-  --color-canvas:       var(--background);
-  --color-ink:          var(--foreground);
-  --color-card-bg:      var(--card);
-  --color-muted:        var(--muted);
-  --color-muted-fg:     var(--muted-fg);
-  --color-border:       var(--border-clr);
+  --color-canvas:        var(--background);
+  --color-ink:           var(--foreground);
+  --color-card-bg:       var(--card);
+  --color-muted:         var(--muted);
+  --color-muted-fg:      var(--muted-fg);
+  --color-border:        var(--border-clr);
 
-  --color-sage:         var(--sage);
-  --color-sage-deep:    var(--sage-deep);
-  --color-gold:         var(--gold);
-  --color-gold-soft:    var(--gold-soft);
-  --color-accent:       var(--accent);
+  --color-navy:          var(--navy);
+  --color-navy-deep:     var(--navy-deep);
+  --color-royale:        var(--royale);
+  --color-royale-mid:    var(--royale-mid);
+  --color-accent-royale: var(--royale);
 
-  --color-dark-ink:     var(--ink);
-  --color-dark-ink-2:   var(--ink-2);
-  --color-cream:        var(--cream);
+  --color-sage:          var(--sage);
+  --color-sage-deep:     var(--sage-deep);
+  --color-gold:          var(--gold);
+  --color-gold-soft:     var(--gold-soft);
+  --color-accent:        var(--accent);
 
-  /* Keep legacy aliases so existing components still work */
-  --color-charcoal-ink:  var(--ink);
-  --color-canvas-white:  var(--background);
-  --color-pure-surface:  var(--card);
-  --color-muted-steel:   var(--muted-fg);
-  --color-accent-gold:   var(--gold);
-  --color-accent-sage:   var(--sage);
+  --color-dark-ink:      var(--ink);
+  --color-dark-ink-2:    var(--ink-2);
+  --color-cream:         var(--cream);
+
+  --color-charcoal-ink:   var(--ink);
+  --color-canvas-white:   var(--background);
+  --color-pure-surface:   var(--card);
+  --color-muted-steel:    var(--muted-fg);
+  --color-accent-gold:    var(--gold);
+  --color-accent-sage:    var(--sage);
   --color-whisper-border: var(--border-clr);
 
   --font-heading: var(--font-jakarta), sans-serif;
   --font-body:    var(--font-outfit), sans-serif;
   --font-accent:  var(--font-lora), serif;
 
-  /* Premium Easing Curves */
   --ease-fluid: cubic-bezier(0.104, 0.204, 0.492, 1);
   --ease-organic: cubic-bezier(0.306, 0.968, 0.632, 1);
 }
 
-/* ── Base ────────────────────────────────────────────────────────── */
 @layer base {
   html {
-    scroll-behavior: auto; /* GSAP / Lenis handle smoothing */
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
+    scroll-behavior: auto; /* GSAP and Lenis manage smooth scrolling */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
   ::-webkit-scrollbar {
     display: none;
@@ -90,46 +97,27 @@
     font-family: var(--font-heading);
   }
 
-  /* Cinematic Global Depth for all sections */
   section {
     position: relative;
   }
-  /* Removed cinematic global depth due to performance issues */
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
 
-/* ── Fluid cinematic type scale ──────────────────────────────────── */
-.text-hero {
-  font-size: clamp(2.75rem, 9vw, 8.5rem);
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  font-weight: 700;
-}
-.text-chapter {
-  font-size: clamp(2rem, 5.5vw, 5rem);
-  line-height: 1.02;
-  letter-spacing: -0.025em;
-  font-weight: 700;
-}
-.text-kicker {
-  font-size: clamp(0.7rem, 1vw, 0.8rem);
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-  font-weight: 600;
-}
-.text-lead {
-  font-size: clamp(1.05rem, 1.6vw, 1.4rem);
-  line-height: 1.7;
-}
-
-/* ── Cinematic helpers ───────────────────────────────────────────── */
-
-/* Film grain overlay — place on relative parents */
-/* Cinematic grain removed for performance. Use Tailwind if needed. */
-
-/* Cinematic vignette */
-/* Vignette removed for performance. Use Tailwind if needed. */
-
-/* GSAP reveal primitive */
+/* GSAP scroll-reveal pre-hide primitive */
 .will-reveal {
   opacity: 0;
   transform: translateY(38px);
@@ -141,28 +129,7 @@
   }
 }
 
-/* Warm chapter background */
-.bg-chapter-dark {
-  background-color: var(--ink);
-  color: var(--cream);
-}
-.bg-chapter-sage {
-  background-color: var(--sage-deep);
-  color: var(--cream);
-}
-.bg-chapter-cream {
-  background-color: var(--background);
-  color: var(--foreground);
-}
-
-/* Gold gradient line utility */
-.gold-line {
-  background: linear-gradient(90deg, transparent, var(--gold), transparent);
-  height: 1px;
-  width: 100%;
-}
-
-/* Custom Cursor Hiding */
-.hide-default-cursor, .hide-default-cursor * {
+.hide-default-cursor,
+.hide-default-cursor * {
   cursor: none !important;
 }

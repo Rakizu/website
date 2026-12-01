@@ -83,7 +83,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
       <article ref={containerRef} className="max-w-[70ch] mx-auto px-6 mt-24 md:mt-32 relative z-10">
         {/* Drop Cap Paragraph with Justify Alignment */}
         <p className="reveal-p text-xl md:text-[22px] text-charcoal-ink leading-[1.8] font-body mb-8 will-change-transform transform-gpu text-justify">
-          <span className="float-left text-7xl md:text-[8rem] font-accent italic text-accent-sage leading-[0.8] pr-6 pt-2 font-light">
+          <span className="float-left text-7xl md:text-[8rem] font-accent italic text-royale leading-[0.8] pr-6 pt-2 font-light">
             {firstLetter}
           </span>
           <span dangerouslySetInnerHTML={{ __html: parseInlineStyles(restOfFirstParagraph) }} />
@@ -114,7 +114,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
           if (text.startsWith('### ') || text.startsWith('<h3')) {
             const cleanH3 = text.replace('### ', '').replace(/<\/?h3[^>]*>/gi, '');
             return (
-              <h3 key={idx} className="reveal-p font-heading font-bold text-xl md:text-2xl text-accent-sage tracking-tight mt-8 mb-4 will-change-transform transform-gpu">
+              <h3 key={idx} className="reveal-p font-heading font-bold text-xl md:text-2xl text-royale tracking-tight mt-8 mb-4 will-change-transform transform-gpu">
                 {cleanH3}
               </h3>
             );
@@ -127,7 +127,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
             return (
               <blockquote key={idx} className={`reveal-p my-8 p-6 md:p-8 rounded-2xl border-l-4 will-change-transform transform-gpu ${
                 isHadits 
-                  ? 'bg-accent-sage/10 border-accent-sage text-charcoal-ink' 
+                  ? 'bg-royale/10 border-royale text-charcoal-ink' 
                   : 'bg-accent-gold/10 border-accent-gold text-charcoal-ink'
               }`}>
                 <div className="font-accent italic text-lg md:text-xl leading-relaxed whitespace-pre-line">

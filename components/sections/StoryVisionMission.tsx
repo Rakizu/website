@@ -72,14 +72,14 @@ export const StoryVisionMission = () => {
 
         {/* Right Side: Massive Serif Storytelling */}
         <div className="w-full lg:w-7/12 flex flex-col" ref={textRef}>
-          <div className="story-line text-accent-sage font-semibold uppercase tracking-[0.25em] text-lg mb-12">
+          <div className="story-line text-royale font-semibold uppercase tracking-[0.25em] text-lg mb-12">
             Target Lulusan
           </div>
           
           <h2 className="text-4xl md:text-6xl lg:text-7xl font-accent italic font-bold tracking-tighter leading-[1.1] text-charcoal-ink">
             <div className="story-line overflow-hidden pb-2">Tidak sekadar menguasai</div>
             <div className="story-line overflow-hidden pb-2">ilmu dunia, mereka adalah</div>
-            <div className="story-line overflow-hidden pb-2 text-accent-sage">penerus yang sholeh,</div>
+            <div className="story-line overflow-hidden pb-2 text-royale">penerus yang sholeh,</div>
             <div className="story-line overflow-hidden pb-2">mandiri, kreatif,</div>
             <div className="story-line overflow-hidden pb-2">dan berprestasi.</div>
           </h2>

@@ -55,8 +55,8 @@ const PILLARS: PillarEditorial[] = [
     tag: 'AKHLAK MULIA',
     defaultDesc:
       "Memiliki aqidah yang lurus, tertib melaksanakan ibadah wajib dan sunnah, serta memiliki hafalan Al-Qur'an sesuai target.",
-    accentBar: '#14532D',
-    textAccent: '#14532D',
+    accentBar: '#0B1E4D',
+    textAccent: '#0B1E4D',
   },
   {
     id: 'mandiri',
@@ -282,7 +282,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
 
             <h1 className="hero-enter font-heading font-bold text-[clamp(2.65rem,5.4vw,4.9rem)] leading-[1.0] tracking-[-0.03em] text-ink">
               {firstWord}{' '}
-              <span className="font-accent italic font-semibold text-sage-deep">
+              <span className="font-accent italic font-semibold text-royale">
                 {restWords}
               </span>
             </h1>
@@ -291,7 +291,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               {cleanTagline}
             </p>
 
-            {/* Aksi primer arsitektural & tautan profil editorial */}
+            {/* Aksi primer arsitektural dan tautan profil editorial */}
             <div className="hero-enter mt-8 flex flex-wrap items-center gap-6">
               <a
                 href="#daftar"
@@ -303,7 +303,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 bg-sage-deep translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
+                  className="absolute inset-0 bg-navy translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
                 />
               </a>
 

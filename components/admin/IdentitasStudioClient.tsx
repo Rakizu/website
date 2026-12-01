@@ -520,7 +520,7 @@ export function IdentitasStudioClient({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {formData.targetLulusan.map((pillar, index) => {
+            {formData.targetLulusan.map((pillar) => {
               const uploadInputId = `upload-pillar-${pillar.id}`;
               return (
                 <article
@@ -529,7 +529,7 @@ export function IdentitasStudioClient({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Pilar 0{index + 1} · {pillar.id}
+                      Motto · {pillar.judul}
                     </span>
                     <span className="text-xs font-mono text-slate-600 truncate max-w-[180px]">
                       {pillar.image}

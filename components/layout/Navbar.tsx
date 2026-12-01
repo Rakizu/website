@@ -312,55 +312,22 @@ export const Navbar = ({
     executeTransition(href, isRoute);
   };
 
-  // Warm Parchment Editorial Translucent Capsule (1 glass surface per screen per R-10, WCAG AA ink contrast on light & dark chapters)
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+
+  // Warm Parchment Editorial Translucent Capsule (1 glass surface per screen per R-10)
   const navCapsuleClass =
-    'bg-[#fbf6ec]/88 group-data-[scrolled=true]/nav:bg-[#fbf6ec]/96 backdrop-blur-md border border-ink/10 shadow-[0_8px_28px_rgba(34,26,20,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(34,26,20,0.10)]';
+    'bg-card-bg/90 group-data-[scrolled=true]/nav:bg-card-bg/95 backdrop-blur-md border border-ink/10 shadow-[0_8px_28px_rgba(34,26,20,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(34,26,20,0.10)]';
 
   return (
+    <>
     <header
       id="global-navbar"
       ref={navRef}
       data-scrolled="false"
-      className="group/nav fixed top-1 left-0 w-full z-[1000] px-4 md:px-[58px] pointer-events-none flex justify-center will-change-transform"
+      className={`group/nav fixed top-1 left-0 w-full ${isMobileMenuOpen ? 'z-[9995]' : 'z-[1000]'} px-4 md:px-[58px] pointer-events-none flex justify-center will-change-transform`}
     >
-      {/* Cinematic Liquid Color Cascade (SVG) */}
-      <svg 
-        className="fixed inset-0 w-full h-[100dvh] scale-[1.02] z-[9998] pointer-events-none invisible opacity-0"
-        viewBox="0 0 100 100" 
-        preserveAspectRatio="none"
-        ref={curtainRef}
-      >
-        <path className="layer-gold" d="M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z" fill="#c79a45" />
-        <path className="layer-ink" d="M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z" fill="var(--ink)" />
-      </svg>
-
-      {/* Main Content (Transparent Overlay) */}
-      <div 
-        ref={contentRef}
-        className="fixed inset-0 w-full h-[100dvh] z-[9999] pointer-events-none flex flex-col items-center justify-center invisible opacity-0 overflow-hidden"
-      >
-        {/* 1. Background Pattern */}
-        <IslamicPattern color="#c79a45" opacity={0.04} />
-        
-        {/* 2. Cinematic Spotlight/Vignette */}
-        <div 
-          className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_20%,rgba(0,0,0,0.85)_100%)]" 
-        />
-
-        {/* 3. Center Emblem */}
-        <div className="logo-wrapper relative flex flex-col items-center justify-center">
-          <div className="relative flex items-center justify-center">
-            {/* Elegant radar pulse */}
-            <div className="pulse-ring absolute w-48 h-48 rounded-full border border-accent-gold/50 opacity-0" />
-            
-            {/* Core Emblem Container */}
-            <div className="relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(0,0,0,0.45)] p-6">
-              <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div 
         className="relative flex items-center justify-between md:justify-center gap-4 md:gap-6 h-[64px] transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-full md:w-max mx-auto md:px-4 opacity-100 translate-y-0"
       >
@@ -399,7 +366,7 @@ export const Navbar = ({
                 {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
                 {link.children && (
                   <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200 ease-out translate-y-2 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
-                    <div className="flex flex-col min-w-[216px] p-1.5 rounded-sm border border-ink/12 bg-[#fbf6ec] shadow-[0_18px_40px_-12px_rgba(34,26,20,0.16)]">
+                    <div className="flex flex-col min-w-[216px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(34,26,20,0.16)]">
                       {link.children.map(child => (
                         <a 
                           key={child.label}
@@ -430,7 +397,7 @@ export const Navbar = ({
             </span>
             <span
               aria-hidden="true"
-              className="absolute inset-0 bg-sage-deep translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
+              className="absolute inset-0 bg-navy translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
             />
           </a>
 
@@ -438,7 +405,7 @@ export const Navbar = ({
           <button 
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden pointer-events-auto relative min-w-[44px] min-h-[44px] px-3.5 inline-flex items-center justify-center gap-2 rounded-sm transition-colors duration-200 text-ink bg-[#fbf6ec]/95 border border-ink/12 shadow-[0_8px_20px_rgba(34,26,20,0.08)] cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+            className="md:hidden pointer-events-auto relative min-w-[44px] min-h-[44px] px-3.5 inline-flex items-center justify-center gap-2 rounded-sm transition-colors duration-200 text-ink bg-card-bg/95 border border-ink/12 shadow-[0_8px_20px_rgba(34,26,20,0.08)] cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
             aria-label={isMobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={isMobileMenuOpen}
           >
@@ -447,6 +414,37 @@ export const Navbar = ({
               {isMobileMenuOpen ? 'Tutup' : 'Menu'}
             </span>
           </button>
+        </div>
+      </div>
+    </header>
+
+      {/* Cinematic Liquid Color Cascade (SVG) */}
+      <svg 
+        className="fixed inset-0 w-full h-[100dvh] scale-[1.02] z-[9998] pointer-events-none invisible opacity-0"
+        viewBox="0 0 100 100" 
+        preserveAspectRatio="none"
+        ref={curtainRef}
+      >
+        <path className="layer-gold" d="M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z" fill="#c79a45" />
+        <path className="layer-ink" d="M 0 0 L 100 0 L 100 0 Q 50 0 0 0 Z" fill="var(--ink)" />
+      </svg>
+
+      {/* Page Transition Centerpiece Overlay */}
+      <div 
+        ref={contentRef}
+        className="fixed inset-0 w-full h-[100dvh] z-[9999] pointer-events-none flex flex-col items-center justify-center invisible opacity-0 overflow-hidden"
+      >
+        <IslamicPattern color="#c79a45" opacity={0.04} />
+        <div 
+          className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_20%,rgba(0,0,0,0.85)_100%)]" 
+        />
+        <div className="logo-wrapper relative flex flex-col items-center justify-center">
+          <div className="relative flex items-center justify-center">
+            <div className="pulse-ring absolute w-48 h-48 rounded-full border border-accent-gold/50 opacity-0" />
+            <div className="relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(0,0,0,0.45)] p-6">
+              <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -458,11 +456,11 @@ export const Navbar = ({
         }`}
       >
         <IslamicPattern color="var(--gold)" opacity={0.05} />
-        <nav aria-label="Navigasi seluler" className="flex flex-col items-center gap-8 w-full px-8 relative z-10 overflow-y-auto max-h-[80vh] pb-10">
+        <nav aria-label="Navigasi seluler" className="flex flex-col items-center gap-6 w-full px-8 relative z-10 overflow-y-auto max-h-[85dvh] pt-16 pb-10">
           {navLinks.map((link, i) => (
             <div 
               key={link.label} 
-              className="flex flex-col items-center gap-4 w-full relative"
+              className="flex flex-col items-center gap-3 w-full relative"
               style={{
                 transitionDelay: isMobileMenuOpen ? `${100 + (i * 50)}ms` : '0ms',
                 transform: isMobileMenuOpen ? 'translateY(0)' : 'translateY(30px)',
@@ -478,14 +476,14 @@ export const Navbar = ({
                   setIsMobileMenuOpen(false);
                   handleNav(e, link.href);
                 }}
-                className="text-3xl sm:text-4xl font-heading font-bold text-cream uppercase tracking-widest inline-block"
+                className="text-2xl sm:text-3xl font-heading font-bold text-cream uppercase tracking-widest inline-block"
               >
                 {link.label}
               </a>
               
               {/* Mobile Submenu */}
               {link.children && (
-                <div className="flex flex-col items-center gap-3">
+                <div className="flex flex-col items-center gap-2.5">
                   {link.children.map(child => (
                     <a
                       key={child.label}
@@ -494,7 +492,7 @@ export const Navbar = ({
                         setIsMobileMenuOpen(false);
                         handleNav(e, child.href);
                       }}
-                      className="text-lg sm:text-xl font-heading text-cream/75 hover:text-cream uppercase tracking-wider transition-colors"
+                      className="text-base sm:text-lg font-heading text-cream/80 hover:text-cream uppercase tracking-wider transition-colors"
                     >
                       {child.label}
                     </a>
@@ -505,7 +503,7 @@ export const Navbar = ({
           ))}
           
           <div 
-            className="w-1/2 h-px my-4 origin-center bg-[linear-gradient(90deg,transparent,var(--gold),transparent)]" 
+            className="w-1/2 h-px my-2 origin-center bg-[linear-gradient(90deg,transparent,var(--gold),transparent)]" 
             style={{
               transitionDelay: isMobileMenuOpen ? '500ms' : '0ms',
               transform: isMobileMenuOpen ? 'scaleX(1)' : 'scaleX(0)',
@@ -521,7 +519,7 @@ export const Navbar = ({
               setIsMobileMenuOpen(false);
               handleNav(e, '#daftar');
             }}
-            className="min-h-[48px] inline-flex items-center justify-center px-10 py-4 rounded-sm font-heading font-semibold text-sm uppercase tracking-[0.16em] border border-gold/30 bg-sage-deep text-cream cursor-pointer transition-colors hover:bg-gold hover:text-ink"
+            className="min-h-[48px] inline-flex items-center justify-center px-10 py-4 rounded-sm font-heading font-semibold text-sm uppercase tracking-[0.16em] border border-gold-soft/40 bg-navy text-cream cursor-pointer transition-colors hover:bg-gold hover:text-ink focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
             style={{
               transitionDelay: isMobileMenuOpen ? '600ms' : '0ms',
               transform: isMobileMenuOpen ? 'translateY(0)' : 'translateY(30px)',
@@ -535,7 +533,6 @@ export const Navbar = ({
           </a>
         </nav>
       </div>
-
-    </header>
+    </>
   );
 };
