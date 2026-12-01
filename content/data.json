@@ -1,6 +1,6 @@
 {
   "sekolah": {
-    "nama": "SMPIT Thoriqul Jannah",
+    "nama": "SMP IT Thoriqul Jannah",
     "npsn": "70054289",
     "alamat": "Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615",
     "jamOperasional": "Full Day School, 07.30 – 16.30",
@@ -10,7 +10,7 @@
     "eyebrowText": "MEMBANGUN GENERASI",
     "regionTag": "Sulawesi Selatan",
     "heroImage": "/uploads/hero-courtyard-v1.png",
-    "heroAlt": "Siswa SMPIT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah",
+    "heroAlt": "Siswa SMP IT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah",
     "logo": "/uploads/school-logo.png"
   },
   "targetLulusan": [
@@ -20,7 +20,7 @@
       "tag": "BERAKHLAK MULIA",
       "deskripsi": "Memiliki akidah yang lurus, tertib menjalankan ibadah wajib dan sunnah, serta mencapai target hafalan Al-Qur'an.",
       "image": "/uploads/pillar-sholeh.webp",
-      "alt": "Siswa perwakilan motto Sholeh SMPIT Thoriqul Jannah"
+      "alt": "Siswa perwakilan motto Sholeh SMP IT Thoriqul Jannah"
     },
     {
       "id": "mandiri",
@@ -28,7 +28,7 @@
       "tag": "DISIPLIN & TERAMPIL",
       "deskripsi": "Terlatih dalam kecakapan hidup, disiplin mengatur waktu, dan mampu mengurus kebutuhan diri sendiri dalam keseharian.",
       "image": "/uploads/pillar-mandiri.webp",
-      "alt": "Siswi perwakilan motto Mandiri SMPIT Thoriqul Jannah"
+      "alt": "Siswi perwakilan motto Mandiri SMP IT Thoriqul Jannah"
     },
     {
       "id": "kreatif",
@@ -36,7 +36,7 @@
       "tag": "AKTIF BERKARYA",
       "deskripsi": "Mampu mengembangkan potensi diri, berpikir kritis, dan menghasilkan karya bermanfaat di bidang akademik maupun non-akademik.",
       "image": "/uploads/pillar-kreatif.webp",
-      "alt": "Siswa perwakilan motto Kreatif SMPIT Thoriqul Jannah"
+      "alt": "Siswa perwakilan motto Kreatif SMP IT Thoriqul Jannah"
     },
     {
       "id": "berprestasi",
@@ -44,7 +44,7 @@
       "tag": "BERDAYA SAING",
       "deskripsi": "Memenuhi standar kompetensi nasional serta siap berkompetisi untuk meraih prestasi terbaik.",
       "image": "/uploads/pillar-berprestasi.webp",
-      "alt": "Siswi perwakilan motto Berprestasi SMPIT Thoriqul Jannah"
+      "alt": "Siswi perwakilan motto Berprestasi SMP IT Thoriqul Jannah"
     }
   ],
   "kurikulum": {
@@ -337,7 +337,7 @@
       "tanggal": "15 Mei 2026",
       "excerpt": "Prestasi membanggakan kembali ditorehkan di kancah nasional melalui kompetisi sains bergengsi.",
       "image": "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop",
-      "content": "Prestasi gemilang kembali ditorehkan oleh santri-santri SMPIT Thoriqul Jannah di kancah nasional. Pada ajang Olimpiade Sains Nasional (OSN) 2026 yang diselenggarakan di Jakarta, ananda Muhammad Fatih dari kelas IX berhasil membawa pulang medali emas untuk cabang Fisika Terapan.\n\nKemenangan ini bukanlah hasil instan. Persiapan panjang telah dilakukan melalui program ekstrakurikuler Science Club yang diampu oleh guru-guru profesional. Malam demi malam dihabiskan untuk memecahkan berbagai kasus eksperimental, menyeimbangkan antara waktu belajar reguler, hafalan Quran, dan pendalaman materi OSN.\n\nKepala Sekolah menyampaikan rasa syukur dan bangganya. 'Ini adalah bukti nyata bahwa menjadi penghafal Quran sama sekali tidak menghalangi seseorang untuk menguasai ilmu eksak. Justru, keberkahan Al-Quran akan menerangi akal dalam memahami kerumitan sains,' ujarnya. Kemenangan ini didedikasikan untuk seluruh tenaga pendidik dan orang tua yang tak henti memanjatkan doa."
+      "content": "Prestasi gemilang kembali ditorehkan oleh santri-santri SMP IT Thoriqul Jannah di kancah nasional. Pada ajang Olimpiade Sains Nasional (OSN) 2026 yang diselenggarakan di Jakarta, ananda Muhammad Fatih dari kelas IX berhasil membawa pulang medali emas untuk cabang Fisika Terapan.\n\nKemenangan ini bukanlah hasil instan. Persiapan panjang telah dilakukan melalui program ekstrakurikuler Science Club yang diampu oleh guru-guru profesional. Malam demi malam dihabiskan untuk memecahkan berbagai kasus eksperimental, menyeimbangkan antara waktu belajar reguler, hafalan Quran, dan pendalaman materi OSN.\n\nKepala Sekolah menyampaikan rasa syukur dan bangganya. 'Ini adalah bukti nyata bahwa menjadi penghafal Quran sama sekali tidak menghalangi seseorang untuk menguasai ilmu eksak. Justru, keberkahan Al-Quran akan menerangi akal dalam memahami kerumitan sains,' ujarnya. Kemenangan ini didedikasikan untuk seluruh tenaga pendidik dan orang tua yang tak henti memanjatkan doa."
     },
     {
       "id": "ar3",
@@ -346,7 +346,7 @@
       "tanggal": "02 Mei 2026",
       "excerpt": "Selama tiga hari, para siswa dikarantina untuk mengakselerasi hafalan Quran mereka dengan metode mutqin.",
       "image": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=800&auto=format&fit=crop",
-      "content": "Menjelang akhir semester, SMPIT Thoriqul Jannah kembali menyelenggarakan program unggulan tahunan: Tahfidz Camp 2026. Acara yang berlangsung selama tiga hari berturut-turut ini bertujuan untuk mengakselerasi setoran hafalan siswa dengan metode mutqin (kokoh) dan tajwid yang sempurna.\n\nBerlokasi di kawasan pegunungan yang sejuk dan jauh dari hiruk-pikuk kota, para siswa dikarantina agar dapat fokus 100% berinteraksi dengan Kalam Ilahi. Tidak ada akses gawai, tidak ada distraksi televisi. Kegiatan dimulai sejak pukul 03.00 pagi dengan Qiyamul Lail, dilanjutkan shalat Subuh berjamaah, dan halaqah setoran hingga menjelang siang.\n\nYang luar biasa pada camp tahun ini, terdapat lima siswa yang berhasil mengkhatamkan setoran 5 juz mereka dalam satu kali duduk (tasmi'). Air mata haru para ustadz dan orang tua yang hadir pada acara penutupan tak terbendung lagi. Program ini menegaskan kembali komitmen sekolah untuk terus mencetak generasi Qur'ani yang siap memimpin bangsa di masa depan."
+      "content": "Menjelang akhir semester, SMP IT Thoriqul Jannah kembali menyelenggarakan program unggulan tahunan: Tahfidz Camp 2026. Acara yang berlangsung selama tiga hari berturut-turut ini bertujuan untuk mengakselerasi setoran hafalan siswa dengan metode mutqin (kokoh) dan tajwid yang sempurna.\n\nBerlokasi di kawasan pegunungan yang sejuk dan jauh dari hiruk-pikuk kota, para siswa dikarantina agar dapat fokus 100% berinteraksi dengan Kalam Ilahi. Tidak ada akses gawai, tidak ada distraksi televisi. Kegiatan dimulai sejak pukul 03.00 pagi dengan Qiyamul Lail, dilanjutkan shalat Subuh berjamaah, dan halaqah setoran hingga menjelang siang.\n\nYang luar biasa pada camp tahun ini, terdapat lima siswa yang berhasil mengkhatamkan setoran 5 juz mereka dalam satu kali duduk (tasmi'). Air mata haru para ustadz dan orang tua yang hadir pada acara penutupan tak terbendung lagi. Program ini menegaskan kembali komitmen sekolah untuk terus mencetak generasi Qur'ani yang siap memimpin bangsa di masa depan."
     },
     {
       "id": "ar4",
@@ -355,7 +355,7 @@
       "tanggal": "20 April 2026",
       "excerpt": "Kegiatan perkemahan tahunan membentuk karakter mandiri dan jiwa korsa islami para siswa.",
       "image": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
-      "content": "Pramuka Sekolah Islam Terpadu (SIT) memiliki ciri khas tersendiri dibanding pramuka pada umumnya. Di sini, setiap simpul tali dan sandi morse selalu dikaitkan dengan nilai-nilai ukhuwah dan kemandirian Islami. Pekan lalu, gugus depan SMPIT Thoriqul Jannah sukses menggelar Perkemahan Jumat Sabtu Minggu (Perjusami).\n\nBertempat di bumi perkemahan lokal, ratusan siswa diajarkan bertahan di alam terbuka. Mereka mendirikan tenda sendiri, memasak dengan perapian darurat, hingga melakukan penjelajahan malam (jurit malam) yang dirancang untuk menguji keberanian dan tawakkal kepada Allah.\n\n'Alam adalah madrasah terbaik,' ungkap Kak Hanif, pembina Pramuka SIT. 'Di saat hujan turun membasahi tenda, ego mereka diturunkan. Mereka belajar berkorban untuk teman regunya. Inilah esensi kepemimpinan sejati yang kelak mereka butuhkan saat terjun ke masyarakat.'"
+      "content": "Pramuka Sekolah Islam Terpadu (SIT) memiliki ciri khas tersendiri dibanding pramuka pada umumnya. Di sini, setiap simpul tali dan sandi morse selalu dikaitkan dengan nilai-nilai ukhuwah dan kemandirian Islami. Pekan lalu, gugus depan SMP IT Thoriqul Jannah sukses menggelar Perkemahan Jumat Sabtu Minggu (Perjusami).\n\nBertempat di bumi perkemahan lokal, ratusan siswa diajarkan bertahan di alam terbuka. Mereka mendirikan tenda sendiri, memasak dengan perapian darurat, hingga melakukan penjelajahan malam (jurit malam) yang dirancang untuk menguji keberanian dan tawakkal kepada Allah.\n\n'Alam adalah madrasah terbaik,' ungkap Kak Hanif, pembina Pramuka SIT. 'Di saat hujan turun membasahi tenda, ego mereka diturunkan. Mereka belajar berkorban untuk teman regunya. Inilah esensi kepemimpinan sejati yang kelak mereka butuhkan saat terjun ke masyarakat.'"
     },
     {
       "id": "ar5",

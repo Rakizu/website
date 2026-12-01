@@ -8,7 +8,7 @@ import {
 } from '@/lib/validators/identitas';
 
 export const DEFAULT_SEKOLAH_IDENTITAS: SekolahIdentitas = {
-  nama: 'SMPIT Thoriqul Jannah',
+  nama: 'SMP IT Thoriqul Jannah',
   npsn: '70054289',
   alamat: 'Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615',
   jamOperasional: 'Full Day School, 07.30 – 16.30',
@@ -18,7 +18,7 @@ export const DEFAULT_SEKOLAH_IDENTITAS: SekolahIdentitas = {
   eyebrowText: 'MEMBANGUN GENERASI',
   regionTag: 'Sulawesi Selatan',
   heroImage: '/uploads/hero-courtyard-v1.png',
-  heroAlt: 'Siswa SMPIT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah',
+  heroAlt: 'Siswa SMP IT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah',
   logo: '/uploads/school-logo.png',
 };
 
@@ -30,7 +30,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
     deskripsi:
       "Memiliki akidah yang lurus, tertib menjalankan ibadah wajib dan sunnah, serta mencapai target hafalan Al-Qur'an.",
     image: '/uploads/pillar-sholeh.webp',
-    alt: 'Siswa perwakilan motto Sholeh SMPIT Thoriqul Jannah',
+    alt: 'Siswa perwakilan motto Sholeh SMP IT Thoriqul Jannah',
   },
   {
     id: 'mandiri',
@@ -39,7 +39,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
     deskripsi:
       'Terlatih dalam kecakapan hidup, disiplin mengatur waktu, dan mampu mengurus kebutuhan diri sendiri dalam keseharian.',
     image: '/uploads/pillar-mandiri.webp',
-    alt: 'Siswi perwakilan motto Mandiri SMPIT Thoriqul Jannah',
+    alt: 'Siswi perwakilan motto Mandiri SMP IT Thoriqul Jannah',
   },
   {
     id: 'kreatif',
@@ -48,7 +48,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
     deskripsi:
       'Mampu mengembangkan potensi diri, berpikir kritis, dan menghasilkan karya bermanfaat di bidang akademik maupun non-akademik.',
     image: '/uploads/pillar-kreatif.webp',
-    alt: 'Siswa perwakilan motto Kreatif SMPIT Thoriqul Jannah',
+    alt: 'Siswa perwakilan motto Kreatif SMP IT Thoriqul Jannah',
   },
   {
     id: 'berprestasi',
@@ -57,7 +57,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
     deskripsi:
       'Memenuhi standar kompetensi nasional serta siap berkompetisi untuk meraih prestasi terbaik.',
     image: '/uploads/pillar-berprestasi.webp',
-    alt: 'Siswi perwakilan motto Berprestasi SMPIT Thoriqul Jannah',
+    alt: 'Siswi perwakilan motto Berprestasi SMP IT Thoriqul Jannah',
   },
 ];
 

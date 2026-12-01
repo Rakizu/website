@@ -292,7 +292,7 @@ export function ArticleLivePreview({
             <span className="h-px w-16 bg-[#091229]" />
           </div>
           <p className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#4D5B7C]">
-            SMPIT THORIQUL JANNAH · SINJAI
+            SMP IT THORIQUL JANNAH · SINJAI
           </p>
         </div>
 

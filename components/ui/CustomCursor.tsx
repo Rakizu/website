@@ -28,7 +28,7 @@ function getServerSnapshot() {
 
 export const CustomCursor = () => {
   const pathname = usePathname();
-  const isAdmin = pathname?.startsWith('/admin');
+  const isDisabledRoute = pathname?.startsWith('/admin') || pathname?.startsWith('/spmb');
   const isPointer = useSyncExternalStore(
     subscribePointer,
     getPointerSnapshot,
@@ -44,17 +44,17 @@ export const CustomCursor = () => {
   const badgeTextRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (isAdmin || !isPointer) return;
+    if (isDisabledRoute || !isPointer) return;
     document.body.classList.add('hide-default-cursor');
     return () => {
       document.body.classList.remove('hide-default-cursor');
     };
-  }, [isAdmin, isPointer]);
+  }, [isDisabledRoute, isPointer]);
 
   useGSAP(
     () => {
       if (
-        isAdmin ||
+        isDisabledRoute ||
         !isPointer ||
         !coreTrackerRef.current ||
         !ringTrackerRef.current ||
@@ -345,10 +345,10 @@ export const CustomCursor = () => {
         document.documentElement.removeEventListener('mouseleave', handleMouseLeave);
       };
     },
-    { dependencies: [isPointer, isAdmin] }
+    { dependencies: [isPointer, isDisabledRoute] }
   );
 
-  if (isAdmin || !isPointer) return null;
+  if (isDisabledRoute || !isPointer) return null;
 
   return (
     <>

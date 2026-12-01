@@ -27,7 +27,7 @@ export interface FooterProps {
 }
 
 export const Footer = ({
-  schoolName = 'SMPIT Thoriqul Jannah',
+  schoolName = 'SMP IT Thoriqul Jannah',
   tagline = 'Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi.',
   npsn = '70054289',
   address = 'Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kode Pos 92615',
@@ -35,10 +35,11 @@ export const Footer = ({
 }: FooterProps) => {
   const container = useRef<HTMLElement>(null);
   const pathname = usePathname();
+  const isDisabledRoute = pathname?.startsWith('/admin') || pathname?.startsWith('/spmb');
   const isCompact = pathname?.startsWith('/artikel');
   
   useGSAP(() => {
-    if (!container.current || isCompact) return;
+    if (!container.current || isCompact || isDisabledRoute) return;
     
     const text = container.current.querySelector('.footer-text');
     
@@ -58,6 +59,10 @@ export const Footer = ({
       }
     );
   }, { scope: container });
+
+  if (isDisabledRoute) {
+    return null;
+  }
 
   return (
     <footer ref={container} data-theme="dark" className={`bg-dark-ink-2 text-card-bg ${isCompact ? 'pt-16 md:pt-24' : 'pt-32 md:pt-48'} pb-12 border-t border-white/10 overflow-hidden relative`}>

@@ -52,7 +52,7 @@ export interface NavbarProps {
 
 export const Navbar = ({
   logoSrc = '/uploads/school-logo.png',
-  schoolName = 'SMPIT Thoriqul Jannah',
+  schoolName = 'SMP IT Thoriqul Jannah',
 }: NavbarProps) => {
   const navRef = useRef<HTMLElement>(null);
   const leadPanelRef = useRef<HTMLDivElement>(null);
@@ -63,9 +63,11 @@ export const Navbar = ({
   const mainTopCapRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const isAnimating = useRef(false);
+  const [isCurtainActive, setIsCurtainActive] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  const isHiddenRoute = pathname?.startsWith('/admin') || pathname?.startsWith('/spmb');
 
   const setScrolledAttr = useCallback((scrolled: boolean) => {
     if (!navRef.current) return;
@@ -84,6 +86,8 @@ export const Navbar = ({
   }, [isMobileMenuOpen]);
 
   useGSAP(() => {
+    if (isHiddenRoute) return;
+
     // Global shrink/expand based on scroll position
     const shrinkOffset = 100;
     
@@ -196,6 +200,7 @@ export const Navbar = ({
       content
     ) {
       isAnimating.current = true;
+      setIsCurtainActive(true);
       lenis?.stop();
 
       const allPanels = [leadPanel, mainPanel];
@@ -292,6 +297,7 @@ export const Navbar = ({
             });
             content.style.pointerEvents = 'none';
             isAnimating.current = false;
+            setIsCurtainActive(false);
             (window as LenisWindow).__lenis?.start();
             requestAnimationFrame(() => ScrollTrigger.refresh());
           }, offset + liftDuration);
@@ -338,7 +344,7 @@ export const Navbar = ({
     executeTransition(href, isRoute);
   };
 
-  if (pathname?.startsWith('/admin')) {
+  if (pathname?.startsWith('/admin') || (pathname?.startsWith('/spmb') && !isCurtainActive)) {
     return null;
   }
 
@@ -348,6 +354,7 @@ export const Navbar = ({
 
   return (
     <>
+    {!isHiddenRoute && (
     <header
       id="global-navbar"
       ref={navRef}
@@ -443,6 +450,7 @@ export const Navbar = ({
         </div>
       </div>
     </header>
+    )}
 
       {/* Cinematic Curved Wave GPU Panels (Layer 1: Navy Blue Royale, Layer 2: Midnight Oxford) */}
       <div
@@ -515,9 +523,9 @@ export const Navbar = ({
 
       {/* Full-Screen Mobile Menu Overlay */}
       <div 
-        aria-hidden={!isMobileMenuOpen}
+        aria-hidden={!isMobileMenuOpen || isHiddenRoute}
         className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-dark-ink-2 ${
-          isMobileMenuOpen ? 'visible opacity-100 pointer-events-auto translate-y-0' : 'invisible opacity-0 pointer-events-none translate-y-[-100%]'
+          !isHiddenRoute && isMobileMenuOpen ? 'visible opacity-100 pointer-events-auto translate-y-0' : 'invisible opacity-0 pointer-events-none translate-y-[-100%]'
         }`}
       >
         <IslamicPattern color="var(--gold)" opacity={0.09} />

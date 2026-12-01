@@ -1,0 +1,23 @@
+'use client';
+
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+let browserClient: SupabaseClient | null = null;
+
+/**
+ * Returns a memoized browser Supabase client configured with the public publishable key.
+ */
+export function getSupabaseBrowserClient(): SupabaseClient {
+  if (browserClient) return browserClient;
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!url || !key) {
+    throw new Error('Konfigurasi NEXT_PUBLIC_SUPABASE_URL atau key publik belum tersedia.');
+  }
+
+  browserClient = createBrowserClient(url, key);
+  return browserClient;
+}

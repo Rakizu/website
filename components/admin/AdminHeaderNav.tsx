@@ -11,6 +11,7 @@ const ADMIN_NAV_ITEMS = [
   { href: '/admin/fasilitas', label: 'Fasilitas' },
   { href: '/admin/identitas', label: 'Identitas' },
   { href: '/admin/konten', label: 'Konten' },
+  { href: '/spmb/panitia', label: 'Portal SPMB' },
 ] as const;
 
 export function AdminHeaderNav() {

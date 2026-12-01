@@ -325,7 +325,7 @@ export function HollywoodGateV3() {
                 </div>
 
                 <p className="mono-fade text-[11px] font-mono tracking-[0.35em] text-[#C79A45] uppercase mb-4">
-                  SMPIT Thoriqul Jannah
+                  SMP IT Thoriqul Jannah
                 </p>
 
                 <div className="overflow-hidden py-1">
@@ -543,7 +543,7 @@ export function HollywoodGateV3() {
         <div className="hero-visual-layer absolute inset-y-0 right-0 w-full lg:w-[60%] h-full pointer-events-none will-change-transform">
           <Image 
             src="/uploads/hero-courtyard-v1.png"
-            alt="Santri SMPIT Thoriqul Jannah menggapai masa depan beradab"
+            alt="Santri SMP IT Thoriqul Jannah menggapai masa depan beradab"
             fill
             priority
             sizes="(max-width: 1024px) 100vw, 60vw"
@@ -559,7 +559,7 @@ export function HollywoodGateV3() {
               TJ
             </div>
             <span className="text-xs font-mono tracking-widest uppercase text-[#F6EFE2]">
-              SMPIT Thoriqul Jannah
+              SMP IT Thoriqul Jannah
             </span>
           </div>
 

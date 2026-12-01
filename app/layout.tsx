@@ -28,7 +28,7 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
-  title: 'SMPIT Thoriqul Jannah',
+  title: 'SMP IT Thoriqul Jannah',
   description: 'Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi.',
 };
 

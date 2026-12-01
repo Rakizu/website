@@ -89,7 +89,7 @@ const PILLARS: PillarEditorial[] = [
 ];
 
 export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
-  schoolName = 'SMPIT Thoriqul Jannah',
+  schoolName = 'SMP IT Thoriqul Jannah',
   academicYear = 'TA 2026/2027',
   tagline = 'Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi',
   npsn = '70054289',
@@ -97,7 +97,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
   kuota = 60,
   regionTag = 'Sinjai Utara, Sulawesi Selatan',
   heroImage = '/uploads/hero-courtyard-v1.png',
-  heroAlt = 'Siswa SMPIT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah',
+  heroAlt = 'Siswa SMP IT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah',
   targetLulusan,
 }) => {
   const container = useRef<HTMLElement>(null);
@@ -128,7 +128,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
   const activePillar =
     resolvedPillars.find((p) => p.id === activeId) ?? resolvedPillars[0];
 
-  const displayBrand = schoolName.replace(/^SMPIT\s+/i, '').trim();
+  const displayBrand = schoolName.replace(/^SMP\s*IT\s+/i, '').trim();
   const brandParts = displayBrand.split(/\s+/);
   const firstWord = brandParts[0] || 'Thoriqul';
   const restWords = brandParts.slice(1).join(' ') || 'Jannah';
@@ -336,7 +336,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
             <div className="hero-enter mt-10 md:mt-12 pt-6 border-t border-ink/12 w-full">
               <div
                 role="group"
-                aria-label="Target lulusan SMPIT Thoriqul Jannah"
+                aria-label="Target lulusan SMP IT Thoriqul Jannah"
                 className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2 border-b border-ink/12"
               >
                 {resolvedPillars.map((pillar) => {

@@ -133,7 +133,7 @@ export const HeroCinematic = () => {
         {/* Bottom row */}
         <div className="hero-subtext flex flex-col md:flex-row items-start md:items-end justify-between w-full gap-12 self-end">
           <div className="text-sm font-body uppercase tracking-[0.25em] font-semibold text-ink">
-            SMPIT Thoriqul Jannah
+            SMP IT Thoriqul Jannah
           </div>
 
           <button

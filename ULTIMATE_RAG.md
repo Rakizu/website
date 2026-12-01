@@ -1,7 +1,8 @@
-# ULTIMATE RAG: SMPIT Thoriqul Jannah Website
+# ULTIMATE RAG: SMP IT Thoriqul Jannah Website
 
-> **Versi:** 3.0 | **Diperbarui:** 1 Desember 2026
+> **Versi:** 3.1 | **Diperbarui:** 1 Desember 2026
 > **Dokumen ini adalah sumber kebenaran arsitektur tunggal (Single Source of Truth) bagi seluruh pengembang dan AI agent di repositori ini.**
+> Untuk kontrak baku Portal SPMB (`Supabase` + `Next.js`), baca [SPMB_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/SPMB_CANONICAL_CONTRACT.md).
 > Untuk panduan pengoperasian non-teknis bagi operator/staf admin sekolah, baca [docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md](file:///Users/rakizu/Development/Project/school/web/docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md).
 
 ---
@@ -10,10 +11,10 @@
 
 | Properti | Nilai |
 |---|---|
-| **Nama** | Website SMPIT Thoriqul Jannah |
-| **Tujuan** | Landing page editorial sekolah Islam + Studio CMS internal (`/admin/*`) |
-| **Target Audiens** | Orang tua dan calon siswa di Indonesia |
-| **Dualitas Visual** | Publik: Sinematik **Model 1 (Midnight Oxford & Navy Blue Royale)** / Admin: **Clean Enterprise Light Mode** |
+| **Nama Resmi** | Website SMP IT Thoriqul Jannah (NPSN `70054289`) |
+| **Tujuan** | Landing page editorial sekolah Islam + Studio CMS (`/admin/*`) + Portal SPMB terintegrasi (`/spmb/*`) |
+| **Target Audiens** | Orang tua, calon siswa, dan panitia sekolah di Indonesia |
+| **Dualitas Visual** | Publik & SPMB: **Model 1 (Alabaster `#F8F7F4`, Navy `#0B1E4D`, Royale `#1B45B4`, Gold)** / Studio CMS `/admin/*`: **Clean Enterprise Light Mode** |
 
 ---
 
@@ -21,16 +22,18 @@
 
 | Package | Versi / Spesifikasi | Fungsi |
 |---|---|---|
-| `next` | `^16.4.6` (App Router, `--webpack` build) | Framework SSR/SSG + ISR (`revalidate = 60`) |
+| `next` | `^16.4.6` (App Router, `--webpack` build) | Framework SSR/SSG + ISR (`revalidate = 60`) + BFF Route Handlers |
 | `react` / `react-dom` | `^19.3.1` | UI Library |
 | `tailwindcss` | `^4` (`@tailwindcss/postcss`, `@theme inline`) | Pure Tailwind v4 utility system |
-| `gsap` / `@gsap/react` | `^3.15.0` / `^2.1.2` | Animasi GPU & ScrollTrigger via `useGSAP` |
-| `lenis` | `^1.3.25` | Single-stage smooth scroll (`lerp: 0.09`, $\tau \approx 176.7\text{ ms}$) |
+| `@supabase/supabase-js` / `@supabase/ssr` | `^2.87.x` / `^0.8.x` | Backend database PostgreSQL, Auth panitia, dan private storage `spmb-private` |
+| `jspdf` / `qrcode` / `jszip` | Lazy dynamic import saat ekspor | Cetak bukti PDF F4 (`215x330 mm`), QR verifikasi, dan Cold Archive ZIP |
+| `gsap` / `@gsap/react` | `^3.15.0` / `^2.1.2` | Animasi GPU & ScrollTrigger via `useGSAP` pada landing page |
+| `lenis` | `^1.3.25` | Single-stage smooth scroll (`lerp: 0.09`, nonaktif di `/admin` & `/spmb`) |
 | `page-flip` | `^2.0.7` | Buku lipat interaktif pada `HallOfFameCrown` |
 | `lucide-react` | `^1.23.0` | Ikon antarmuka |
-| `zod` | `^4.4.3` | Validasi payload API CMS (`identitas`, `konten`) |
+| `zod` | `^4.4.3` | Validasi payload API CMS (`identitas`, `konten`) dan API SPMB (`lib/spmb/schemas.ts`) |
 
-*Catatan CMS:* Paket Sanity CMS sebelumnya telah dihapus karena seluruh sistem membaca dan menulis langsung ke `content/data.json` dan `public/uploads/`.
+*Catatan Penyimpanan:* Profil sekolah & artikel Studio CMS membaca/menulis ke [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) dan [public/uploads/](file:///Users/rakizu/Development/Project/school/web/public/uploads/) (termasuk `school-logo.png` & `yayasan-logo.png`); seluruh data SPMB berjalan penuh di Supabase ([supabase/migrations/202612010001_spmb_core_schema.sql](file:///Users/rakizu/Development/Project/school/web/supabase/migrations/202612010001_spmb_core_schema.sql)).
 
 ---
 
@@ -126,19 +129,28 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 - **Normalisasi & Validasi:** [lib/cms/identitas.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/identitas.ts), [lib/validators/identitas.ts](file:///Users/rakizu/Development/Project/school/web/lib/validators/identitas.ts), [lib/cms/konten.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/konten.ts), dan [lib/validators/konten.ts](file:///Users/rakizu/Development/Project/school/web/lib/validators/konten.ts).
 
 ### 6.2 Perlindungan Rute & Matriks RBAC
-- **Middleware Proxy ([proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts)):** Melindungi seluruh rute `/admin/*` (kecuali `/admin/login`) berdasarkan cookie `tj_session`.
-- **Guard API Terpusat ([lib/auth/session.ts](file:///Users/rakizu/Development/Project/school/web/lib/auth/session.ts)):** Mengembalikan `401` bila sesi tidak ada dan `403` bila peran tidak diizinkan:
+- **Middleware Proxy ([proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts)):** Melindungi `/admin/*` (kecuali `/admin/login`) via cookie `tj_session` dan `/spmb/panitia/*` (kecuali `/spmb/panitia/login`) via sesi Supabase Auth + `app_metadata.spmb_role` (`ADMIN`, `PELAYANAN`, `BENDAHARA`).
+- **Guard API Terpusat ([lib/auth/session.ts](file:///Users/rakizu/Development/Project/school/web/lib/auth/session.ts) & [lib/spmb/auth.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/auth.ts)):** Mengembalikan `401` bila sesi tidak ada dan `403` bila peran tidak diizinkan:
 
-| Endpoint | `GET` | `POST` / `PUT` / `DELETE` |
+| Endpoint | `GET` | `POST` / `PUT` / `PATCH` / `DELETE` |
 |---|---|---|
 | `/api/identitas`, `/api/konten` | Publik | Khusus `publisher` |
 | `/api/guru*`, `/api/ekskul*`, `/api/fasilitas*`, `/api/prestasi*` | Publik | Khusus `publisher` |
 | `/api/artikel*` | Publik | `publisher` dan `writer` |
 | `/api/upload` | `-` | `publisher` dan `writer` (`PNG`/`JPG`/`WebP` `<= 5 MB` tervalidasi *magic bytes*) |
 | `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` | `me` | Logout wajib `POST` |
+| `/api/spmb/bootstrap`, `/schools`, `/qr-verify` | Publik (termasking non-PII) | `-` |
+| `/api/spmb/submit`, `/upload-sign`, `/upload-commit`, `/status`, `/update-profile`, `/switch-payment` | `-` | Pendaftar / orang tua terverifikasi bukti pendaftaran (`id` / `no_daftar` + 4 digit WA / NIK) |
+| `/api/spmb/panitia/*` | `ADMIN`, `PELAYANAN`, `BENDAHARA` | Sesuai matriks peran (verifikasi berkas/status, bendahara bayar, gelombang/tim/rollover `ADMIN`) |
+| `/api/cron/spmb-keepalive` | Header `Authorization: Bearer $CRON_SECRET` (`vercel.json` harian) | `-` |
 
-### 6.3 Rute Studio CMS (`/admin/*`)
-`AdminHeaderNav` menyediakan 7 tab navigasi: `/admin/artikel`, `/admin/ekskul`, `/admin/prestasi`, `/admin/guru`, `/admin/fasilitas`, `/admin/identitas`, dan `/admin/konten`.
+### 6.3 Rute Studio CMS (`/admin/*`) & Portal SPMB (`/spmb/*`)
+- **Studio CMS:** `AdminHeaderNav` menyediakan 7 tab navigasi (`/admin/artikel`, `/admin/ekskul`, `/admin/prestasi`, `/admin/guru`, `/admin/fasilitas`, `/admin/identitas`, `/admin/konten`) plus pintasan `Portal SPMB` (`/spmb/panitia`).
+- **Portal SPMB (terisolasi dari `Navbar`, `SmoothScroll`, `CustomCursor`, dan editorial `Footer`):**
+  - `/spmb` (Wizard 6 langkah pendaftar baru + cetak PDF F4)
+  - `/spmb/cek-status` (Cek status, unggah berkas susulan, revisi biodata ringan, ubah metode bayar)
+  - `/spmb/verifikasi` (Verifikasi QR 3 tier privasi: `PUBLIC`, `PARENT`, `COMMITTEE`)
+  - `/spmb/panitia/login` & `/spmb/panitia` (Konsol 6 tab lintas tahun ajaran, ekspor 53 kolom `Siap_Dapodik` CSV & Cold Archive ZIP)
 
 ---
 
@@ -150,6 +162,7 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 4. Gunakan `min-h-[100dvh]` menggantikan `h-screen`.
 5. Sebelum setiap commit, selalu jalankan:
    ```bash
-   npx eslint app components lib
+   npx eslint app/spmb app/api/spmb app/api/cron components/spmb lib/spmb lib/supabase proxy.ts
+   npx tsc --noEmit
    rm -rf .next && npm run build
    ```

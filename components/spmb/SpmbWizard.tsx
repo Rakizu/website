@@ -1,0 +1,589 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ChevronLeft, ChevronRight, MessageCircle, Send } from 'lucide-react';
+import { IslamicPattern } from '@/components/ui/IslamicPattern';
+import type { SpmbBootstrapData, SpmbRegistrantBundle } from '@/lib/spmb/constants';
+import type { SpmbDocKey } from '@/lib/spmb/storage';
+import {
+  SPMB_PRIMARY_BTN_CLASS,
+  SPMB_SECONDARY_BTN_CLASS,
+  executeSignedSpmbUpload,
+} from '@/components/spmb/SpmbUi';
+import {
+  buildCombinedCashNote,
+  createInitialWizardState,
+  type SpmbWizardFormState,
+} from '@/components/spmb/wizard/types';
+import { StepBasicAndExtended } from '@/components/spmb/wizard/StepBasicAndExtended';
+import {
+  StepHealthAndTahfidz,
+  StepPreviousSchool,
+} from '@/components/spmb/wizard/StepSchoolAndHealth';
+import { StepParents, StepPayment } from '@/components/spmb/wizard/StepParentsAndPayment';
+import {
+  StepReviewAndDeclaration,
+  SpmbSubmissionSuccessCard,
+} from '@/components/spmb/wizard/StepReviewAndSuccess';
+
+const STEPS = [
+  { num: 1, title: 'Data Pokok' },
+  { num: 2, title: 'Sekolah Asal' },
+  { num: 3, title: 'Kesehatan & Tahfidz' },
+  { num: 4, title: 'Orang Tua' },
+  { num: 5, title: 'Pembayaran' },
+  { num: 6, title: 'Pernyataan & Kirim' },
+] as const;
+
+export function SpmbWizard({
+  initialBootstrap,
+  prefill,
+}: {
+  initialBootstrap: SpmbBootstrapData;
+  prefill: { nama?: string; ortu?: string; wa?: string };
+}) {
+  const formTopRef = useRef<HTMLDivElement>(null);
+  const { activeYear, waves, initialSchools } = initialBootstrap;
+  const settings = activeYear.school_settings;
+  const openWaves = useMemo(() => waves.filter((w) => w.status === 'BUKA'), [waves]);
+  const defaultWave = openWaves[0];
+
+  const [step, setStep] = useState<number>(1);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
+  const [form, setForm] = useState<SpmbWizardFormState>(() =>
+    createInitialWizardState({
+      defaultWaveCode: defaultWave?.code || '',
+      defaultNominalRp: settings.nominal_pendaftaran || 0,
+      defaultTempatTtd: settings.tempat_ttd || 'Sinjai',
+      defaultOpsiTunai: settings.opsi_tunai_sekolah?.[0] || '',
+      defaultGraduationYear: activeYear.prefix_year || '2027',
+      prefillNama: prefill.nama,
+      prefillOrtu: prefill.ortu,
+      prefillWa: prefill.wa,
+    })
+  );
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [globalError, setGlobalError] = useState<string | null>(null);
+  const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
+  const [queuedDocs, setQueuedDocs] = useState<Partial<Record<SpmbDocKey, File>>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitStatusText, setSubmitStatusText] = useState('');
+  const [submittedBundle, setSubmittedBundle] = useState<SpmbRegistrantBundle | null>(null);
+  const [failedUploads, setFailedUploads] = useState<
+    Array<{ label: string; kind: 'BUKTI_TRANSFER' | SpmbDocKey; file: File; error: string }>
+  >([]);
+
+  const scrollToFormTop = () => {
+    formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const validateBasicStep = (): boolean => {
+    const nextErr: Record<string, string> = {};
+    if (!form.wave_code) nextErr.wave_code = 'Pilih gelombang pendaftaran yang sedang buka.';
+    if (form.siswa.namaLengkap.trim().length < 2) {
+      nextErr.namaLengkap = 'Nama lengkap anak wajib diisi minimal 2 karakter.';
+    }
+    if (!form.siswa.jenisKelamin) {
+      nextErr.jenisKelamin = 'Pilih jenis kelamin anak.';
+    }
+    if (form.siswa.tempatLahir.trim().length < 2) {
+      nextErr.tempatLahir = 'Tempat lahir anak wajib diisi.';
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.siswa.tanggalLahir)) {
+      nextErr.tanggalLahir = 'Tanggal lahir anak wajib diisi lengkap.';
+    }
+    const waDigits = (form.siswa.noHpWa || form.ayah.noHp || form.ibu.noHp || form.wali.noHp).replace(
+      /\D/g,
+      ''
+    );
+    if (waDigits.length < 8) {
+      nextErr.noHpWa = 'Nomor HP/WA aktif orang tua minimal 8 digit angka.';
+    }
+    if (form.siswa.nisn && !/^\d{10}$/.test(form.siswa.nisn)) {
+      nextErr.nisn = 'NISN harus tepat 10 digit angka.';
+    }
+    if (form.siswa.nik && !/^\d{16}$/.test(form.siswa.nik)) {
+      nextErr.nik = 'NIK anak harus tepat 16 digit angka.';
+    }
+    if (form.siswa.noKk && !/^\d{16}$/.test(form.siswa.noKk)) {
+      nextErr.noKk = 'Nomor KK harus tepat 16 digit angka.';
+    }
+    if (form.siswa.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.siswa.email)) {
+      nextErr.email = 'Format email tidak valid.';
+    }
+
+    setErrors(nextErr);
+    return Object.keys(nextErr).length === 0;
+  };
+
+  const validateStepBeforeAdvance = (currentStep: number): boolean => {
+    if (currentStep === 1) return validateBasicStep();
+    if (currentStep === 2 && form.sekolahAsal.npsn && !/^\d{8}$/.test(form.sekolahAsal.npsn)) {
+      setErrors({ prevNpsn: 'NPSN sekolah asal harus 8 digit angka.' });
+      return false;
+    }
+    if (currentStep === 4) {
+      const e: Record<string, string> = {};
+      if (form.ayah.nik && !/^\d{16}$/.test(form.ayah.nik)) {
+        e.ayahNik = 'NIK Ayah harus 16 digit angka.';
+      }
+      if (form.ibu.nik && !/^\d{16}$/.test(form.ibu.nik)) {
+        e.ibuNik = 'NIK Ibu harus 16 digit angka.';
+      }
+      setErrors(e);
+      return Object.keys(e).length === 0;
+    }
+    if (currentStep === 5 && form.pembayaran.metode === 'BAYAR_TUNAI_SEKOLAH') {
+      const note = buildCombinedCashNote(form.pembayaran);
+      if (note.length < 5) {
+        setErrors({
+          keteranganTunai: 'Pilih atau tuliskan keterangan bayar tunai minimal 5 karakter.',
+        });
+        return false;
+      }
+    }
+    setErrors({});
+    return true;
+  };
+
+  const goToStep = (target: number) => {
+    setGlobalError(null);
+    if (target > step && !validateStepBeforeAdvance(step)) {
+      scrollToFormTop();
+      return;
+    }
+    setStep(target);
+    scrollToFormTop();
+  };
+
+  const handleSubmitAll = async () => {
+    setGlobalError(null);
+    if (!validateBasicStep()) {
+      setStep(1);
+      scrollToFormTop();
+      return;
+    }
+    if (form.pembayaran.metode === 'BAYAR_TUNAI_SEKOLAH') {
+      const cashNote = buildCombinedCashNote(form.pembayaran);
+      if (cashNote.length < 5) {
+        setErrors({ keteranganTunai: 'Keterangan bayar tunai minimal 5 karakter.' });
+        setStep(5);
+        scrollToFormTop();
+        return;
+      }
+    }
+    if (!form.pernyataan.agreed) {
+      setErrors({ agreed: 'Centang pernyataan keabsahan data sebelum mengirim pendaftaran.' });
+      return;
+    }
+
+    setErrors({});
+    setSubmitting(true);
+    setSubmitStatusText('Menyimpan data pendaftaran dan menerbitkan nomor registrasi...');
+
+    try {
+      const payload = {
+        idempotency_key: idempotencyKey,
+        wave_code: form.wave_code,
+        siswa: form.siswa,
+        sekolahAsal: form.sekolahAsal,
+        kesehatan: form.kesehatan,
+        ayah: form.ayah,
+        ibu: form.ibu,
+        wali: form.wali,
+        pembayaran: {
+          metode: form.pembayaran.metode,
+          nominalRp: form.pembayaran.nominalRp,
+          bankPengirim: form.pembayaran.bankPengirim,
+          namaPengirim: form.pembayaran.namaPengirim,
+          tanggalBayar: form.pembayaran.tanggalBayar,
+          keteranganTunai: buildCombinedCashNote(form.pembayaran),
+        },
+        pernyataan: form.pernyataan,
+      };
+
+      const res = await fetch('/api/spmb/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        registrant_id?: string;
+        registration_no?: string;
+        qr_verify_token?: string;
+        bundle?: SpmbRegistrantBundle;
+      };
+
+      if (!res.ok || !json.ok || !json.bundle) {
+        throw new Error(json.message || 'Gagal menyimpan pendaftaran.');
+      }
+
+      const activeBundle = json.bundle;
+      const uploadFailures: Array<{
+        label: string;
+        kind: 'BUKTI_TRANSFER' | SpmbDocKey;
+        file: File;
+        error: string;
+      }> = [];
+
+      if (form.pembayaran.metode === 'TRANSFER_BANK' && paymentProofFile) {
+        setSubmitStatusText('Mengompresi dan mengunggah bukti transfer terenkripsi SHA-256...');
+        try {
+          await executeSignedSpmbUpload({
+            file: paymentProofFile,
+            uploadKind: 'BUKTI_TRANSFER',
+            registrantId: activeBundle.registrant.id,
+            qrVerifyToken: activeBundle.registrant.qr_verify_token,
+            registrationNo: activeBundle.registrant.registration_no,
+            paymentMeta: {
+              sender_bank: form.pembayaran.bankPengirim,
+              sender_name: form.pembayaran.namaPengirim,
+              payment_date: form.pembayaran.tanggalBayar,
+              amount_rp: form.pembayaran.nominalRp,
+            },
+          });
+        } catch (upErr) {
+          uploadFailures.push({
+            label: 'Bukti Transfer Bank',
+            kind: 'BUKTI_TRANSFER',
+            file: paymentProofFile,
+            error: (upErr as Error).message,
+          });
+        }
+      }
+
+      const docEntries = Object.entries(queuedDocs).filter(
+        (entry): entry is [SpmbDocKey, File] => Boolean(entry[1])
+      );
+      for (const [docKey, file] of docEntries) {
+        setSubmitStatusText(`Mengunggah berkas ${docKey.replace(/_/g, ' ')}...`);
+        try {
+          await executeSignedSpmbUpload({
+            file,
+            uploadKind: docKey,
+            registrantId: activeBundle.registrant.id,
+            qrVerifyToken: activeBundle.registrant.qr_verify_token,
+            registrationNo: activeBundle.registrant.registration_no,
+          });
+        } catch (upErr) {
+          uploadFailures.push({
+            label: docKey.replace(/_/g, ' '),
+            kind: docKey,
+            file,
+            error: (upErr as Error).message,
+          });
+        }
+      }
+
+      const refreshedRes = await fetch('/api/spmb/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          registration_no: activeBundle.registrant.registration_no,
+          verification_code: activeBundle.registrant.parent_wa_phone.slice(-4),
+        }),
+      }).catch(() => null);
+      const refreshedJson = refreshedRes
+        ? ((await refreshedRes.json().catch(() => null)) as { bundle?: SpmbRegistrantBundle } | null)
+        : null;
+
+      setFailedUploads(uploadFailures);
+      setSubmittedBundle(refreshedJson?.bundle || activeBundle);
+      scrollToFormTop();
+    } catch (err) {
+      setGlobalError((err as Error).message || 'Pendaftaran gagal dikirim.');
+    } finally {
+      setSubmitting(false);
+      setSubmitStatusText('');
+    }
+  };
+
+  const retrySingleUpload = async (item: {
+    label: string;
+    kind: 'BUKTI_TRANSFER' | SpmbDocKey;
+    file: File;
+  }) => {
+    if (!submittedBundle) return;
+    await executeSignedSpmbUpload({
+      file: item.file,
+      uploadKind: item.kind,
+      registrantId: submittedBundle.registrant.id,
+      qrVerifyToken: submittedBundle.registrant.qr_verify_token,
+      registrationNo: submittedBundle.registrant.registration_no,
+      paymentMeta:
+        item.kind === 'BUKTI_TRANSFER'
+          ? {
+              sender_bank: form.pembayaran.bankPengirim,
+              sender_name: form.pembayaran.namaPengirim,
+              payment_date: form.pembayaran.tanggalBayar,
+              amount_rp: form.pembayaran.nominalRp,
+            }
+          : undefined,
+    });
+    setFailedUploads((prev) => prev.filter((x) => x.kind !== item.kind));
+  };
+
+  const resetForAnother = () => {
+    setSubmittedBundle(null);
+    setFailedUploads([]);
+    setQueuedDocs({});
+    setPaymentProofFile(null);
+    setErrors({});
+    setGlobalError(null);
+    setIdempotencyKey(crypto.randomUUID());
+    setStep(1);
+    setForm(
+      createInitialWizardState({
+        defaultWaveCode: defaultWave?.code || '',
+        defaultNominalRp: settings.nominal_pendaftaran || 0,
+        defaultTempatTtd: settings.tempat_ttd || 'Sinjai',
+        defaultOpsiTunai: settings.opsi_tunai_sekolah?.[0] || '',
+        defaultGraduationYear: activeYear.prefix_year || '2027',
+      })
+    );
+    scrollToFormTop();
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-28 sm:pb-12">
+      <section className="relative overflow-hidden rounded-2xl bg-[#0B1E4D] text-white p-6 sm:p-8 shadow-[0_18px_42px_-20px_rgba(11,30,77,0.45)]">
+        <IslamicPattern color="#c79a45" opacity={0.07} />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <p className="font-accent italic text-sm sm:text-base text-[#e3c179]">
+              {activeYear.label} · NPSN {settings.npsn}
+            </p>
+            <h1 className="font-heading font-bold text-2xl sm:text-4xl tracking-tight text-white">
+              Pendaftaran Siswa Baru {settings.nama_sekolah}
+            </h1>
+            <p className="text-sm sm:text-base text-white/90 leading-relaxed">
+              Isi 5 data pokok untuk memperoleh Nomor Pendaftaran instan. Data NIK, KK, dan foto
+              berkas dapat disusulkan lewat Cek Status.
+            </p>
+          </div>
+          <Link
+            href="/spmb/cek-status"
+            className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-[#e3c179]"
+          >
+            Cek Status &amp; Unggah Berkas
+          </Link>
+        </div>
+      </section>
+
+      <div ref={formTopRef} className="scroll-mt-20">
+        {openWaves.length === 0 && !submittedBundle ? (
+          <div className="rounded-2xl border border-[#78350F]/25 bg-[#FDFCFA] p-6 sm:p-8 space-y-4">
+            <h2 className="font-heading font-bold text-xl text-[#0B1E4D]">
+              Gelombang Pendaftaran Belum Dibuka Saat Ini
+            </h2>
+            <p className="text-sm sm:text-base text-[#4D5B7C] leading-relaxed max-w-2xl">
+              Panitia SPMB {settings.nama_sekolah} ({activeYear.code}) belum mengaktifkan gelombang
+              pendaftaran online pada tahun ajaran berjalan. Silakan hubungi tim pelayanan resmi
+              untuk konfirmasi jadwal pembukaan gelombang atau gunakan Cek Status bila Anda sudah
+              memiliki nomor pendaftaran.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              {settings.wa_pelayanan.map((wa) => (
+                <a
+                  key={wa.nomor}
+                  href={`https://wa.me/${wa.wa_intl}?text=${encodeURIComponent(`Assalamu'alaikum ${wa.nama}, kapan gelombang pendaftaran ${activeYear.code} dibuka?`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={SPMB_PRIMARY_BTN_CLASS}
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Hubungi {wa.nama}</span>
+                </a>
+              ))}
+              <Link href="/spmb/cek-status" className={SPMB_SECONDARY_BTN_CLASS}>
+                Buka Cek Status
+              </Link>
+            </div>
+          </div>
+        ) : submittedBundle ? (
+          <SpmbSubmissionSuccessCard
+            bundle={submittedBundle}
+            failedUploads={failedUploads}
+            onRetryFailedUpload={retrySingleUpload}
+            onRegisterAnother={resetForAnother}
+          />
+        ) : (
+          <div className="space-y-6">
+            <nav aria-label="Tahapan formulir pendaftaran" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              {STEPS.map((sItem) => {
+                const isCurrent = step === sItem.num;
+                const isDone = sItem.num < step;
+                return (
+                  <button
+                    key={sItem.num}
+                    type="button"
+                    aria-current={isCurrent ? 'step' : undefined}
+                    onClick={() => goToStep(sItem.num)}
+                    className={`min-h-12 px-3 py-2 rounded-xl border text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
+                      isCurrent
+                        ? 'border-[#0B1E4D] bg-[#0B1E4D] text-white'
+                        : isDone
+                          ? 'border-[#065F46]/35 bg-[#ECFDF5] text-[#065F46]'
+                          : 'border-[#7B89A6]/60 bg-[#FDFCFA] text-[#4D5B7C] hover:bg-[#E6EAF2]'
+                    }`}
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider">
+                      Langkah {sItem.num}
+                    </div>
+                    <div className="font-heading font-semibold text-xs sm:text-sm truncate">
+                      {sItem.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {globalError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-[#991B1B]/30 bg-[#FEF2F2] text-[#991B1B] px-4 py-3 text-sm font-medium"
+              >
+                {globalError}
+              </div>
+            ) : null}
+
+            {step === 1 ? (
+              <StepBasicAndExtended
+                form={form}
+                waves={waves}
+                errors={errors}
+                onSelectWave={(code) => setForm((prev) => ({ ...prev, wave_code: code }))}
+                onChangeSiswa={(patch) =>
+                  setForm((prev) => ({ ...prev, siswa: { ...prev.siswa, ...patch } }))
+                }
+                onQuickJumpToPayment={() => goToStep(5)}
+              />
+            ) : null}
+
+            {step === 2 ? (
+              <StepPreviousSchool
+                form={form}
+                initialSchools={initialSchools}
+                errors={errors}
+                onChangeSchool={(patch) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    sekolahAsal: { ...prev.sekolahAsal, ...patch },
+                  }))
+                }
+              />
+            ) : null}
+
+            {step === 3 ? (
+              <StepHealthAndTahfidz
+                form={form}
+                onChangeKesehatan={(patch) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    kesehatan: { ...prev.kesehatan, ...patch },
+                  }))
+                }
+              />
+            ) : null}
+
+            {step === 4 ? (
+              <StepParents
+                form={form}
+                errors={errors}
+                onChangeAyah={(patch) =>
+                  setForm((prev) => ({ ...prev, ayah: { ...prev.ayah, ...patch } }))
+                }
+                onChangeIbu={(patch) =>
+                  setForm((prev) => ({ ...prev, ibu: { ...prev.ibu, ...patch } }))
+                }
+                onChangeWali={(patch) =>
+                  setForm((prev) => ({ ...prev, wali: { ...prev.wali, ...patch } }))
+                }
+              />
+            ) : null}
+
+            {step === 5 ? (
+              <StepPayment
+                form={form}
+                settings={settings}
+                paymentProofFile={paymentProofFile}
+                errors={errors}
+                onChangePayment={(patch) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    pembayaran: { ...prev.pembayaran, ...patch },
+                  }))
+                }
+                onSelectProofFile={setPaymentProofFile}
+              />
+            ) : null}
+
+            {step === 6 ? (
+              <StepReviewAndDeclaration
+                form={form}
+                queuedDocs={queuedDocs}
+                paymentProofFile={paymentProofFile}
+                errorAgreed={errors.agreed}
+                submitting={submitting}
+                submitStatusText={submitStatusText}
+                onSelectDoc={(docKey, file) =>
+                  setQueuedDocs((prev) => ({ ...prev, [docKey]: file || undefined }))
+                }
+                onChangeStatement={(patch) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    pernyataan: { ...prev.pernyataan, ...patch },
+                  }))
+                }
+              />
+            ) : null}
+
+            <div className="fixed bottom-0 left-0 right-0 sm:static z-30 bg-[#FDFCFA]/95 sm:bg-transparent border-t sm:border-t-0 border-[#0B1E4D]/15 px-4 sm:px-0 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pt-2 sm:pb-0 flex items-center justify-between gap-3">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => goToStep(step - 1)}
+                  className={SPMB_SECONDARY_BTN_CLASS}
+                >
+                  <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Sebelumnya</span>
+                </button>
+              ) : (
+                <div className="text-xs text-[#4D5B7C] hidden sm:block">
+                  Langkah {step} dari {STEPS.length}
+                </div>
+              )}
+
+              {step < 6 ? (
+                <button
+                  type="button"
+                  onClick={() => goToStep(step + 1)}
+                  className={`${SPMB_PRIMARY_BTN_CLASS} ml-auto`}
+                >
+                  <span>Lanjut ke Langkah {step + 1}</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleSubmitAll}
+                  className={`${SPMB_PRIMARY_BTN_CLASS} ml-auto`}
+                >
+                  <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{submitting ? 'Memproses...' : 'Kirim Pendaftaran Resmi'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

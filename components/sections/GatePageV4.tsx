@@ -155,11 +155,11 @@ const STRIPE_COUNT = Array.from({ length: 16 }, (_, idx) => idx);
  *
  * - Step 1 (0.00s-2.80s): S (Hijau Archer), M (Biru Navy Royale), K (Orange Electric), B (Maroon Kerajaan)
  * - Step 2 (2.80s-4.15s): 4 kolom sejajar bersatu dengan cutout siswa perwakilan per motto
- * - Step 3 (4.15s-5.30s): Finale identitas SMPIT Thoriqul Jannah + crest + eyebrow + NPSN resmi
+ * - Step 3 (4.15s-5.30s): Finale identitas SMP IT Thoriqul Jannah + crest + eyebrow + NPSN resmi
  * - Step 4 (5.30s-5.70s): Tirai pintu terbuka mulus & memicu 'gate:complete' pada 5,33s
  */
 export const GatePageV4: React.FC<GatePageV4Props> = ({
-  schoolName = 'SMPIT Thoriqul Jannah',
+  schoolName = 'SMP IT Thoriqul Jannah',
   eyebrowText = 'MEMBANGUN GENERASI',
   showProgressBar = true,
   npsn = '70054289',
@@ -602,7 +602,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               { scale: 1.05, duration: 1.35, ease: 'power1.out' },
               2.85
             )
-            // ── STEP 3: Finale Lockup SMPIT Thoriqul Jannah + Dolly Settle (4.15s -> 5.30s) ──
+            // ── STEP 3: Finale Lockup SMP IT Thoriqul Jannah + Dolly Settle (4.15s -> 5.30s) ──
             .to(
               '.gate-beat-6',
               { scale: 1, opacity: 1, duration: 0.55, ease: 'power3.out' },
@@ -681,7 +681,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
   if (isCompleted) return null;
 
-  const displayBrand = schoolName.replace(/^SMPIT\s+/i, '').trim();
+  const displayBrand = schoolName.replace(/^SMP\s*IT\s+/i, '').trim();
   const brandParts = displayBrand.split(/\s+/);
   const firstWord = brandParts[0] || 'Thoriqul';
   const restWords = brandParts.slice(1).join(' ') || 'Jannah';

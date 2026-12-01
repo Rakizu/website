@@ -70,7 +70,7 @@ export default function AdminPrestasiList() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Manajemen Prestasi</h1>
-          <p className="text-sm text-slate-500 mt-1 font-medium">Kelola torehan prestasi siswa SMPIT Thoriqul Jannah.</p>
+          <p className="text-sm text-slate-500 mt-1 font-medium">Kelola torehan prestasi siswa SMP IT Thoriqul Jannah.</p>
         </div>
         <button
           onClick={() => router.push('/admin/prestasi/editor/new')}

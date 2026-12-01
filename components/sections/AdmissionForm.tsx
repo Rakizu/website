@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -25,6 +27,7 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({
   whatsapp: officialWhatsapp = DEFAULT_SPMB_WA,
   tahunAjaran = '2026/2027',
 }) => {
+  const router = useRouter();
   const container = useRef<HTMLElement>(null);
   const [namaAnak, setNamaAnak] = useState('');
   const [namaOrtu, setNamaOrtu] = useState('');
@@ -77,25 +80,29 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({
     }
 
     const digitsOnly = cleanWa.replace(/\D/g, '');
-    if (digitsOnly.length < 9) {
+    if (digitsOnly.length < 8) {
       setFeedback({
         type: 'error',
-        message: 'Masukkan nomor WhatsApp aktif yang valid (minimal 9 digit).',
+        message: 'Masukkan nomor WhatsApp aktif yang valid (minimal 8 digit).',
       });
       return;
     }
 
-    const cleanWaTarget = officialWhatsapp.replace(/\D/g, '') || DEFAULT_SPMB_WA;
-    const pesan = encodeURIComponent(
-      `Assalamu'alaikum, saya ${cleanOrtu} ingin mendaftarkan ananda ${cleanAnak} ke SMPIT Thoriqul Jannah (WA: ${cleanWa}).`
-    );
-    window.open(`https://wa.me/${cleanWaTarget}?text=${pesan}`, '_blank', 'noopener,noreferrer');
+    const params = new URLSearchParams({
+      nama: cleanAnak,
+      ortu: cleanOrtu,
+      wa: cleanWa,
+    });
 
     setFeedback({
       type: 'success',
-      message: 'Formulir siap dikirim melalui WhatsApp panitia SPMB SMPIT Thoriqul Jannah.',
+      message: 'Mengarahkan ke formulir resmi SPMB SMP IT Thoriqul Jannah...',
     });
+
+    router.push(`/spmb?${params.toString()}`);
   };
+
+  const cleanWaTarget = officialWhatsapp.replace(/\D/g, '') || DEFAULT_SPMB_WA;
 
   return (
     <section
@@ -216,10 +223,27 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({
             className="mt-4 group relative w-full min-h-[56px] py-5 bg-navy text-pure-surface font-medium text-sm tracking-widest uppercase overflow-hidden active:scale-[0.99] transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2"
           >
             <span className="relative z-10 group-hover:text-ink transition-colors duration-300">
-              Kirim Pendaftaran
+              Lanjut ke E-Formulir SPMB
             </span>
             <div className="absolute inset-0 bg-accent-gold transform translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]" />
           </button>
+
+          <div className="pt-2 border-t border-charcoal-ink/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
+            <Link
+              href="/spmb/cek-status"
+              className="min-h-[44px] inline-flex items-center font-medium text-navy underline decoration-navy/30 underline-offset-4 hover:text-royale focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 rounded-sm px-1"
+            >
+              Sudah daftar? Cek Status &amp; Lengkapi Berkas
+            </Link>
+            <a
+              href={`https://wa.me/${cleanWaTarget}?text=${encodeURIComponent("Assalamu'alaikum Panitia SPMB SMP IT Thoriqul Jannah, saya ingin bertanya seputar pendaftaran.")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center font-medium text-muted-fg hover:text-navy underline decoration-ink/20 underline-offset-4 focus-visible:outline-2 focus-visible:outline-royale focus-visible:outline-offset-2 rounded-sm px-1"
+            >
+              Tanya Panitia via WhatsApp
+            </a>
+          </div>
         </form>
       </div>
     </section>

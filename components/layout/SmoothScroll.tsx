@@ -13,7 +13,7 @@ export const SmoothScroll = () => {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (pathname?.startsWith('/admin')) return;
+    if (pathname?.startsWith('/admin') || pathname?.startsWith('/spmb')) return;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {

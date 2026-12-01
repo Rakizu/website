@@ -91,7 +91,7 @@ export function ThresholdGateHero() {
           <div className="pointer-events-none absolute left-1/2 top-1/2 h-[min(74vw,740px)] w-[min(74vw,740px)] -translate-x-1/2 -translate-y-1/2 rounded-t-[50%] border border-[#d7b46d]/20" />
 
           <div className="threshold-gate-copy absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-            <p className="mb-7 text-[10px] font-semibold uppercase tracking-[0.32em] text-[#d7b46d]">SMPIT Thoriqul Jannah</p>
+            <p className="mb-7 text-[10px] font-semibold uppercase tracking-[0.32em] text-[#d7b46d]">SMP IT Thoriqul Jannah</p>
             <h1 className="max-w-4xl font-heading text-5xl font-bold leading-[0.94] tracking-[-0.055em] text-[#f6f1e7] sm:text-7xl md:text-8xl">
               Memulai perjalanan<br />yang berarti.
             </h1>
