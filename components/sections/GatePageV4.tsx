@@ -345,10 +345,11 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
           // Step 1: Individual Beats
           // Step 1: Blend-S Choreo + Multi-Plane Dolly Camera Setup
-          gsap.set('.gate-beat-1', { xPercent: 0, yPercent: 0, opacity: 1 });
-          gsap.set('.gate-beat-2', { xPercent: 104, opacity: 1 });
-          gsap.set('.gate-beat-3', { yPercent: 104, opacity: 1 });
-          gsap.set('.gate-beat-4', { xPercent: -104, opacity: 1 });
+          // Clear pixel x/y from inline SSR transforms before setting percentage offsets
+          gsap.set('.gate-beat-1', { x: 0, y: 0, xPercent: 0, yPercent: 0, opacity: 1 });
+          gsap.set('.gate-beat-2', { x: 0, y: 0, xPercent: 104, yPercent: 0, opacity: 1 });
+          gsap.set('.gate-beat-3', { x: 0, y: 0, xPercent: 0, yPercent: 104, opacity: 1 });
+          gsap.set('.gate-beat-4', { x: 0, y: 0, xPercent: -104, yPercent: 0, opacity: 1 });
 
           gsap.set('.gate-beat-dolly-bg', { scale: 1, transformOrigin: 'center center' });
           gsap.set('.gate-beat-ring', { rotation: -14, scale: 0.84, transformOrigin: 'center center' });
@@ -692,6 +693,8 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
       aria-modal="true"
       aria-label={`Gerbang pembuka ${schoolName}`}
       data-theme="light"
+      data-gate-overlay="true"
+      data-gate-respect-cache={ignoreSessionCache ? 'false' : 'true'}
       className="fixed inset-0 w-full min-h-[100dvh] h-[100dvh] z-[99999] overflow-hidden select-none bg-transparent text-ink"
     >
       {/* Pintu gerbang Navy Royale membelah menuju Hero */}
@@ -716,7 +719,16 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
           {resolvedBeats.map((beat, idx) => (
             <div
               key={beat.id}
-              style={{ backgroundColor: beat.bg, zIndex: idx + 1 }}
+              style={{
+                backgroundColor: beat.bg,
+                zIndex: idx + 1,
+                transform: [
+                  undefined,
+                  'translate3d(104%, 0, 0)',
+                  'translate3d(0, 104%, 0)',
+                  'translate3d(-104%, 0, 0)',
+                ][idx],
+              }}
               className={`gate-beat-${idx + 1} isolate absolute inset-0 flex items-center justify-center overflow-hidden shadow-[-24px_0_64px_rgba(5,11,28,0.42)] will-change-transform`}
             >
               {/* Dolly Background Layer (stripes + light + vignette scaling slower for depth) */}

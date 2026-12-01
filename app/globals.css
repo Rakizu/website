@@ -133,6 +133,11 @@
   }
 }
 
+/* Hide cached gate overlay synchronously on repeat visits before React hydrates */
+html.tj-gate-skip [data-gate-overlay="true"][data-gate-respect-cache="true"] {
+  display: none !important;
+}
+
 .hide-default-cursor,
 .hide-default-cursor * {
   cursor: none !important;

@@ -41,7 +41,19 @@ export default function RootLayout({
   const { spmbConfig } = getKontenData();
 
   return (
-    <html lang="id" className={`${plusJakartaSans.variable} ${outfit.variable} ${lora.variable}`}>
+    <html
+      lang="id"
+      suppressHydrationWarning
+      className={`${plusJakartaSans.variable} ${outfit.variable} ${lora.variable}`}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(sessionStorage.getItem('hasPreloaded_v4')==='true')document.documentElement.classList.add('tj-gate-skip')}catch(e){}",
+          }}
+        />
+      </head>
       <body className="antialiased selection:bg-accent-gold selection:text-white relative">
         <div className="relative z-10">
           <CustomCursor />
