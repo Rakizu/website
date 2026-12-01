@@ -26,7 +26,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
   {
     id: 'sholeh',
     judul: 'Sholeh',
-    tag: '01 · AKHLAK MULIA',
+    tag: 'AKHLAK MULIA',
     deskripsi:
       "Memiliki aqidah yang lurus, tertib melaksanakan ibadah wajib dan sunnah, serta memiliki hafalan Al-Qur'an sesuai target.",
     image: '/uploads/pillar-sholeh.webp',
@@ -35,7 +35,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
   {
     id: 'mandiri',
     judul: 'Mandiri',
-    tag: '02 · TANGGUH & DISIPLIN',
+    tag: 'TANGGUH & DISIPLIN',
     deskripsi:
       'Memiliki kecakapan hidup (life skill), disiplin waktu, dan kemampuan melayani diri sendiri dalam aktivitas harian.',
     image: '/uploads/pillar-mandiri.webp',
@@ -44,7 +44,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
   {
     id: 'kreatif',
     judul: 'Kreatif',
-    tag: '03 · INOVATIF BERKARYA',
+    tag: 'INOVATIF BERKARYA',
     deskripsi:
       'Mampu mengembangkan potensi, berpikir kritis, dan menghasilkan karya inovatif baik akademik maupun non-akademik.',
     image: '/uploads/pillar-kreatif.webp',
@@ -53,7 +53,7 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
   {
     id: 'berprestasi',
     judul: 'Berprestasi',
-    tag: '04 · JUARA BERDAMPAK',
+    tag: 'JUARA BERDAMPAK',
     deskripsi:
       'Mampu mencapai standar kompetensi nasional dan siap berkompetisi untuk meraih prestasi terbaik.',
     image: '/uploads/pillar-berprestasi.webp',

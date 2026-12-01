@@ -312,18 +312,9 @@ export const Navbar = ({
     executeTransition(href, isRoute);
   };
 
-  // Unified Awwwards Glassmorphism Design via data-scrolled attribute (zero React re-renders during scroll)
-  const glassBgClass = 'bg-[#1A1A2E]/60 group-data-[scrolled=true]/nav:bg-[#1A1A2E]/90';
-  const glassBorderClass = 'border-0';
-  const glassBlurClass = 'backdrop-blur-md';
-  const glassShadowClass =
-    'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.3),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.3)] group-data-[scrolled=true]/nav:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_1px_2px_0_-1px_rgba(255,255,255,0.5),inset_-1px_-1px_0_-1px_rgba(255,255,255,0.2),inset_0_-2px_4px_rgba(0,0,0,0.4),0_12px_40px_rgba(0,0,0,0.6)]';
-
-  // Ultra-Glassmorphism for CTA (Deep Sage Green matching ProfilGuru)
-  const ctaBgClass = 'bg-[#354711]/90'; // Deep Sage
-  const ctaBlurClass = 'backdrop-blur-md backdrop-saturate-150';
-  const ctaShadowClass = 'shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2),inset_1px_2px_0_-1px_rgba(255,255,255,0.4),inset_-1px_-1px_0_-1px_rgba(0,0,0,0.3),0_4px_15px_rgba(53,71,17,0.6)]';
-  const ctaTextShadowClass = 'text-white drop-shadow-md';
+  // Warm Parchment Editorial Translucent Capsule (1 glass surface per screen per R-10, WCAG AA ink contrast on light & dark chapters)
+  const navCapsuleClass =
+    'bg-[#fbf6ec]/88 group-data-[scrolled=true]/nav:bg-[#fbf6ec]/96 backdrop-blur-md border border-ink/10 shadow-[0_8px_28px_rgba(34,26,20,0.06)] group-data-[scrolled=true]/nav:shadow-[0_12px_36px_rgba(34,26,20,0.10)]';
 
   return (
     <header
@@ -363,8 +354,8 @@ export const Navbar = ({
             <div className="pulse-ring absolute w-48 h-48 rounded-full border border-accent-gold/50 opacity-0" />
             
             {/* Core Emblem Container */}
-            <div className="relative flex items-center justify-center">
-              <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-32 w-auto object-contain drop-shadow-[0_0_30px_rgba(199,154,69,0.6)]" />
+            <div className="relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(0,0,0,0.45)] p-6">
+              <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
             </div>
           </div>
         </div>
@@ -373,50 +364,48 @@ export const Navbar = ({
       <div 
         className="relative flex items-center justify-between md:justify-center gap-4 md:gap-6 h-[64px] transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-full md:w-max mx-auto md:px-4 opacity-100 translate-y-0"
       >
-        {/* LEFT: Standalone Logo */}
+        {/* LEFT: Logo */}
         <div className="flex shrink-0 justify-center z-20 pointer-events-none">
           <Link 
             href="/" 
             aria-label={`Beranda ${schoolName}`}
             onClick={(e) => handleNav(e, '/')}
-            className="pointer-events-auto relative flex shrink-0 items-center justify-center transition-all duration-500 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-4 rounded-full"
+            className="pointer-events-auto relative flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-full bg-white border border-ink/12 shadow-[0_8px_24px_rgba(34,26,20,0.08)] p-1.5 transition-transform duration-300 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4 cursor-pointer"
           >
-            {/* Optional subtle glass circle behind logo on mobile for readability */}
-            <div className={`absolute inset-0 rounded-full md:hidden ${glassBgClass} ${glassBlurClass} ${glassBorderClass} scale-125 -z-10`} />
-            <img src={logoSrc} alt={`Logo ${schoolName}`} className="h-10 md:h-12 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)] group-hover:drop-shadow-[0_0_15px_rgba(199,154,69,0.8)] transition-all" />
+            <img src={logoSrc} alt={`Logo ${schoolName}`} className="w-full h-full object-contain" />
           </Link>
         </div>
 
-        {/* CENTER: The Main Glass Navigation Pill */}
+        {/* CENTER: Warm Parchment Editorial Navigation Capsule */}
         <div className="items-center justify-center z-20 pointer-events-none hidden md:flex">
           <nav 
             aria-label="Navigasi utama"
-            className={`pointer-events-auto flex items-center gap-1 h-[48px] px-1.5 rounded-full transition-all duration-[600ms] border ${glassBgClass} ${glassBorderClass} ${glassBlurClass} ${glassShadowClass}`}
+            className={`pointer-events-auto flex items-center gap-1 h-[46px] px-2 rounded-full transition-all duration-500 ${navCapsuleClass}`}
           >
             {navLinks.map((link) => (
               <div key={link.label} className="relative group">
                 <a
                   href={link.href}
                   onClick={(e) => handleNav(e, link.href)}
-                  className="relative flex px-4 py-2 text-sm font-heading font-bold uppercase tracking-wider rounded-full transition-all duration-300 overflow-hidden text-white drop-shadow-md focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2"
+                  className="relative flex items-center px-4 py-2 text-[13px] font-heading font-semibold uppercase tracking-[0.14em] transition-colors duration-200 text-ink/80 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 rounded-full"
                 >
-                  <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-full bg-white/10" />
-                  <span className="relative z-10 opacity-75 group-hover:opacity-100 transition-opacity duration-300">
-                    {link.label}
-                  </span>
-                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full opacity-0 group-hover:opacity-100 translate-y-2 group-hover:-translate-y-1.5 transition-all duration-300 ease-out bg-gold shadow-[0_0_10px_rgba(199,154,69,0.8)]" />
+                  <span className="relative z-10">{link.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-1.5 left-4 right-4 h-px bg-gold origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out"
+                  />
                 </a>
 
-                {/* Desktop Dropdown Panel */}
+                {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
                 {link.children && (
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 pt-4 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-300 ease-out translate-y-4 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
-                    <div className={`flex flex-col min-w-[220px] p-2 rounded-2xl border ${glassBgClass} ${glassBorderClass} ${glassBlurClass} shadow-2xl`}>
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200 ease-out translate-y-2 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
+                    <div className="flex flex-col min-w-[216px] p-1.5 rounded-sm border border-ink/12 bg-[#fbf6ec] shadow-[0_18px_40px_-12px_rgba(34,26,20,0.16)]">
                       {link.children.map(child => (
                         <a 
                           key={child.label}
                           href={child.href}
                           onClick={(e) => handleNav(e, child.href)}
-                          className="px-4 py-3 text-sm font-heading font-bold tracking-wider uppercase text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-all duration-300 text-center"
+                          className="px-4 py-2.5 text-xs font-heading font-semibold tracking-[0.12em] uppercase text-ink/80 hover:text-ink hover:bg-muted/70 rounded-sm transition-colors duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
                         >
                           {child.label}
                         </a>
@@ -429,40 +418,47 @@ export const Navbar = ({
           </nav>
         </div>
 
-        {/* RIGHT: CTA Capsule & Mobile Toggle */}
+        {/* RIGHT: Architectural Daftar CTA & Labeled Mobile Trigger */}
         <div className="flex shrink-0 items-center justify-center gap-3 z-20 pointer-events-none">
           <a
             href="#daftar"
             onClick={(e) => handleNav(e, '#daftar')}
-            className={`pointer-events-auto relative hidden md:flex px-6 h-[48px] rounded-full overflow-hidden group shrink-0 items-center justify-center transition-all duration-500 hover:scale-105 hover:shadow-[0_0_25px_rgba(64,145,108,0.8)] border-0 ${ctaBgClass} ${ctaBlurClass} ${ctaShadowClass} text-[#FDF6EC] focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2`}
+            className="pointer-events-auto relative hidden md:inline-flex px-6 h-[44px] rounded-sm overflow-hidden group shrink-0 items-center justify-center bg-ink text-cream shadow-[0_8px_20px_rgba(34,26,20,0.12)] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
           >
-            <span className={`relative z-10 text-sm font-heading font-bold uppercase tracking-widest transition-all duration-500 ${ctaTextShadowClass}`}>
+            <span className="relative z-10 text-xs font-heading font-semibold uppercase tracking-[0.16em]">
               Daftar
             </span>
-            <div className="absolute top-0 -left-[150%] w-full h-full skew-x-[-25deg] transition-all duration-700 ease-in-out group-hover:left-[150%] bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.6),transparent)]" />
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 bg-sage-deep translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
+            />
           </a>
 
-          {/* Mobile Hamburger Toggle */}
+          {/* Mobile Labeled Menu Toggle (min 44px target per R-03 & antislop-layoutmobile) */}
           <button 
             type="button"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className={`md:hidden pointer-events-auto relative w-[44px] h-[44px] flex items-center justify-center rounded-full transition-all duration-300 text-white border ${glassBgClass} ${glassBorderClass} ${glassBlurClass} ${glassShadowClass} focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2`}
+            className="md:hidden pointer-events-auto relative min-w-[44px] min-h-[44px] px-3.5 inline-flex items-center justify-center gap-2 rounded-sm transition-colors duration-200 text-ink bg-[#fbf6ec]/95 border border-ink/12 shadow-[0_8px_20px_rgba(34,26,20,0.08)] cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
             aria-label={isMobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={isMobileMenuOpen}
           >
-            {isMobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            {isMobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            <span className="font-heading text-xs font-semibold uppercase tracking-[0.14em]">
+              {isMobileMenuOpen ? 'Tutup' : 'Menu'}
+            </span>
           </button>
         </div>
       </div>
 
       {/* Full-Screen Mobile Menu Overlay */}
       <div 
-        className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center pointer-events-none transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-ink ${
-          isMobileMenuOpen ? 'opacity-100 pointer-events-auto translate-y-0' : 'opacity-0 translate-y-[-100%]'
+        aria-hidden={!isMobileMenuOpen}
+        className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-ink ${
+          isMobileMenuOpen ? 'visible opacity-100 pointer-events-auto translate-y-0' : 'invisible opacity-0 pointer-events-none translate-y-[-100%]'
         }`}
       >
         <IslamicPattern color="var(--gold)" opacity={0.05} />
-        <nav className="flex flex-col items-center gap-8 w-full px-8 relative z-10 overflow-y-auto max-h-[80vh] pb-10">
+        <nav aria-label="Navigasi seluler" className="flex flex-col items-center gap-8 w-full px-8 relative z-10 overflow-y-auto max-h-[80vh] pb-10">
           {navLinks.map((link, i) => (
             <div 
               key={link.label} 
@@ -498,7 +494,7 @@ export const Navbar = ({
                         setIsMobileMenuOpen(false);
                         handleNav(e, child.href);
                       }}
-                      className="text-lg sm:text-xl font-heading text-cream/50 hover:text-cream uppercase tracking-wider transition-colors"
+                      className="text-lg sm:text-xl font-heading text-cream/75 hover:text-cream uppercase tracking-wider transition-colors"
                     >
                       {child.label}
                     </a>
@@ -525,12 +521,12 @@ export const Navbar = ({
               setIsMobileMenuOpen(false);
               handleNav(e, '#daftar');
             }}
-            className="px-10 py-4 rounded-full font-heading font-bold uppercase tracking-widest shadow-[0_0_30px_rgba(107,142,35,0.4)] bg-sage text-cream"
+            className="min-h-[48px] inline-flex items-center justify-center px-10 py-4 rounded-sm font-heading font-semibold text-sm uppercase tracking-[0.16em] border border-gold/30 bg-sage-deep text-cream cursor-pointer transition-colors hover:bg-gold hover:text-ink"
             style={{
               transitionDelay: isMobileMenuOpen ? '600ms' : '0ms',
               transform: isMobileMenuOpen ? 'translateY(0)' : 'translateY(30px)',
               opacity: isMobileMenuOpen ? 1 : 0,
-              transitionProperty: 'transform, opacity',
+              transitionProperty: 'transform, opacity, background-color, color',
               transitionDuration: '600ms',
               transitionTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
             }}
