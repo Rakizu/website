@@ -233,11 +233,34 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
           sessionStorage.getItem('hasPreloaded_v4') === 'true');
 
       let fallbackTimer: number | undefined;
+      let hasGateCompleted = false;
+
+      const clearFallback = () => {
+        if (fallbackTimer !== undefined) {
+          window.clearTimeout(fallbackTimer);
+          fallbackTimer = undefined;
+        }
+      };
+
+      const handleGateStarted = () => {
+        if (hasGateCompleted) return;
+        clearFallback();
+        fallbackTimer = window.setTimeout(playEntrance, 6400);
+      };
+
+      const handleGateComplete = () => {
+        hasGateCompleted = true;
+        window.removeEventListener('gate:started', handleGateStarted);
+        clearFallback();
+        playEntrance();
+      };
+
       if (alreadyDone) {
         gsap.delayedCall(0.06, playEntrance);
       } else {
-        window.addEventListener('gate:complete', playEntrance, { once: true });
-        fallbackTimer = window.setTimeout(playEntrance, 6400);
+        window.addEventListener('gate:complete', handleGateComplete, { once: true });
+        window.addEventListener('gate:started', handleGateStarted, { once: true });
+        fallbackTimer = window.setTimeout(playEntrance, 10500);
       }
 
       // Parallax halus menuju #visi saat discroll
@@ -255,10 +278,9 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
         .to(heroVisual.current, { yPercent: -10, ease: 'none' }, 0);
 
       return () => {
-        window.removeEventListener('gate:complete', playEntrance);
-        if (fallbackTimer !== undefined) {
-          window.clearTimeout(fallbackTimer);
-        }
+        window.removeEventListener('gate:complete', handleGateComplete);
+        window.removeEventListener('gate:started', handleGateStarted);
+        clearFallback();
       };
     },
     { scope: container }

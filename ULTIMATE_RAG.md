@@ -134,23 +134,24 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 - **Normalisasi & Validasi:** [lib/cms/identitas.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/identitas.ts), [lib/validators/identitas.ts](file:///Users/rakizu/Development/Project/school/web/lib/validators/identitas.ts), [lib/cms/konten.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/konten.ts), dan [lib/validators/konten.ts](file:///Users/rakizu/Development/Project/school/web/lib/validators/konten.ts).
 
 ### 6.2 Perlindungan Rute & Matriks RBAC
-- **Middleware Proxy ([proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts)):** Melindungi `/admin/*` (kecuali `/admin/login`) via sesi Supabase Auth + `app_metadata.cms_role` (`publisher`, `writer`) dan `/spmb/panitia/*` (kecuali `/spmb/panitia/login`) via sesi Supabase Auth + `app_metadata.spmb_role` (`ADMIN`, `PELAYANAN`, `BENDAHARA`).
-- **Guard API Terpusat ([lib/auth/session.ts](file:///Users/rakizu/Development/Project/school/web/lib/auth/session.ts) & [lib/spmb/auth.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/auth.ts)):** Mengembalikan `401` bila sesi tidak ada dan `403` bila peran tidak diizinkan:
+- **Middleware Proxy ([proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts)):** Melindungi `/admin/*` (kecuali `/admin/login`) via sesi Supabase Auth + `app_metadata.cms_role` (`publisher`, `writer`), mengarahkan `writer` ke `/admin/artikel` bila mencoba membuka modul non-artikel, dan melindungi `/spmb/panitia/*` (kecuali `/spmb/panitia/login`) via `app_metadata.spmb_role` (`ADMIN`, `PELAYANAN`, `BENDAHARA`).
+- **Guard API Terpusat ([lib/auth/session.ts](file:///Users/rakizu/Development/Project/school/web/lib/auth/session.ts) & [lib/spmb/auth.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/auth.ts)):** Mengembalikan `401` bila sesi tidak ada dan `403` bila peran tidak diizinkan atau akun `is_active = false`, mendukung *Dual-Shield* (`Authorization: Bearer <token>` + cookie SSR):
 
 | Endpoint | `GET` | `POST` / `PUT` / `PATCH` / `DELETE` |
 |---|---|---|
 | `/api/identitas`, `/api/konten` | Publik | Khusus `publisher` (Supabase Auth `cms_role`) |
 | `/api/guru*`, `/api/ekskul*`, `/api/fasilitas*`, `/api/prestasi*` | Publik | Khusus `publisher` (Supabase Auth `cms_role`) |
-| `/api/artikel*` | Publik | `publisher` dan `writer` (Supabase Auth `cms_role`) |
+| `/api/artikel*` | Publik | `publisher` (penuh `Draft`/`Published`), `writer` (hanya menyusun/ubah `Draft`) |
 | `/api/upload` | `-` | `publisher` dan `writer` (Cloudinary signed upload `PNG`/`JPG`/`WebP` `<= 5 MB` tervalidasi *magic bytes*) |
-| `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` | `me` | Login via Supabase Auth `signInWithPassword`, logout wajib `POST` |
+| `/api/auth/login`, `/logout`, `/me`, `/profile` | `me` | Login `username`/`email` via Supabase Auth, profil diri `writer`/`publisher`, logout wajib `POST` |
+| `/api/admin/team` | `publisher` | Khusus `publisher` (buat akun, atur `cms_role` & `spmb_role`, reset sandi, aktif/nonaktif, hapus) |
 | `/api/spmb/bootstrap`, `/schools`, `/qr-verify` | Publik (termasking non-PII) | `-` |
 | `/api/spmb/submit`, `/upload-sign`, `/upload-commit`, `/status`, `/update-profile`, `/switch-payment` | `-` | Pendaftar / orang tua terverifikasi bukti pendaftaran (`id` / `no_daftar` + 4 digit WA / NIK) |
 | `/api/spmb/panitia/*` | `ADMIN`, `PELAYANAN`, `BENDAHARA` | Sesuai matriks peran (verifikasi berkas/status, bendahara bayar, gelombang/tim/rollover `ADMIN`) |
 | `/api/cron/spmb-keepalive` | Header `Authorization: Bearer $CRON_SECRET` (`vercel.json` harian) | `-` |
 
 ### 6.3 Rute Studio CMS (`/admin/*`) & Portal SPMB (`/spmb/*`)
-- **Studio CMS (Rute Login Rahasia `/admin/login`):** `AdminHeaderNav` menyediakan 7 tab navigasi (`/admin/artikel`, `/admin/ekskul`, `/admin/prestasi`, `/admin/guru`, `/admin/fasilitas`, `/admin/identitas`, `/admin/konten`) dan hanya menampilkan pintasan `Portal SPMB` (`/spmb/panitia`) kepada akun terautentikasi yang memiliki `app_metadata.spmb_role`.
+- **Studio CMS (Rute Login Rahasia `/admin/login`):** `AdminHeaderNav` menyaring navigasi per peran: `writer` hanya melihat `Artikel` (`/admin/artikel`) dan `Profil Saya` (`/admin/profil`); `publisher` melihat 7 tab CMS + `Tim & Akun` (`/admin/tim`) + `Profil Saya` (`/admin/profil`) + pintasan `Portal SPMB` (`/spmb/panitia`) bila memiliki `app_metadata.spmb_role`.
 - **Portal SPMB (terisolasi dari `Navbar`, `SmoothScroll`, `CustomCursor`, dan editorial `Footer`):**
   - `/spmb` (Wizard 6 langkah pendaftar baru + cetak PDF F4; zero link ke konsol panitia)
   - `/spmb/cek-status` (Cek status, unggah berkas susulan, revisi biodata ringan, ubah metode bayar)

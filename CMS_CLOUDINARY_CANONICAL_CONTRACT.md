@@ -54,12 +54,13 @@ Dokumen ini merupakan sumber kebenaran baku (*Single Source of Truth*) untuk **J
 2. `cms_articles` (`id TEXT PRIMARY KEY`): metadata lengkap artikel, HTML konten, status `'Published' | 'Draft'`, serta indeks parsial `WHERE status = 'Published'`.
 3. `cms_teachers`, `cms_facilities`, `cms_extracurriculars`, `cms_achievements`, `cms_alumni`: koleksi master publik dengan `id TEXT PRIMARY KEY` yang menjaga kompatibilitas ID lama (`g1`, `f1`, `ea1`, `p1`, `al1`).
 4. `cms_media_assets` (`id UUID PRIMARY KEY`, `public_id TEXT UNIQUE`): registri teraudit untuk setiap gambar yang diunggah lewat `/api/upload` atau skrip migrasi.
+5. `cms_staff_profiles` (`user_id UUID PRIMARY KEY REFERENCES auth.users(id)`): profil resmi staf CMS (`username` UNIQUE, `full_name`, `title`, `cms_role`, `wa_number`, `is_active`) untuk resolusi login `username` atau `email`, identitas penulis otomatis, serta manajemen tim `/admin/tim`.
 
-### 3.2 Matriks Autentikasi & RBAC Studio `/admin/*`
-- Autentikasi `/admin/login` memakai **Supabase Auth** (`/api/auth/login` -> HTTP-only Supabase SSR cookies). Kredensial demo hardcoded `'123'` dan cookie `tj_session` dilarang dipakai kembali.
-- Otorisasi membaca `user.app_metadata.cms_role` (dilarang memakai `user_metadata`):
-  - **`publisher`**: Akses penuh seluruh modul CMS (`identitas`, `konten`, `guru`, `fasilitas`, `ekskul`, `prestasi`, `artikel`, `upload`).
-  - **`writer`**: Hanya dapat membaca & mengelola `artikel` (`/api/artikel*`) serta mengunggah gambar artikel via `/api/upload`. Ditolak `403 Forbidden` pada `identitas`, `konten`, `guru`, `fasilitas`, `ekskul`, dan `prestasi`.
+### 3.2 Matriks Autentikasi, Profil & RBAC Studio `/admin/*`
+- Autentikasi `/admin/login` memakai **Supabase Auth** (`/api/auth/login` -> HTTP-only Supabase SSR cookies, serta helper *Dual-Shield* Bearer JWT / SSR Cookie). Form login menerima **Username atau Email** (username tanpa `@` diresolve lewat `cms_staff_profiles`, fallback `@smpit-thoriquljannah.sch.id`). Kredensial demo hardcoded `'123'` dan cookie `tj_session` dilarang dipakai kembali.
+- Otorisasi membaca `user.app_metadata.cms_role` (dilarang memakai `user_metadata`) dan memverifikasi `cms_staff_profiles.is_active = true`:
+  - **`publisher`**: Akses penuh seluruh modul CMS (`identitas`, `konten`, `guru`, `fasilitas`, `ekskul`, `prestasi`, `artikel`, `upload`, `tim`, `profil`), berhak mengelola akun tim CMS/SPMB di `/admin/tim` dan menerbitkan atau menghapus artikel `Published`.
+  - **`writer`**: Diarahkan hanya ke `Artikel` (`/admin/artikel`) dan `Profil Saya` (`/admin/profil`) pada navbar; rute CMS lain di-redirect oleh [proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts) dan ditolak `403 Forbidden` pada API. Di modul artikel, `writer` hanya boleh menyusun/menyunting artikel `Draft` dan mengunggah media via `/api/upload`; penerbitan ke `Published` dilakukan oleh `publisher`.
 - Kebijakan RLS di SQL wajib memakai `(select auth.jwt() -> 'app_metadata' ->> 'cms_role')` dan `(select auth.uid())`, tanpa `auth.role()` dan tanpa fungsi `SECURITY DEFINER`.
 
 ### 3.3 Lapisan Pembacaan Publik & Migrasi Awal

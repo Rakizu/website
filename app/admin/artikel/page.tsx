@@ -20,32 +20,29 @@ export default function AdminArtikelList() {
   const [userRole, setUserRole] = useState('writer');
   const router = useRouter();
 
-  const fetchAuth = async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      const json = await res.json();
-      if (json.success) setUserRole(json.role);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const fetchArticles = async () => {
-    setIsLoading(true);
-    try {
-      const res = await fetch('/api/artikel');
-      const json = await res.json();
-      if (json.success) setArticles(json.data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchAuth();
-    fetchArticles();
+    let active = true;
+    (async () => {
+      try {
+        const [authRes, artRes] = await Promise.all([
+          fetch('/api/auth/me'),
+          fetch('/api/artikel'),
+        ]);
+        const authJson = await authRes.json().catch(() => null);
+        const artJson = await artRes.json().catch(() => null);
+        if (!active) return;
+        if (authJson?.success && authJson.role) setUserRole(authJson.role);
+        if (artJson?.success) setArticles(artJson.data || []);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleDelete = async (id: string, judul: string) => {
@@ -148,22 +145,32 @@ export default function AdminArtikelList() {
                       {a.tanggal}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="flex justify-end gap-2 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button 
-                          onClick={() => router.push(`/admin/artikel/editor/${a.id}`)}
-                          className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all border border-transparent hover:border-blue-100 shadow-sm"
-                          title="Edit Dokumen"
-                        >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                        </button>
-                        {userRole === 'publisher' && (
-                          <button 
-                            onClick={() => handleDelete(a.id, a.judul)}
-                            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all border border-transparent hover:border-red-100 shadow-sm"
-                            title="Hapus Dokumen"
-                          >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                          </button>
+                      <div className="flex justify-end gap-2">
+                        {(userRole === 'publisher' || a.status !== 'Published') ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => router.push(`/admin/artikel/editor/${a.id}`)}
+                              className="min-h-11 min-w-11 flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-full transition-colors border border-transparent hover:border-blue-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+                              aria-label={`Edit ${a.judul}`}
+                              title="Edit Dokumen"
+                            >
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(a.id, a.judul)}
+                              className="min-h-11 min-w-11 flex items-center justify-center text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-full transition-colors border border-transparent hover:border-red-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+                              aria-label={`Hapus ${a.judul}`}
+                              title="Hapus Dokumen"
+                            >
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200">
+                            Tayang (Terkunci)
+                          </span>
                         )}
                       </div>
                     </td>

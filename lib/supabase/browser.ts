@@ -12,10 +12,14 @@ export function getSupabaseBrowserClient(): SupabaseClient {
   if (browserClient) return browserClient;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const key =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
-    throw new Error('Konfigurasi NEXT_PUBLIC_SUPABASE_URL atau key publik belum tersedia.');
+    throw new Error(
+      'Konfigurasi NEXT_PUBLIC_SUPABASE_URL atau NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY belum tersedia.'
+    );
   }
 
   browserClient = createBrowserClient(url, key);

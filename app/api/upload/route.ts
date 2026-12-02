@@ -42,7 +42,8 @@ export async function POST(request: Request) {
   try {
     const auth = await requireSessionRole(
       ['publisher', 'writer'],
-      'Anda tidak memiliki izin mengunggah media CMS.'
+      'Anda tidak memiliki izin mengunggah media CMS.',
+      request
     );
     if (!auth.ok) return auth.response;
 

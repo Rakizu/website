@@ -47,13 +47,12 @@ export default async function Home() {
       <GatePageV4
         schoolName={sekolah.nama}
         eyebrowText={sekolah.eyebrowText}
-        showProgressBar
         npsn={sekolah.npsn}
         address={sekolah.alamat}
         regionTag={sekolah.regionTag}
-        academicYear={`TA ${sekolah.tahunAjaran}`}
         pillars={targetLulusan}
         logoSrc={sekolah.logo}
+        preloadImages={sekolah.heroImage ? [sekolah.heroImage] : undefined}
       />
       <HeroCinematicV2
         schoolName={sekolah.nama}

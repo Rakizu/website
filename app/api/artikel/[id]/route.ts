@@ -26,13 +26,43 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireSessionRole(['publisher', 'writer']);
+    const auth = await requireSessionRole(
+      ['publisher', 'writer'],
+      'Anda tidak memiliki izin menyunting artikel.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
     const { id } = await params;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) {
       return NextResponse.json({ success: false, message: 'Format payload tidak valid' }, { status: 400 });
+    }
+
+    const existing = await getCmsArticleById(id);
+    if (!existing) {
+      return NextResponse.json({ success: false, message: 'Artikel tidak ditemukan' }, { status: 404 });
+    }
+
+    if (auth.role === 'writer') {
+      if (existing.status === 'Published') {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Artikel yang sudah tayang hanya dapat diubah oleh Publisher.',
+          },
+          { status: 403 }
+        );
+      }
+      if (body.status === 'Published') {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Akun Writer hanya dapat menyimpan Draft. Penerbitan dilakukan oleh Publisher.',
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const updated = await updateCmsArticle(id, {
@@ -46,7 +76,12 @@ export async function PUT(
       author_role: typeof body.author_role === 'string' ? body.author_role : undefined,
       author_avatar: typeof body.author_avatar === 'string' ? body.author_avatar : undefined,
       tags: Array.isArray(body.tags) ? body.tags.map(String) : undefined,
-      status: body.status === 'Draft' || body.status === 'Published' ? body.status : undefined,
+      status:
+        auth.role === 'writer'
+          ? 'Draft'
+          : body.status === 'Draft' || body.status === 'Published'
+            ? body.status
+            : undefined,
     });
 
     if (!updated) {
@@ -66,14 +101,33 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireSessionRole(['publisher', 'writer']);
+    const auth = await requireSessionRole(
+      ['publisher', 'writer'],
+      'Anda tidak memiliki izin menghapus artikel.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
     const { id } = await params;
+    const existing = await getCmsArticleById(id);
+    if (!existing) {
+      return NextResponse.json({ success: false, message: 'Artikel tidak ditemukan' }, { status: 404 });
+    }
+
+    if (auth.role === 'writer' && existing.status === 'Published') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Artikel yang sudah tayang hanya dapat dihapus oleh Publisher.',
+        },
+        { status: 403 }
+      );
+    }
+
     const deleted = await deleteCmsArticle(id);
     if (!deleted) {
       return NextResponse.json({ success: false, message: 'Artikel tidak ditemukan' }, { status: 404 });

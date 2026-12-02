@@ -44,6 +44,43 @@ export interface GatePillarInput {
   alt?: string;
 }
 
+const DEFAULT_PRELOAD_IMAGES = ['/uploads/hero-courtyard-v1.png'];
+const PRELOAD_MIN_MS = 600;
+const PRELOAD_MAX_MS = 3200;
+
+function preloadSingleImage(src: string): Promise<void> {
+  if (typeof window === 'undefined' || !src) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+
+    img.decoding = 'async';
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(done, done);
+      } else {
+        done();
+      }
+    };
+    img.onerror = done;
+    img.src = src;
+
+    if (img.complete) {
+      if (typeof img.decode === 'function') {
+        img.decode().then(done, done);
+      } else {
+        done();
+      }
+    }
+  });
+}
+
 export interface GatePageV4Props {
   schoolName?: string;
   eyebrowText?: string;
@@ -54,6 +91,7 @@ export interface GatePageV4Props {
   academicYear?: string;
   pillars?: GatePillarInput[];
   logoSrc?: string;
+  preloadImages?: string[];
   /** Digunakan oleh halaman uji (/test-gate) untuk memutar ulang gerbang tanpa cache sesi */
   ignoreSessionCache?: boolean;
   onComplete?: () => void;
@@ -161,16 +199,16 @@ const STRIPE_COUNT = Array.from({ length: 16 }, (_, idx) => idx);
 export const GatePageV4: React.FC<GatePageV4Props> = ({
   schoolName = 'SMP IT Thoriqul Jannah',
   eyebrowText = 'MEMBANGUN GENERASI',
-  showProgressBar = true,
   npsn = '70054289',
   address = 'Jl. Lamatti, Sinjai Utara',
-  academicYear = 'TA 2026/2027',
   pillars,
   logoSrc = '/uploads/school-logo.png',
+  preloadImages,
   ignoreSessionCache = false,
   onComplete,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const preloaderBarRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const hasExitedRef = useRef(false);
 
@@ -199,6 +237,134 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
   const [completedNow, setCompletedNow] = useState(false);
 
   const isCompleted = (!ignoreSessionCache && alreadyPreloaded) || completedNow;
+
+  const preloadAssetList = useMemo(() => {
+    const extras =
+      preloadImages && preloadImages.length > 0
+        ? preloadImages
+        : DEFAULT_PRELOAD_IMAGES;
+    return Array.from(
+      new Set(
+        [
+          logoSrc,
+          ...resolvedBeats.map((beat) => beat.studentSrc),
+          ...extras,
+        ].filter(Boolean)
+      )
+    );
+  }, [logoSrc, resolvedBeats, preloadImages]);
+
+  const [isAssetsReady, setIsAssetsReady] = useState(false);
+  const [preloadPercent, setPreloadPercent] = useState(0);
+
+  useEffect(() => {
+    if (isCompleted) return;
+
+    let cancelled = false;
+    let allSettled = false;
+    let rafId = 0;
+    let lastPct = -1;
+    let displayProgress = 0;
+
+    const prefersReduced = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    const minDurationMs = prefersReduced ? 0 : PRELOAD_MIN_MS;
+    const maxDurationMs = prefersReduced ? 800 : PRELOAD_MAX_MS;
+
+    const totalTasks = preloadAssetList.length + 1;
+    let loadedCount = 0;
+
+    const finishPreload = () => {
+      if (cancelled) return;
+      if (preloaderBarRef.current) {
+        preloaderBarRef.current.style.transform = 'scaleX(1)';
+      }
+      setPreloadPercent(100);
+      setIsAssetsReady(true);
+    };
+
+    const markTaskDone = () => {
+      if (cancelled) return;
+      loadedCount += 1;
+      if (loadedCount >= totalTasks) {
+        allSettled = true;
+        if (prefersReduced) {
+          finishPreload();
+        }
+      }
+    };
+
+    preloadAssetList.forEach((src) => {
+      void preloadSingleImage(src).then(markTaskDone);
+    });
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(markTaskDone, markTaskDone);
+    } else {
+      Promise.resolve().then(markTaskDone);
+    }
+
+    const safetyTimer = window.setTimeout(() => {
+      allSettled = true;
+      if (prefersReduced) {
+        finishPreload();
+      }
+    }, maxDurationMs);
+
+    if (!prefersReduced) {
+      const startTime = performance.now();
+
+      const tick = (now: number) => {
+        if (cancelled) return;
+
+        const elapsed = now - startTime;
+        const timeRatio = Math.min(1, elapsed / minDurationMs);
+        const assetRatio = totalTasks > 0 ? loadedCount / totalTasks : 1;
+
+        let target: number;
+        if (allSettled) {
+          target = 1 - Math.pow(1 - timeRatio, 2);
+        } else {
+          const base = Math.max(
+            0.1 * timeRatio,
+            Math.min(0.93, assetRatio * 0.93)
+          );
+          target = Math.min(
+            base,
+            elapsed < minDurationMs ? Math.max(0.2, timeRatio) : 0.93
+          );
+        }
+
+        displayProgress += (target - displayProgress) * 0.24;
+
+        if (allSettled && timeRatio >= 1 && displayProgress >= 0.992) {
+          finishPreload();
+          return;
+        }
+
+        if (preloaderBarRef.current) {
+          preloaderBarRef.current.style.transform = `scaleX(${displayProgress.toFixed(4)})`;
+        }
+
+        const nextPct = Math.min(99, Math.round(displayProgress * 100));
+        if (nextPct !== lastPct) {
+          lastPct = nextPct;
+          setPreloadPercent(nextPct);
+        }
+
+        rafId = window.requestAnimationFrame(tick);
+      };
+
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(safetyTimer);
+    };
+  }, [isCompleted, preloadAssetList]);
 
   const finishGate = useCallback(() => {
     const win = window as WindowWithGate;
@@ -248,6 +414,9 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
     hasExitedRef.current = true;
 
     timelineRef.current?.kill();
+    gsap.killTweensOf(
+      '.gate-preloader, .gate-preloader-inner, .gate-stage, .gate-skip-btn'
+    );
     dispatchGateOpening();
 
     const prefersReduced = window.matchMedia(
@@ -267,7 +436,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
     const skipTl = gsap.timeline({ onComplete: finishGate });
     skipTl
       .to(
-        '.gate-stage, .gate-skip-btn, .gate-progress-track, .gate-hud-top',
+        '.gate-preloader, .gate-stage, .gate-skip-btn',
         { opacity: 0, y: -16, duration: 0.22, ease: 'power2.in' },
         0
       )
@@ -308,8 +477,12 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
       ).matches;
 
       if (prefersReduced) {
-        dispatchGateOpening();
-        const reducedTl = gsap.timeline({ onComplete: finishGate });
+        const reducedTl = gsap.timeline({
+          paused: true,
+          onStart: dispatchGateOpening,
+          onComplete: finishGate,
+        });
+        timelineRef.current = reducedTl;
         reducedTl
           .set('.gate-stage', { opacity: 1 })
           .set('.gate-beats-layer, .gate-quartet-layer', { opacity: 0 })
@@ -334,14 +507,12 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         (context) => {
           const isMobile = Boolean(context.conditions?.isMobile);
 
-          // ── Initial States (GPU transform + opacity only) ──
-          gsap.set('.gate-stage, .gate-beats-layer', { opacity: 1, y: 0 });
-          gsap.set('.gate-hud-top', { opacity: 0, y: -10 });
+          // Initial states (GPU transform + opacity only)
+          gsap.set('.gate-stage', { opacity: 0, y: 0 });
+          gsap.set('.gate-beats-layer', { opacity: 1, y: 0 });
           gsap.set('.gate-skip-btn', { opacity: 0, y: 12 });
           gsap.set('.gate-seam', { opacity: 0 });
           gsap.set('.gate-door-left, .gate-door-right', { xPercent: 0 });
-          gsap.set('.gate-progress-track', { opacity: 1, y: 0 });
-          gsap.set('.gate-progress-bar', { scaleX: 0, transformOrigin: 'left center' });
 
           // Step 1: Individual Beats
           // Step 1: Blend-S Choreo + Multi-Plane Dolly Camera Setup
@@ -392,7 +563,16 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
           gsap.set('.gate-gold-rule', { scaleX: 0, opacity: 0, transformOrigin: 'center center' });
           gsap.set('.gate-meta-line', { y: 14, opacity: 0 });
 
+          gsap.to('.gate-skip-btn', {
+            opacity: 1,
+            y: 0,
+            duration: 0.3,
+            delay: 0.24,
+            ease: 'power2.out',
+          });
+
           const tl = gsap.timeline({
+            paused: true,
             onComplete: () => {
               if (!hasExitedRef.current) {
                 hasExitedRef.current = true;
@@ -402,18 +582,10 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
           });
           timelineRef.current = tl;
 
-          if (showProgressBar) {
-            tl.to(
-              '.gate-progress-bar',
-              { scaleX: 1, duration: 5.3, ease: 'none' },
-              0
-            );
-          }
-
           tl.to(
-            '.gate-hud-top, .gate-skip-btn',
-            { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' },
-            0.06
+            '.gate-skip-btn',
+            { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out' },
+            0.04
           )
             .to(
               '.gate-stripes-fwd',
@@ -647,7 +819,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             // ── STEP 4: Tirai Pintu Membelah ke Hero (5.30s -> 5.70s) ──
             .addLabel('exit', 5.3)
             .to(
-              '.gate-stage, .gate-skip-btn, .gate-progress-track, .gate-hud-top',
+              '.gate-stage, .gate-skip-btn',
               { y: -18, opacity: 0, duration: 0.18, ease: 'power2.in' },
               'exit'
             )
@@ -676,7 +848,55 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         mm.revert();
       };
     },
-    { scope: containerRef, dependencies: [isCompleted, showProgressBar] }
+    { scope: containerRef, dependencies: [isCompleted] }
+  );
+
+  useGSAP(
+    () => {
+      if (isCompleted || !isAssetsReady || hasExitedRef.current || !containerRef.current) {
+        return;
+      }
+
+      window.dispatchEvent(new CustomEvent('gate:started'));
+
+      const prefersReduced = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+
+      if (prefersReduced) {
+        gsap.set('.gate-preloader', { autoAlpha: 0 });
+        gsap.set('.gate-stage', { opacity: 1 });
+        timelineRef.current?.play(0);
+        return;
+      }
+
+      const handoffTl = gsap.timeline();
+      handoffTl
+        .to(
+          '.gate-preloader-inner',
+          { opacity: 0, y: -14, duration: 0.16, ease: 'power2.in' },
+          0
+        )
+        .set('.gate-stage', { opacity: 1 }, 0.08)
+        .to(
+          '.gate-preloader',
+          {
+            yPercent: -104,
+            duration: 0.38,
+            ease: 'power4.inOut',
+            onComplete: () => {
+              gsap.set('.gate-preloader', { display: 'none' });
+            },
+          },
+          0.08
+        )
+        .add(() => {
+          if (!hasExitedRef.current) {
+            timelineRef.current?.play(0);
+          }
+        }, 0.14);
+    },
+    { scope: containerRef, dependencies: [isAssetsReady, isCompleted] }
   );
 
   if (isCompleted) return null;
@@ -712,8 +932,63 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         <div className="gate-seam opacity-0 absolute top-0 left-0 w-px h-full bg-gold-soft/75" />
       </div>
 
-      {/* ── Panggung Koreografi Utama ── */}
-      <div className="gate-stage relative z-20 w-full h-full pointer-events-none overflow-hidden">
+      {/* Pre-Intro Seamless Asset Loader */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label={`Memuat halaman pembuka ${schoolName}, ${preloadPercent} persen`}
+        style={{ backgroundColor: '#0B1E4D' }}
+        className="gate-preloader fixed inset-0 z-40 flex items-center justify-center px-6 bg-navy text-card-bg will-change-transform"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(227,193,121,0.14)_0%,rgba(11,30,77,0)_62%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-4 sm:inset-7 rounded-sm border border-gold-soft/15"
+        />
+
+        <div className="gate-preloader-inner relative z-10 flex w-full max-w-[290px] sm:max-w-[340px] flex-col items-center text-center">
+          <div className="mb-5 flex h-16 w-16 md:h-20 md:w-20 items-center justify-center rounded-full bg-white p-2 border border-gold-soft/45 shadow-[0_10px_28px_rgba(4,10,28,0.3)]">
+            <img
+              src={logoSrc}
+              alt=""
+              width={56}
+              height={56}
+              decoding="sync"
+              className="h-12 w-12 md:h-14 md:w-14 object-contain"
+            />
+          </div>
+
+          <p className="font-body text-[11px] md:text-xs font-semibold uppercase tracking-[0.22em] text-gold-soft">
+            {schoolName}
+          </p>
+
+          <div className="mt-5 w-full">
+            <div
+              aria-hidden="true"
+              className="h-[2px] w-full overflow-hidden rounded-full bg-white/15"
+            >
+              <div
+                ref={preloaderBarRef}
+                style={{ transform: 'scaleX(0)' }}
+                className="gate-preloader-bar h-full w-full origin-left bg-gold-soft will-change-transform"
+              />
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between font-body text-[11px] tracking-[0.12em] text-card-bg/75">
+              <span>Menyiapkan tampilan</span>
+              <span className="font-semibold text-gold-soft tabular-nums">
+                {preloadPercent}%
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Panggung Koreografi Utama */}
+      <div className="gate-stage opacity-0 relative z-20 w-full h-full pointer-events-none overflow-hidden">
         {/* Step 1: Individual Beats S -> M -> K -> B */}
         <div className="gate-beats-layer z-10 isolate absolute inset-0 overflow-hidden">
           {resolvedBeats.map((beat, idx) => (
@@ -984,34 +1259,15 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         </div>
       </div>
 
-      {/* HUD sudut atas kontras tinggi */}
-      <div className="gate-hud-top opacity-0 fixed top-4 left-4 right-4 md:top-7 md:left-9 md:right-9 z-30 flex items-center justify-between pointer-events-none">
-        <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.16em] text-card-bg">
-          {academicYear}
-        </div>
-        <div className="bg-dark-ink/75 backdrop-blur-sm border border-white/15 rounded-sm px-3 py-1.5 md:px-3.5 font-body text-[11px] md:text-xs font-medium uppercase tracking-[0.14em] text-gold-soft tabular-nums">
-          NPSN {npsn}
-        </div>
-      </div>
-
       {/* Tombol Interaktif Lewati Intro */}
       <button
         type="button"
         onClick={skipGate}
         aria-label="Lewati animasi pembuka"
-        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-30 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-50 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
       >
         Lewati Intro
       </button>
-
-      {showProgressBar && (
-        <div
-          aria-hidden="true"
-          className="gate-progress-track fixed bottom-0 left-0 right-0 z-30 h-[3px] bg-white/18 pointer-events-none"
-        >
-          <div className="gate-progress-bar w-full h-full bg-gold will-change-transform origin-left scale-x-0" />
-        </div>
-      )}
     </div>
   );
 };

@@ -2,22 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { getAdminNavItems, type CmsNavRole } from '@/lib/auth/staff-utils';
 
-const ADMIN_CMS_ITEMS = [
-  { href: '/admin/artikel', label: 'Artikel' },
-  { href: '/admin/ekskul', label: 'Ekskul' },
-  { href: '/admin/prestasi', label: 'Prestasi' },
-  { href: '/admin/guru', label: 'Pendidik' },
-  { href: '/admin/fasilitas', label: 'Fasilitas' },
-  { href: '/admin/identitas', label: 'Identitas' },
-  { href: '/admin/konten', label: 'Konten' },
-] as const;
-
-export function AdminHeaderNav({ hasSpmbAccess = false }: { hasSpmbAccess?: boolean }) {
+export function AdminHeaderNav({
+  role,
+  hasSpmbAccess = false,
+}: {
+  role: CmsNavRole;
+  hasSpmbAccess?: boolean;
+}) {
   const pathname = usePathname();
-  const navItems = hasSpmbAccess
-    ? [...ADMIN_CMS_ITEMS, { href: '/spmb/panitia', label: 'Portal SPMB' }]
-    : ADMIN_CMS_ITEMS;
+  const navItems = getAdminNavItems(role, hasSpmbAccess);
 
   return (
     <nav

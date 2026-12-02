@@ -15,7 +15,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireSessionRole(['publisher', 'writer']);
+    const auth = await requireSessionRole(
+      ['publisher', 'writer'],
+      'Anda tidak memiliki izin menulis artikel.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -37,6 +41,10 @@ export async function POST(request: Request) {
     const wordCount = rawContent.split(/\s+/).filter(Boolean).length;
     const readingTime = Math.max(1, Math.ceil(wordCount / 200));
 
+    // Writers author into Draft status; only Publisher can publish immediately.
+    const nextStatus =
+      auth.role === 'writer' ? 'Draft' : body.status === 'Draft' ? 'Draft' : 'Published';
+
     const created = await createCmsArticle(
       {
         id: newId,
@@ -53,14 +61,16 @@ export async function POST(request: Request) {
             : '/uploads/hero-courtyard-v1.png',
         content: body.content,
         penulis:
-          typeof body.penulis === 'string' && body.penulis.trim() ? body.penulis.trim() : 'Tim Redaksi',
+          typeof body.penulis === 'string' && body.penulis.trim()
+            ? body.penulis.trim()
+            : auth.fullName || 'Tim Redaksi',
         author_role:
           typeof body.author_role === 'string' && body.author_role.trim()
             ? body.author_role.trim()
-            : 'Editor Utama',
+            : auth.title || 'Editor Utama',
         author_avatar: typeof body.author_avatar === 'string' ? body.author_avatar.trim() : '',
         tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
-        status: body.status === 'Draft' ? 'Draft' : 'Published',
+        status: nextStatus,
         waktu_baca: `${readingTime} Menit Baca`,
       },
       auth.userId

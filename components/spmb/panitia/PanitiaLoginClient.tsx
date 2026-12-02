@@ -1,10 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { LogIn, Shield } from 'lucide-react';
-import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import {
   SPMB_INPUT_CLASS,
   SPMB_PRIMARY_BTN_CLASS,
@@ -12,8 +10,7 @@ import {
 } from '@/components/spmb/SpmbUi';
 
 export function PanitiaLoginClient() {
-  const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -22,34 +19,30 @@ export function PanitiaLoginClient() {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!email.trim() || !password) {
-      setErrorMsg('Masukkan email dan kata sandi panitia terlebih dahulu.');
+    if (!identifier.trim() || !password) {
+      setErrorMsg('Masukkan email atau username serta kata sandi panitia terlebih dahulu.');
       return;
     }
 
     setLoading(true);
     try {
-      const supabase = getSupabaseBrowserClient();
-      const { error: signErr } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch('/api/spmb/panitia/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          password,
+        }),
       });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
 
-      if (signErr) {
-        throw new Error('Email atau kata sandi panitia tidak sesuai.');
-      }
-
-      const verifyRes = await fetch('/api/spmb/panitia/list');
-      if (!verifyRes.ok) {
-        await supabase.auth.signOut();
-        const errJson = (await verifyRes.json().catch(() => null)) as { message?: string } | null;
+      if (!res.ok || !json?.ok) {
         throw new Error(
-          errJson?.message || 'Akun ini belum memiliki hak akses aktif sebagai Panitia SPMB.'
+          json?.message || 'Email/Username atau kata sandi panitia tidak sesuai.'
         );
       }
 
-      router.replace('/spmb/panitia');
-      router.refresh();
+      window.location.assign('/spmb/panitia');
     } catch (err) {
       setErrorMsg((err as Error).message || 'Gagal masuk ke Portal Panitia.');
     } finally {
@@ -69,19 +62,19 @@ export function PanitiaLoginClient() {
             Masuk Konsol Panitia &amp; Bendahara
           </h1>
           <p className="text-sm text-[#4D5B7C] leading-relaxed">
-            Gunakan akun Supabase Auth panitia ber-role ADMIN, PELAYANAN, atau BENDAHARA.
+            Gunakan email atau username akun panitia (ADMIN, PELAYANAN, atau BENDAHARA).
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <SpmbFieldShell id="panitia-email" label="Email Panitia" required>
+          <SpmbFieldShell id="panitia-identifier" label="Email atau Username" required>
             <input
-              id="panitia-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="panitia@smpit-thoriquljannah.sch.id"
+              id="panitia-identifier"
+              type="text"
+              autoComplete="username"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="username atau panitia@smpit-thoriquljannah.sch.id"
               className={SPMB_INPUT_CLASS}
             />
           </SpmbFieldShell>

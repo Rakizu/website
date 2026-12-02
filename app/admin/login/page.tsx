@@ -2,15 +2,13 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LogIn, ShieldCheck } from 'lucide-react';
 
 export default function AdminLogin() {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,7 +19,7 @@ export default function AdminLogin() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
       const data = (await res.json()) as { success?: boolean; message?: string };
 
@@ -30,8 +28,8 @@ export default function AdminLogin() {
         return;
       }
 
-      router.push('/admin/artikel');
-      router.refresh();
+      // Hard navigate so SSR AdminLayout re-reads fresh Supabase session cookies cleanly.
+      window.location.assign('/admin/artikel');
     } catch {
       setError('Terjadi kesalahan jaringan saat menghubungi server autentikasi.');
     } finally {
@@ -60,17 +58,20 @@ export default function AdminLogin() {
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="admin-cms-email" className="block text-sm font-semibold text-slate-800">
-              Email Akun CMS <span className="text-red-700" aria-hidden="true">*</span>
+            <label htmlFor="admin-cms-identifier" className="block text-sm font-semibold text-slate-800">
+              Email atau Username CMS <span className="text-red-700" aria-hidden="true">*</span>
             </label>
             <input
-              id="admin-cms-email"
-              type="email"
-              autoComplete="email"
-              placeholder="redaksi@smpit-thoriquljannah.sch.id"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full min-h-12 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              id="admin-cms-identifier"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="username atau email@smpit-thoriquljannah.sch.id"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              className="w-full min-h-12 bg-white border border-slate-500 rounded-xl px-4 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
               required
             />
           </div>
@@ -86,7 +87,7 @@ export default function AdminLogin() {
               placeholder="Masukkan kata sandi akun"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full min-h-12 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              className="w-full min-h-12 bg-white border border-slate-500 rounded-xl px-4 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
               required
             />
           </div>

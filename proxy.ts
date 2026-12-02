@@ -27,7 +27,9 @@ export async function proxy(request: NextRequest) {
   });
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     if (isAdminRoute && !pathname.startsWith('/admin/login')) {
@@ -70,7 +72,16 @@ export async function proxy(request: NextRequest) {
     if (!pathname.startsWith('/admin/login') && !hasCmsAccess) {
       return withNoIndex(NextResponse.redirect(new URL('/admin/login', request.url)));
     }
-    if (pathname.startsWith('/admin/login') && hasCmsAccess) {
+    if (hasCmsAccess && pathname === '/admin') {
+      return withNoIndex(NextResponse.redirect(new URL('/admin/artikel', request.url)));
+    }
+    if (
+      hasCmsAccess &&
+      cmsRole === 'writer' &&
+      !pathname.startsWith('/admin/login') &&
+      !pathname.startsWith('/admin/artikel') &&
+      !pathname.startsWith('/admin/profil')
+    ) {
       return withNoIndex(NextResponse.redirect(new URL('/admin/artikel', request.url)));
     }
     return withNoIndex(response);
@@ -82,9 +93,6 @@ export async function proxy(request: NextRequest) {
 
   if (!pathname.startsWith('/spmb/panitia/login') && !hasCommitteeAccess) {
     return withNoIndex(NextResponse.redirect(new URL('/spmb/panitia/login', request.url)));
-  }
-  if (pathname.startsWith('/spmb/panitia/login') && hasCommitteeAccess) {
-    return withNoIndex(NextResponse.redirect(new URL('/spmb/panitia', request.url)));
   }
 
   return withNoIndex(response);

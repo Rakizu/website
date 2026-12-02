@@ -21,10 +21,25 @@ import {
   Maximize2,
   Minimize2,
   Globe,
-  Tag as TagIcon,
-  Search,
-  Plus
+  Search
 } from 'lucide-react';
+
+interface ArticleEditorFormData {
+  judul: string;
+  kategori: string;
+  excerpt: string;
+  image: string;
+  content: string;
+  penulis: string;
+  author_role: string;
+  tags: string;
+  status: string;
+}
+
+interface RecoverableDraftState {
+  data?: ArticleEditorFormData;
+  savedAt?: string;
+}
 
 export default function ArticleEditor({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -50,9 +65,9 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
   // LocalStorage Auto-save states
   const [lastAutoSaved, setLastAutoSaved] = useState<string | null>(null);
   const [hasRecoverableDraft, setHasRecoverableDraft] = useState(false);
-  const [recoverableData, setRecoverableData] = useState<any>(null);
+  const [recoverableData, setRecoverableData] = useState<RecoverableDraftState | null>(null);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ArticleEditorFormData>({
     judul: '',
     kategori: 'Edukasi',
     excerpt: '',
@@ -173,11 +188,21 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
   const fetchAuth = useCallback(async () => {
     try {
       const res = await fetch('/api/auth/me');
-      const json = await res.json();
-      if (json.success) {
+      const json = (await res.json()) as {
+        success?: boolean;
+        role?: string;
+        fullName?: string;
+        title?: string;
+      };
+      if (json.success && json.role) {
         setUserRole(json.role);
-        if (json.role === 'writer' && isNew) {
-          setFormData(prev => ({ ...prev, status: 'Draft' }));
+        if (isNew) {
+          setFormData(prev => ({
+            ...prev,
+            status: json.role === 'writer' ? 'Draft' : prev.status,
+            penulis: json.fullName?.trim() || prev.penulis,
+            author_role: json.title?.trim() || prev.author_role,
+          }));
         }
       }
     } catch (e) {
@@ -214,20 +239,29 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
     } finally {
       setIsLoading(false);
     }
-  }, [id, router]);
+  }, [id, router, convertToHtml]);
 
   useEffect(() => {
-    fetchAuth();
-    if (!isNew) {
-      fetchArticle();
-    } else if (contentEditableRef.current && !isEditorInitialized.current) {
-      if (!formData.content) {
-        contentEditableRef.current.innerHTML = '<p style="text-align: justify"><br></p>';
-      } else {
-        contentEditableRef.current.innerHTML = convertToHtml(formData.content);
+    let active = true;
+    (async () => {
+      if (!active) return;
+      await fetchAuth();
+      if (!active) return;
+      if (!isNew) {
+        await fetchArticle();
+      } else if (contentEditableRef.current && !isEditorInitialized.current) {
+        if (!formData.content) {
+          contentEditableRef.current.innerHTML = '<p style="text-align: justify"><br></p>';
+        } else {
+          contentEditableRef.current.innerHTML = convertToHtml(formData.content);
+        }
+        isEditorInitialized.current = true;
       }
-      isEditorInitialized.current = true;
-    }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [isNew, fetchAuth, fetchArticle, convertToHtml, formData.content]);
 
   useEffect(() => {
@@ -239,18 +273,22 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
 
   // Check for local draft on mount
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`tj_editor_draft_${id}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.data?.judul || parsed?.data?.content) {
-          setRecoverableData(parsed);
-          setHasRecoverableDraft(true);
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(`tj_editor_draft_${id}`);
+        if (saved) {
+          const parsed = JSON.parse(saved) as RecoverableDraftState;
+          if (parsed?.data?.judul || parsed?.data?.content) {
+            setRecoverableData(parsed);
+            setHasRecoverableDraft(true);
+          }
         }
+      } catch (e) {
+        console.warn('LocalStorage error', e);
       }
-    } catch (e) {
-      console.warn('LocalStorage error', e);
-    }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [id]);
 
   // Debounced auto-save to localStorage
@@ -285,7 +323,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
   const handleDismissDraft = () => {
     try {
       localStorage.removeItem(`tj_editor_draft_${id}`);
-    } catch (e) {}
+    } catch {}
     setHasRecoverableDraft(false);
   };
 
@@ -316,7 +354,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
         try {
           localStorage.removeItem(`tj_editor_draft_${id}`);
           setLastAutoSaved(null);
-        } catch (e) {}
+        } catch {}
 
         if (isNew) {
           router.replace(`/admin/artikel/editor/${json.data.id}`);
@@ -325,7 +363,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
       } else {
         alert('Gagal menyimpan: ' + json.message);
       }
-    } catch (error) {
+    } catch {
       alert('Terjadi kesalahan jaringan.');
     } finally {
       setIsSaving(false);

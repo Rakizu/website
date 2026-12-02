@@ -33,16 +33,26 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full">
+                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full min-w-0">
                   <span
                     aria-hidden="true"
                     className={`w-2 h-2 rounded-full shrink-0 ${
                       isWriter ? 'bg-blue-600' : 'bg-emerald-600'
                     }`}
                   />
-                  <span className="text-[11px] font-semibold text-slate-700 tracking-wide">
+                  <span className="text-[11px] font-semibold text-slate-700 tracking-wide whitespace-nowrap">
                     {roleLabel}
                   </span>
+                  {session.fullName ? (
+                    <>
+                      <span aria-hidden="true" className="hidden sm:inline text-slate-400">
+                        ·
+                      </span>
+                      <span className="hidden sm:inline text-[11px] font-medium text-slate-600 truncate max-w-[160px]">
+                        {session.fullName}
+                      </span>
+                    </>
+                  ) : null}
                 </div>
               </div>
 
@@ -57,7 +67,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </div>
 
             <div className="flex items-center justify-end gap-2 lg:gap-3 min-w-0">
-              <AdminHeaderNav hasSpmbAccess={session.hasSpmbAccess} />
+              <AdminHeaderNav role={session.role} hasSpmbAccess={session.hasSpmbAccess} />
 
               <div className="w-px h-5 bg-slate-200 hidden lg:block" aria-hidden="true" />
               <form action="/api/auth/logout" method="POST" className="m-0 p-0 hidden lg:block">
