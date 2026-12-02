@@ -82,10 +82,18 @@ function formatDateTime(iso: string | null): string {
   }
 }
 
-export function TeamManagementClient({ currentUserId }: { currentUserId: string }) {
-  const [members, setMembers] = useState<StaffMemberRow[]>([]);
-  const [cmsProfilesReady, setCmsProfilesReady] = useState(true);
-  const [loading, setLoading] = useState(true);
+export function TeamManagementClient({
+  currentUserId,
+  initialMembers,
+  initialCmsProfilesReady = true,
+}: {
+  currentUserId: string;
+  initialMembers?: StaffMemberRow[];
+  initialCmsProfilesReady?: boolean;
+}) {
+  const [members, setMembers] = useState<StaffMemberRow[]>(initialMembers || []);
+  const [cmsProfilesReady, setCmsProfilesReady] = useState(initialCmsProfilesReady);
+  const [loading, setLoading] = useState(initialMembers === undefined);
   const [busyAction, setBusyAction] = useState(false);
   const [filter, setFilter] = useState<FilterKey>('ALL');
   const [search, setSearch] = useState('');
@@ -139,6 +147,9 @@ export function TeamManagementClient({ currentUserId }: { currentUserId: string 
   }, []);
 
   useEffect(() => {
+    if (initialMembers !== undefined) {
+      return;
+    }
     let active = true;
     (async () => {
       try {
@@ -169,7 +180,7 @@ export function TeamManagementClient({ currentUserId }: { currentUserId: string 
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialMembers]);
 
   useEffect(() => {
     if (!credentialModal && !editingMember && !confirmDeleteMember) return;

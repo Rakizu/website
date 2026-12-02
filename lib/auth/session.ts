@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { NextResponse } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -74,37 +75,70 @@ async function resolveAuthUserDualShield(request?: Request): Promise<User | null
   return null;
 }
 
+async function buildSessionFromIdentity(
+  userId: string,
+  email: string,
+  appMetadata: Record<string, unknown> | null | undefined
+): Promise<CmsSessionUser | null> {
+  const role = parseCmsRole(appMetadata?.cms_role);
+  if (!role) return null;
+
+  const profile = await resolveCmsProfileByUserId(userId, role, email);
+  if (!profile.isActive) {
+    return null;
+  }
+
+  const rawSpmbRole = typeof appMetadata?.spmb_role === 'string' ? appMetadata.spmb_role : '';
+
+  return {
+    userId,
+    email,
+    role,
+    username: profile.username,
+    fullName: profile.fullName,
+    title: profile.title,
+    waNumber: profile.waNumber,
+    isActive: profile.isActive,
+    hasSpmbAccess: SPMB_ROLES.has(rawSpmbRole),
+  };
+}
+
+const getCachedServerCmsSession = cache(async (): Promise<CmsSessionUser | null> => {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: claimsData, error } = await supabase.auth.getClaims();
+    const claims = claimsData?.claims;
+    const userId = typeof claims?.sub === 'string' ? claims.sub : '';
+    if (error || !userId) {
+      return null;
+    }
+
+    const appMetadata =
+      claims?.app_metadata && typeof claims.app_metadata === 'object'
+        ? (claims.app_metadata as Record<string, unknown>)
+        : null;
+    const email = typeof claims?.email === 'string' ? claims.email : '';
+
+    return buildSessionFromIdentity(userId, email, appMetadata);
+  } catch {
+    return null;
+  }
+});
+
 /**
  * Resolves the signed-in Studio CMS user via Dual-Shield auth (`Bearer` JWT or SSR cookies)
  * and verifies active status against `cms_staff_profiles`.
  */
 export async function getCmsSession(request?: Request): Promise<CmsSessionUser | null> {
+  if (!request) {
+    return getCachedServerCmsSession();
+  }
+
   try {
     const user = await resolveAuthUserDualShield(request);
     if (!user) return null;
 
-    const role = parseCmsRole(user.app_metadata?.cms_role);
-    if (!role) return null;
-
-    const profile = await resolveCmsProfileByUserId(user.id, role, user.email || '');
-    if (!profile.isActive) {
-      return null;
-    }
-
-    const rawSpmbRole =
-      typeof user.app_metadata?.spmb_role === 'string' ? user.app_metadata.spmb_role : '';
-
-    return {
-      userId: user.id,
-      email: user.email || '',
-      role,
-      username: profile.username,
-      fullName: profile.fullName,
-      title: profile.title,
-      waNumber: profile.waNumber,
-      isActive: profile.isActive,
-      hasSpmbAccess: SPMB_ROLES.has(rawSpmbRole),
-    };
+    return buildSessionFromIdentity(user.id, user.email || '', user.app_metadata);
   } catch {
     return null;
   }

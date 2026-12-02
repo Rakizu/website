@@ -25,6 +25,7 @@ export function AdminHeaderNav({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={false}
             aria-current={isActive ? 'page' : undefined}
             className={`shrink-0 min-h-[44px] inline-flex items-center px-3.5 md:px-4 rounded-full text-xs font-bold tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 ${
               isActive

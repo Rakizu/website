@@ -60,14 +60,17 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  const userId = typeof claims?.sub === 'string' ? claims.sub : '';
+  const appMetadata =
+    claims?.app_metadata && typeof claims.app_metadata === 'object'
+      ? (claims.app_metadata as Record<string, unknown>)
+      : null;
 
   if (isAdminRoute) {
-    const cmsRole =
-      typeof user?.app_metadata?.cms_role === 'string' ? user.app_metadata.cms_role : '';
-    const hasCmsAccess = Boolean(user && ALLOWED_CMS_ROLES.has(cmsRole));
+    const cmsRole = typeof appMetadata?.cms_role === 'string' ? appMetadata.cms_role : '';
+    const hasCmsAccess = Boolean(userId && ALLOWED_CMS_ROLES.has(cmsRole));
 
     if (!pathname.startsWith('/admin/login') && !hasCmsAccess) {
       return withNoIndex(NextResponse.redirect(new URL('/admin/login', request.url)));
@@ -87,9 +90,8 @@ export async function proxy(request: NextRequest) {
     return withNoIndex(response);
   }
 
-  const spmbRole =
-    typeof user?.app_metadata?.spmb_role === 'string' ? user.app_metadata.spmb_role : '';
-  const hasCommitteeAccess = Boolean(user && ALLOWED_SPMB_ROLES.has(spmbRole));
+  const spmbRole = typeof appMetadata?.spmb_role === 'string' ? appMetadata.spmb_role : '';
+  const hasCommitteeAccess = Boolean(userId && ALLOWED_SPMB_ROLES.has(spmbRole));
 
   if (!pathname.startsWith('/spmb/panitia/login') && !hasCommitteeAccess) {
     return withNoIndex(NextResponse.redirect(new URL('/spmb/panitia/login', request.url)));

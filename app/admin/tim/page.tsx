@@ -1,6 +1,7 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { getCmsSession } from '@/lib/auth/session';
+import { listAllStaffRows } from '@/lib/auth/team';
 import { TeamManagementClient } from '@/components/admin/TeamManagementClient';
 
 export const dynamic = 'force-dynamic';
@@ -14,5 +15,13 @@ export default async function AdminTeamPage() {
     redirect('/admin/artikel');
   }
 
-  return <TeamManagementClient currentUserId={session.userId} />;
+  const initial = await listAllStaffRows().catch(() => null);
+
+  return (
+    <TeamManagementClient
+      currentUserId={session.userId}
+      initialMembers={initial?.members}
+      initialCmsProfilesReady={initial?.cmsProfilesReady}
+    />
+  );
 }
