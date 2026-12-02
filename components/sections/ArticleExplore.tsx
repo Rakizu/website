@@ -98,7 +98,8 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                 key={a.id} 
                 href={`/artikel/${a.id}`} 
                 isRoute={true}
-                className="explore-card group block relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500"
+                preloadImage={a.image}
+                className="explore-card group block relative overflow-hidden bg-dark-ink/[0.03] rounded-xl p-4 md:p-6 border border-ink/10 hover:border-gold/45 transition-colors duration-500 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
               >
                 <div className="w-full aspect-[4/3] rounded-lg overflow-hidden mb-6 relative">
                   <div className="absolute inset-0 bg-dark-ink/20 group-hover:bg-transparent transition-colors duration-500 z-10" />
@@ -110,11 +111,11 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   />
                 </div>
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="text-xs uppercase tracking-widest font-semibold text-gold-deep">
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                  <span className="text-[13px] md:text-sm uppercase tracking-[0.14em] font-semibold text-gold-deep">
                     {a.kategori}
                   </span>
-                  <span className="text-xs font-mono text-muted-fg">
+                  <span className="text-[13px] md:text-sm font-mono text-muted-fg">
                     {a.tanggal}
                   </span>
                 </div>

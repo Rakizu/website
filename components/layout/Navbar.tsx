@@ -15,6 +15,7 @@ type LenisWindow = Window & {
   __lenis?: {
     stop: () => void;
     start: () => void;
+    resize?: () => void;
     scrollTo: (
       target: HTMLElement | number | string,
       opts?: { immediate?: boolean; force?: boolean; duration?: number }
@@ -62,9 +63,12 @@ export const Navbar = ({
   const mainBottomCapRef = useRef<HTMLDivElement>(null);
   const mainTopCapRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const suppressFocusOpenRef = useRef(false);
   const isAnimating = useRef(false);
   const [isCurtainActive, setIsCurtainActive] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
   const isHiddenRoute = pathname?.startsWith('/admin') || pathname?.startsWith('/spmb');
@@ -84,6 +88,36 @@ export const Navbar = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isMobileMenuOpen]);
+
+  useEffect(() => {
+    if (!activeDropdown) return;
+    const close = () => setActiveDropdown(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const activeEl = document.activeElement;
+      const panelTrigger = activeEl instanceof HTMLElement
+        ? activeEl.closest('[data-nav-item]')?.querySelector<HTMLAnchorElement>('[data-dropdown-trigger="true"]')
+        : null;
+      setActiveDropdown(null);
+      if (panelTrigger && activeEl !== panelTrigger) {
+        suppressFocusOpenRef.current = true;
+        panelTrigger.focus();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (desktopNavRef.current && !desktopNavRef.current.contains(e.target as Node)) {
+        close();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('blur', close);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', close);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [activeDropdown]);
 
   useGSAP(() => {
     if (isHiddenRoute) return;
@@ -121,7 +155,37 @@ export const Navbar = ({
     }
   }, { scope: navRef, dependencies: [pathname] });
 
-  const executeTransition = useCallback((href: string, isRoute: boolean = false) => {
+  const warmHeroImage = useCallback((url?: string): Promise<void> => {
+    if (!url || typeof window === 'undefined') return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const img = new window.Image();
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().then(done, done);
+        } else {
+          done();
+        }
+      };
+      img.onerror = done;
+      img.decoding = 'async';
+      img.src = url;
+      if (img.complete && img.naturalWidth > 0) {
+        if (typeof img.decode === 'function') {
+          img.decode().then(done, done);
+        } else {
+          done();
+        }
+      }
+    });
+  }, []);
+
+  const executeTransition = useCallback((href: string, isRoute: boolean = false, preloadImage?: string) => {
     if (isAnimating.current) return;
     
     const currentPath = window.location.pathname;
@@ -154,20 +218,40 @@ export const Navbar = ({
     const lenis = (window as LenisWindow).__lenis;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const jumpToHashAfterRoute = (hashSelector: string) => {
+    const jumpToHashAfterRoute = (hashSelector: string, onDone?: () => void) => {
+      try {
+        document.documentElement.classList.add('tj-gate-skip');
+        sessionStorage.setItem('hasPreloaded_v4', 'true');
+        localStorage.setItem('hasPreloaded_ts_v4', String(Date.now()));
+      } catch {
+        // Ignore storage errors
+      }
       let attempts = 0;
+      const snapToHash = (el: HTMLElement) => {
+        const activeLenis = (window as LenisWindow).__lenis;
+        activeLenis?.resize?.();
+        ScrollTrigger.refresh();
+        activeLenis?.resize?.();
+        if (activeLenis) {
+          activeLenis.scrollTo(el, { immediate: true, force: true });
+        } else {
+          el.scrollIntoView({ behavior: 'auto', block: 'start' });
+        }
+      };
       const tryLocate = () => {
         if (window.location.pathname === '/') {
           const el = document.querySelector(hashSelector) as HTMLElement | null;
           if (el) {
             requestAnimationFrame(() => {
-              const activeLenis = (window as LenisWindow).__lenis;
-              if (activeLenis) {
-                activeLenis.scrollTo(el, { immediate: true, force: true });
-              } else {
-                el.scrollIntoView({ behavior: 'auto', block: 'start' });
-              }
-              ScrollTrigger.refresh();
+              snapToHash(el);
+              // Re-snap once after Home GSAP sticky tracks finalize height so Lenis limit is exact
+              setTimeout(() => {
+                const latestEl = document.querySelector(hashSelector) as HTMLElement | null;
+                if (latestEl) {
+                  snapToHash(latestEl);
+                }
+                onDone?.();
+              }, 110);
             });
             return;
           }
@@ -175,9 +259,75 @@ export const Navbar = ({
         attempts += 1;
         if (attempts < 120) {
           requestAnimationFrame(tryLocate);
+        } else {
+          onDone?.();
         }
       };
       requestAnimationFrame(tryLocate);
+    };
+
+    const waitForRouteAndHero = (targetPath: string, imageReady: Promise<void>): Promise<void> => {
+      return new Promise((resolve) => {
+        let finished = false;
+        let preloaded = false;
+        let minDelayElapsed = false;
+
+        imageReady.then(() => {
+          preloaded = true;
+        });
+
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(maxCapTimer);
+          clearTimeout(minBreathTimer);
+          resolve();
+        };
+
+        // Never trap the user behind the curtain if network or image CDN stalls
+        const maxCapTimer = setTimeout(finish, 1800);
+        const minBreathTimer = setTimeout(() => {
+          minDelayElapsed = true;
+        }, 160);
+
+        const checkReady = () => {
+          if (finished) return;
+          const onTargetRoute = window.location.pathname === targetPath;
+          if (!onTargetRoute || !minDelayElapsed) {
+            requestAnimationFrame(checkReady);
+            return;
+          }
+
+          if (targetPath.startsWith('/artikel/')) {
+            const heroImg = document.querySelector<HTMLImageElement>(
+              `img[data-curtain-hero="${targetPath}"]`
+            );
+            const domHeroReady = Boolean(heroImg && heroImg.complete && heroImg.naturalWidth > 0);
+            if (!domHeroReady) {
+              requestAnimationFrame(checkReady);
+              return;
+            }
+            if (typeof heroImg?.decode === 'function') {
+              heroImg.decode().then(() => {
+                requestAnimationFrame(finish);
+              }, finish);
+              return;
+            }
+            if (preloaded || !preloadImage) {
+              requestAnimationFrame(finish);
+              return;
+            }
+          }
+
+          if (!preloadImage || preloaded) {
+            requestAnimationFrame(finish);
+          } else {
+            requestAnimationFrame(checkReady);
+          }
+        };
+
+        requestAnimationFrame(checkReady);
+      });
     };
 
     const leadPanel = leadPanelRef.current;
@@ -203,6 +353,17 @@ export const Navbar = ({
       setIsCurtainActive(true);
       lenis?.stop();
 
+      const targetRoutePath = isCrossPageHash
+        ? '/'
+        : computedIsRoute
+          ? href.split('#')[0] || '/'
+          : currentPath;
+
+      if (computedIsRoute || isCrossPageHash) {
+        router.prefetch(targetRoutePath);
+      }
+      const imageReadyPromise = warmHeroImage(preloadImage);
+
       const allPanels = [leadPanel, mainPanel];
       const allCaps = [leadBottomCap, leadTopCap, mainBottomCap, mainTopCap];
       [...allPanels, ...allCaps].forEach((el) => {
@@ -214,50 +375,88 @@ export const Navbar = ({
 
       content.style.pointerEvents = 'auto';
 
-      const tl = gsap.timeline();
-      const dropDuration = 0.44;
-      const staggerDelay = 0.08;
+      const dropDuration = 0.42;
+      const staggerDelay = 0.07;
+      const fullCoverTime = dropDuration + staggerDelay;
+
+      const liftCurtain = () => {
+        const liftTl = gsap.timeline();
+        const liftDuration = 0.44;
+        liftTl.to(content, { autoAlpha: 0, duration: 0.2, ease: 'power2.inOut' }, 0);
+        [
+          { panel: mainPanel, topCap: mainTopCap, offset: 0 },
+          { panel: leadPanel, topCap: leadTopCap, offset: 0.07 },
+        ].forEach(({ panel, topCap, offset }, idx) => {
+          liftTl.to(panel, { yPercent: 105, duration: liftDuration, ease: 'power3.inOut' }, offset);
+          liftTl.to(topCap, { scaleY: 1, duration: liftDuration * 0.48, ease: 'power2.out' }, offset);
+          liftTl.to(topCap, { scaleY: 0, duration: liftDuration * 0.52, ease: 'power2.in' }, offset + liftDuration * 0.48);
+
+          if (idx === 1) {
+            liftTl.add(() => {
+              gsap.set(allPanels, { autoAlpha: 0, yPercent: -105 });
+              gsap.set(allCaps, { scaleY: 0 });
+              [...allPanels, ...allCaps].forEach((el) => {
+                el.style.willChange = '';
+              });
+              content.style.pointerEvents = 'none';
+              isAnimating.current = false;
+              setIsCurtainActive(false);
+              const activeLenis = (window as LenisWindow).__lenis;
+              activeLenis?.resize?.();
+              activeLenis?.start();
+              requestAnimationFrame(() => {
+                ScrollTrigger.refresh();
+                activeLenis?.resize?.();
+              });
+            }, offset + liftDuration);
+          }
+        });
+      };
+
+      const dropTl = gsap.timeline();
 
       // 1. State Awal di Atas Layar
-      tl.set(allPanels, { autoAlpha: 1, yPercent: -105 });
-      tl.set(allCaps, { scaleY: 0 });
-      tl.set(content, { autoAlpha: 0 });
-      if (logoImage) tl.set(logoImage, { scale: 0.88, opacity: 0 });
-      if (pulseRing) tl.set(pulseRing, { scale: 1, opacity: 0 });
+      dropTl.set(allPanels, { autoAlpha: 1, yPercent: -105 });
+      dropTl.set(allCaps, { scaleY: 0 });
+      dropTl.set(content, { autoAlpha: 0 });
+      if (logoImage) dropTl.set(logoImage, { scale: 0.88, opacity: 0 });
+      if (pulseRing) dropTl.set(pulseRing, { scale: 1, opacity: 0 });
 
       // 2. Drop GPU Wave Curtain (Navy Blue Royale -> Midnight Oxford)
       [
         { panel: leadPanel, bottomCap: leadBottomCap, offset: 0 },
         { panel: mainPanel, bottomCap: mainBottomCap, offset: staggerDelay },
       ].forEach(({ panel, bottomCap, offset }) => {
-        tl.to(panel, { yPercent: 0, duration: dropDuration, ease: 'power3.inOut' }, offset);
-        tl.to(bottomCap, { scaleY: 1, duration: dropDuration * 0.48, ease: 'power2.out' }, offset);
-        tl.to(bottomCap, { scaleY: 0, duration: dropDuration * 0.52, ease: 'power2.in' }, offset + dropDuration * 0.48);
+        dropTl.to(panel, { yPercent: 0, duration: dropDuration, ease: 'power3.inOut' }, offset);
+        dropTl.to(bottomCap, { scaleY: 1, duration: dropDuration * 0.48, ease: 'power2.out' }, offset);
+        dropTl.to(bottomCap, { scaleY: 0, duration: dropDuration * 0.52, ease: 'power2.in' }, offset + dropDuration * 0.48);
       });
 
       // 3. Reveal Logo & Motif Emas saat tirai menutup
-      const fullCoverTime = dropDuration + staggerDelay;
-      tl.to(content, { autoAlpha: 1, duration: 0.25, ease: 'power2.out' }, dropDuration * 0.45);
+      dropTl.to(content, { autoAlpha: 1, duration: 0.24, ease: 'power2.out' }, dropDuration * 0.45);
       if (logoImage) {
-        tl.to(logoImage, { scale: 1, opacity: 1, duration: 0.45, ease: 'expo.out' }, dropDuration * 0.45);
+        dropTl.to(logoImage, { scale: 1, opacity: 1, duration: 0.42, ease: 'expo.out' }, dropDuration * 0.45);
       }
       if (pulseRing) {
-        tl.to(
+        dropTl.to(
           pulseRing,
-          { scale: 1.85, opacity: 0, duration: 0.48, ease: 'power2.out', startAt: { scale: 1, opacity: 0.7 } },
+          { scale: 1.85, opacity: 0, duration: 0.45, ease: 'power2.out', startAt: { scale: 1, opacity: 0.7 } },
           fullCoverTime
         );
       }
 
-      // 4. Jalankan Navigasi / Reset Lenis di balik tirai tertutup penuh
-      tl.add(() => {
+      // 4. Jalankan Navigasi di balik tirai, tunggu route & foto siap sebelum tirai terangkat
+      dropTl.add(() => {
         if (isCrossPageHash && normalizedHash) {
           router.push('/');
-          jumpToHashAfterRoute(normalizedHash);
+          jumpToHashAfterRoute(normalizedHash, () => {
+            setTimeout(liftCurtain, 140);
+          });
         } else if (computedIsRoute) {
           lenis?.scrollTo(0, { immediate: true, force: true });
           window.scrollTo({ top: 0, behavior: 'auto' });
           router.push(href);
+          waitForRouteAndHero(targetRoutePath, imageReadyPromise).then(liftCurtain);
         } else if (href === '/' || href === currentPath) {
           if (lenis) {
             lenis.scrollTo(0, { immediate: true, force: true });
@@ -265,44 +464,18 @@ export const Navbar = ({
             window.scrollTo({ top: 0, behavior: 'auto' });
           }
           setScrolledAttr(false);
+          setTimeout(liftCurtain, 220);
         } else if (target) {
           if (lenis) {
             lenis.scrollTo(target, { immediate: true, force: true });
           } else {
             target.scrollIntoView({ behavior: 'auto', block: 'start' });
           }
+          setTimeout(liftCurtain, 220);
+        } else {
+          setTimeout(liftCurtain, 180);
         }
-      }, fullCoverTime + 0.06);
-
-      // 5. Drain / Lift Wave Curtain ke Bawah (Midnight Oxford turun lebih dulu, Navy menyusul)
-      const liftStartTime = fullCoverTime + 0.34;
-      const liftDuration = 0.46;
-
-      tl.to(content, { autoAlpha: 0, duration: 0.22, ease: 'power2.inOut' }, liftStartTime);
-
-      [
-        { panel: mainPanel, topCap: mainTopCap, offset: liftStartTime },
-        { panel: leadPanel, topCap: leadTopCap, offset: liftStartTime + 0.07 },
-      ].forEach(({ panel, topCap, offset }, idx) => {
-        tl.to(panel, { yPercent: 105, duration: liftDuration, ease: 'power3.inOut' }, offset);
-        tl.to(topCap, { scaleY: 1, duration: liftDuration * 0.48, ease: 'power2.out' }, offset);
-        tl.to(topCap, { scaleY: 0, duration: liftDuration * 0.52, ease: 'power2.in' }, offset + liftDuration * 0.48);
-
-        if (idx === 1) {
-          tl.add(() => {
-            gsap.set(allPanels, { autoAlpha: 0, yPercent: -105 });
-            gsap.set(allCaps, { scaleY: 0 });
-            [...allPanels, ...allCaps].forEach((el) => {
-              el.style.willChange = '';
-            });
-            content.style.pointerEvents = 'none';
-            isAnimating.current = false;
-            setIsCurtainActive(false);
-            (window as LenisWindow).__lenis?.start();
-            requestAnimationFrame(() => ScrollTrigger.refresh());
-          }, offset + liftDuration);
-        }
-      });
+      }, fullCoverTime + 0.04);
     } else if (target) {
       if (lenis) {
         lenis.scrollTo(target, { duration: 0.9 });
@@ -322,13 +495,13 @@ export const Navbar = ({
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
-  }, [router, setScrolledAttr]);
+  }, [router, setScrolledAttr, warmHeroImage]);
 
   useEffect(() => {
     const listener = (e: Event) => {
-      const customEvent = e as CustomEvent<{ href: string; isRoute?: boolean }>;
+      const customEvent = e as CustomEvent<{ href: string; isRoute?: boolean; preloadImage?: string }>;
       if (customEvent.detail && customEvent.detail.href) {
-        executeTransition(customEvent.detail.href, customEvent.detail.isRoute);
+        executeTransition(customEvent.detail.href, customEvent.detail.isRoute, customEvent.detail.preloadImage);
       }
     };
     window.addEventListener('navigate-curtain', listener);
@@ -337,6 +510,8 @@ export const Navbar = ({
 
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
+    setActiveDropdown(null);
+    e.currentTarget.blur();
     if (href === '/') {
       setScrolledAttr(false);
     }
@@ -379,42 +554,87 @@ export const Navbar = ({
         {/* CENTER: Editorial Navigation Capsule */}
         <div className="items-center justify-center z-20 pointer-events-none hidden md:flex">
           <nav 
+            ref={desktopNavRef}
             aria-label="Navigasi utama"
+            onMouseLeave={() => setActiveDropdown(null)}
             className={`pointer-events-auto flex items-center gap-1 h-[46px] px-2 rounded-full transition-all duration-500 ${navCapsuleClass}`}
           >
-            {navLinks.map((link) => (
-              <div key={link.label} className="relative group">
-                <a
-                  href={link.href}
-                  onClick={(e) => handleNav(e, link.href)}
-                  className="relative flex items-center px-3.5 py-2 text-sm font-heading font-semibold uppercase tracking-[0.11em] transition-colors duration-200 text-ink/80 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 rounded-full"
-                >
-                  <span className="relative z-10">{link.label}</span>
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-1.5 left-4 right-4 h-px bg-gold origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out"
-                  />
-                </a>
+            {navLinks.map((link) => {
+              const hasChildren = Boolean(link.children?.length);
+              const isDropdownOpen = hasChildren && activeDropdown === link.label;
 
-                {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
-                {link.children && (
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200 ease-out translate-y-2 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
-                    <div className="flex flex-col min-w-[228px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(9,18,41,0.16)]">
-                      {link.children.map(child => (
-                        <a 
-                          key={child.label}
-                          href={child.href}
-                          onClick={(e) => handleNav(e, child.href)}
-                          className="px-4 py-2.5 text-sm font-heading font-semibold tracking-[0.08em] uppercase text-ink/85 hover:text-ink hover:bg-muted/70 rounded-sm transition-colors duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
-                        >
-                          {child.label}
-                        </a>
-                      ))}
+              return (
+                <div
+                  key={link.label}
+                  data-nav-item={link.label}
+                  onMouseEnter={() => setActiveDropdown(hasChildren ? link.label : null)}
+                  onMouseLeave={() => {
+                    if (hasChildren) {
+                      setActiveDropdown((prev) => (prev === link.label ? null : prev));
+                    }
+                  }}
+                  onFocus={(e) => {
+                    if (suppressFocusOpenRef.current) {
+                      suppressFocusOpenRef.current = false;
+                      return;
+                    }
+                    if (!hasChildren) {
+                      setActiveDropdown(null);
+                      return;
+                    }
+                    if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) {
+                      setActiveDropdown(link.label);
+                    }
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                      setActiveDropdown((prev) => (prev === link.label ? null : prev));
+                    }
+                  }}
+                  className="relative group/navitem"
+                >
+                  <a
+                    href={link.href}
+                    data-dropdown-trigger={hasChildren ? 'true' : undefined}
+                    onClick={(e) => handleNav(e, link.href)}
+                    className="relative flex items-center px-3.5 py-2 text-sm font-heading font-semibold uppercase tracking-[0.11em] transition-colors duration-200 text-ink/80 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 rounded-full"
+                  >
+                    <span className="relative z-10">{link.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute bottom-1.5 left-4 right-4 h-px bg-gold origin-left transition-transform duration-300 ease-out ${
+                        isDropdownOpen ? 'scale-x-100' : 'scale-x-0 group-hover/navitem:scale-x-100'
+                      }`}
+                    />
+                  </a>
+
+                  {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
+                  {link.children && (
+                    <div
+                      aria-hidden={!isDropdownOpen}
+                      className={`absolute top-full left-1/2 -translate-x-1/2 pt-3 transition-all duration-200 ease-out z-50 ${
+                        isDropdownOpen
+                          ? 'opacity-100 visible translate-y-0 pointer-events-auto'
+                          : 'opacity-0 invisible translate-y-2 pointer-events-none'
+                      }`}
+                    >
+                      <div className="flex flex-col min-w-[228px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(9,18,41,0.16)]">
+                        {link.children.map(child => (
+                          <a
+                            key={child.label}
+                            href={child.href}
+                            onClick={(e) => handleNav(e, child.href)}
+                            className="px-4 py-2.5 text-sm font-heading font-semibold tracking-[0.08em] uppercase text-ink/85 hover:text-ink hover:bg-muted/70 rounded-sm transition-colors duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
+                          >
+                            {child.label}
+                          </a>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                  )}
+                </div>
+              );
+            })}
           </nav>
         </div>
 

@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
+import { CurtainLink } from '@/components/ui/CurtainLink';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -73,14 +74,12 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
         {/* Article List: Editorial divider style */}
         <div id="artikel-list" className="flex flex-col divide-y divide-card-bg/10">
           {artikel.map((a, i) => (
-            <a 
-              href={`/artikel/${a.id}`} 
-              key={a.id} 
+            <CurtainLink
+              href={`/artikel/${a.id}`}
+              key={a.id}
+              isRoute={true}
+              preloadImage={a.image}
               className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4"
-              onClick={(e) => {
-                e.preventDefault();
-                window.dispatchEvent(new CustomEvent('navigate-curtain', { detail: { href: `/artikel/${a.id}`, isRoute: true } }));
-              }}
             >
               <article
                 className="artikel-item group grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 py-10 md:py-14 cursor-pointer hover:bg-card-bg/[0.04] transition-colors duration-500 rounded-2xl md:px-8 md:-mx-8"
@@ -124,7 +123,7 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
                   </div>
                 </div>
               </article>
-            </a>
+            </CurtainLink>
           ))}
         </div>
 

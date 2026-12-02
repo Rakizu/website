@@ -8,11 +8,13 @@ export function IslamicPattern({
   color = 'currentColor',
   opacity = 0.08,
   vignette = 'none',
+  fixed = false,
 }: {
   className?: string;
   color?: string;
   opacity?: number;
   vignette?: 'none' | 'radial-soft';
+  fixed?: boolean;
 }) {
   const vignetteMask =
     vignette === 'radial-soft'
@@ -22,7 +24,7 @@ export function IslamicPattern({
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 pointer-events-none ${className}`}
+      className={`${fixed ? 'fixed inset-0 h-[100dvh]' : 'absolute inset-0'} pointer-events-none ${className}`}
       style={vignetteMask ? { WebkitMaskImage: vignetteMask, maskImage: vignetteMask } : undefined}
     >
       <div

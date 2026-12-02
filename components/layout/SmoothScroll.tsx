@@ -11,9 +11,10 @@ gsap.registerPlugin(ScrollTrigger);
 
 export const SmoothScroll = () => {
   const pathname = usePathname();
+  const isDisabledRoute = Boolean(pathname?.startsWith('/admin') || pathname?.startsWith('/spmb'));
 
   useEffect(() => {
-    if (pathname?.startsWith('/admin') || pathname?.startsWith('/spmb')) return;
+    if (isDisabledRoute) return;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) {
@@ -21,7 +22,7 @@ export const SmoothScroll = () => {
       return;
     }
 
-    // Single-stage critically balanced smoothing (tau ~177ms @ 60Hz) to prevent double-damping with GSAP scrub:true
+    // Single-stage critically balanced smoothing (tau ~177ms @ 60Hz) persistent across public routes
     const lenis = new Lenis({
       lerp: 0.09,
       wheelMultiplier: 1.0,
@@ -51,7 +52,15 @@ export const SmoothScroll = () => {
       lenis.destroy();
       gsap.ticker.remove(updateRaf);
     };
-  }, [pathname]);
+  }, [isDisabledRoute]);
+
+  useEffect(() => {
+    if (isDisabledRoute) return;
+    const frameId = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [pathname, isDisabledRoute]);
 
   return null;
 };
