@@ -182,7 +182,21 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
         '(prefers-reduced-motion: reduce)'
       ).matches;
 
-      if (prefersReduced) {
+      const win = window as WindowWithGate;
+      let hasCachedGate = document.documentElement.classList.contains('tj-gate-skip');
+      if (!hasCachedGate) {
+        try {
+          const ts = Number(localStorage.getItem('hasPreloaded_ts_v4') || '0');
+          hasCachedGate =
+            sessionStorage.getItem('hasPreloaded_v4') === 'true' ||
+            (ts > 0 && Date.now() - ts < 43200000);
+        } catch {
+          hasCachedGate = false;
+        }
+      }
+      const alreadyDone = Boolean(hasCachedGate || (!win.__gateActive && win.__gateCompleted));
+
+      if (prefersReduced || alreadyDone) {
         gsap.set(
           [bgWash.current, heroVisual.current, '.hero-enter', '.hero-courtyard-dolly'],
           {
@@ -191,79 +205,90 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
             scale: 1,
           }
         );
+      } else {
+        const tl = gsap.timeline({ paused: true });
+
+        gsap.set(bgWash.current, { opacity: 0 });
+        gsap.set('.hero-enter', { y: 18, opacity: 0 });
+        gsap.set(heroVisual.current, { y: 20, opacity: 0 });
+        gsap.set('.hero-courtyard-dolly', { scale: 1.05, transformOrigin: 'center center' });
+
+        tl.to(bgWash.current, { opacity: 1, duration: 0.55, ease: 'power2.out' }, 0)
+          .to(
+            '.hero-enter',
+            { y: 0, opacity: 1, duration: 0.52, stagger: 0.05, ease: 'power3.out' },
+            0.03
+          )
+          .to(
+            heroVisual.current,
+            { y: 0, opacity: 1, duration: 0.58, ease: 'power3.out' },
+            0.06
+          )
+          .to(
+            '.hero-courtyard-dolly',
+            { scale: 1, duration: 0.72, ease: 'power3.out' },
+            0.06
+          );
+
+        let started = false;
+        const playEntrance = () => {
+          if (started) return;
+          started = true;
+          tl.play(0);
+        };
+
+        let fallbackTimer: number | undefined;
+        let hasGateCompleted = false;
+
+        const clearFallback = () => {
+          if (fallbackTimer !== undefined) {
+            window.clearTimeout(fallbackTimer);
+            fallbackTimer = undefined;
+          }
+        };
+
+        const handleGateStarted = () => {
+          if (hasGateCompleted) return;
+          clearFallback();
+          fallbackTimer = window.setTimeout(playEntrance, 5800);
+        };
+
+        const handleGateComplete = () => {
+          hasGateCompleted = true;
+          window.removeEventListener('gate:started', handleGateStarted);
+          clearFallback();
+          playEntrance();
+        };
+
+        window.addEventListener('gate:complete', handleGateComplete, { once: true });
+        window.addEventListener('gate:started', handleGateStarted, { once: true });
+        fallbackTimer = window.setTimeout(playEntrance, 7000);
+
+        const scrollTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: container.current,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+
+        scrollTl
+          .to(bgWash.current, { yPercent: 8, ease: 'none' }, 0)
+          .to(heroVisual.current, { yPercent: -10, ease: 'none' }, 0);
+
+        return () => {
+          window.removeEventListener('gate:complete', handleGateComplete);
+          window.removeEventListener('gate:started', handleGateStarted);
+          clearFallback();
+        };
+      }
+
+      if (prefersReduced) {
         return;
       }
 
-      // Masuk sinkron sesudah tirai GatePageV4 terbuka + Dolly courtyard settle + fallback 6.4s
-      const tl = gsap.timeline({ paused: true });
-
-      gsap.set(bgWash.current, { opacity: 0 });
-      gsap.set('.hero-enter', { y: 22, opacity: 0 });
-      gsap.set(heroVisual.current, { y: 28, opacity: 0 });
-      gsap.set('.hero-courtyard-dolly', { scale: 1.07, transformOrigin: 'center center' });
-
-      tl.to(bgWash.current, { opacity: 1, duration: 0.9, ease: 'power2.out' }, 0)
-        .to(
-          '.hero-enter',
-          { y: 0, opacity: 1, duration: 0.72, stagger: 0.08, ease: 'power3.out' },
-          0.06
-        )
-        .to(
-          heroVisual.current,
-          { y: 0, opacity: 1, duration: 0.85, ease: 'power3.out' },
-          0.12
-        )
-        .to(
-          '.hero-courtyard-dolly',
-          { scale: 1, duration: 1.1, ease: 'power3.out' },
-          0.12
-        );
-
-      let started = false;
-      const playEntrance = () => {
-        if (started) return;
-        started = true;
-        tl.play(0);
-      };
-
-      const win = window as WindowWithGate;
-      const alreadyDone =
-        !win.__gateActive &&
-        (win.__gateCompleted ||
-          sessionStorage.getItem('hasPreloaded_v4') === 'true');
-
-      let fallbackTimer: number | undefined;
-      let hasGateCompleted = false;
-
-      const clearFallback = () => {
-        if (fallbackTimer !== undefined) {
-          window.clearTimeout(fallbackTimer);
-          fallbackTimer = undefined;
-        }
-      };
-
-      const handleGateStarted = () => {
-        if (hasGateCompleted) return;
-        clearFallback();
-        fallbackTimer = window.setTimeout(playEntrance, 6400);
-      };
-
-      const handleGateComplete = () => {
-        hasGateCompleted = true;
-        window.removeEventListener('gate:started', handleGateStarted);
-        clearFallback();
-        playEntrance();
-      };
-
-      if (alreadyDone) {
-        gsap.delayedCall(0.06, playEntrance);
-      } else {
-        window.addEventListener('gate:complete', handleGateComplete, { once: true });
-        window.addEventListener('gate:started', handleGateStarted, { once: true });
-        fallbackTimer = window.setTimeout(playEntrance, 10500);
-      }
-
-      // Parallax halus menuju #visi saat discroll
+      // Parallax halus menuju #visi saat discroll (unjammed immediate render path)
       const scrollTl = gsap.timeline({
         scrollTrigger: {
           trigger: container.current,
@@ -276,12 +301,6 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
       scrollTl
         .to(bgWash.current, { yPercent: 8, ease: 'none' }, 0)
         .to(heroVisual.current, { yPercent: -10, ease: 'none' }, 0);
-
-      return () => {
-        window.removeEventListener('gate:complete', handleGateComplete);
-        window.removeEventListener('gate:started', handleGateStarted);
-        clearFallback();
-      };
     },
     { scope: container }
   );
@@ -307,7 +326,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-12 lg:gap-14 items-center">
           {/* ── KOLOM KIRI: Tajuk Editorial, Prosa, Aksi & Indeks 4 Pilar ── */}
           <div className="lg:col-span-7 flex flex-col items-start">
-            <div className="hero-enter w-full border-b border-ink/12 pb-3 mb-7 flex flex-wrap items-center justify-between gap-2 font-body text-xs tracking-[0.12em] text-muted-fg">
+            <div className="hero-enter w-full border-b border-ink/12 pb-3 mb-7 flex flex-wrap items-center justify-between gap-2 font-body text-sm tracking-[0.08em] text-muted-fg">
               <span>SMP Islam Terpadu</span>
               <span className="tabular-nums">
                 {academicYear} · {regionTag}
@@ -330,7 +349,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               <a
                 href="#daftar"
                 onClick={(e) => triggerCurtain(e, '#daftar')}
-                className="group relative overflow-hidden inline-flex items-center justify-center min-h-[48px] px-7 py-3.5 rounded-sm bg-ink text-cream font-heading font-semibold text-xs sm:text-sm uppercase tracking-[0.16em] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+                className="group relative overflow-hidden inline-flex items-center justify-center min-h-[48px] px-7 py-3.5 rounded-sm bg-ink text-cream font-heading font-semibold text-sm sm:text-[15px] uppercase tracking-[0.14em] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
               >
                 <span className="relative z-10">
                   Daftar SPMB {academicYear.replace(/^TA\s+/i, '')}
@@ -344,7 +363,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               <a
                 href="#visi"
                 onClick={(e) => scrollToSection(e, '#visi')}
-                className="group inline-flex items-center gap-3 min-h-[44px] py-2 font-heading font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] text-ink/85 hover:text-ink cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
+                className="group inline-flex items-center gap-3 min-h-[44px] py-2 font-heading font-semibold text-sm sm:text-[15px] uppercase tracking-[0.12em] text-ink/85 hover:text-ink cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
               >
                 <span>Pelajari Profil</span>
                 <span
@@ -379,7 +398,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                       }`}
                     >
                       <span
-                        className={`text-sm sm:text-[15px] ${
+                        className={`text-[15px] sm:text-base ${
                           isActive
                             ? 'font-heading font-bold text-ink'
                             : 'font-heading font-medium'
@@ -395,13 +414,13 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
               <div className="mt-4 min-h-[82px]">
                 <div
                   style={{ color: activePillar.textAccent }}
-                  className="font-body text-[11px] font-semibold uppercase tracking-[0.18em]"
+                  className="font-body text-[13px] sm:text-sm font-semibold uppercase tracking-[0.14em]"
                 >
                   {activePillar.tag}
                 </div>
                 <p
                   ref={copyBlock}
-                  className="mt-1.5 font-body text-sm sm:text-[15px] leading-[1.65] text-ink/85 max-w-[56ch]"
+                  className="mt-1.5 font-body text-[15px] sm:text-base leading-[1.65] text-ink/85 max-w-[56ch]"
                 >
                   {activePillar.deskripsi}
                 </p>
@@ -434,7 +453,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                 />
               </div>
 
-              <div className="mt-3.5 pt-3 border-t border-ink/10 flex flex-wrap items-center justify-between gap-2 font-body text-xs text-muted-fg tabular-nums">
+              <div className="mt-3.5 pt-3 border-t border-ink/10 flex flex-wrap items-center justify-between gap-2 font-body text-sm text-muted-fg tabular-nums">
                 <span>{jamOperasional}</span>
                 <span>
                   Kuota {kuota} Siswa · NPSN {npsn}

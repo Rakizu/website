@@ -94,10 +94,10 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
 
                 {/* Category + Date */}
                 <div className="md:col-span-2 flex flex-row md:flex-col gap-4 md:gap-2 items-center md:items-start">
-                  <span className="text-xs uppercase tracking-[0.2em] font-medium text-gold-soft">
+                  <span className="text-sm uppercase tracking-[0.16em] font-medium text-gold-soft">
                     {a.kategori}
                   </span>
-                  <span className="text-xs font-mono text-mist">{a.tanggal}</span>
+                  <span className="text-sm font-mono text-mist">{a.tanggal}</span>
                 </div>
 
                 {/* Title + Excerpt */}

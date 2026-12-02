@@ -387,7 +387,7 @@ export const Navbar = ({
                 <a
                   href={link.href}
                   onClick={(e) => handleNav(e, link.href)}
-                  className="relative flex items-center px-4 py-2 text-[13px] font-heading font-semibold uppercase tracking-[0.14em] transition-colors duration-200 text-ink/80 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 rounded-full"
+                  className="relative flex items-center px-3.5 py-2 text-sm font-heading font-semibold uppercase tracking-[0.11em] transition-colors duration-200 text-ink/80 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 rounded-full"
                 >
                   <span className="relative z-10">{link.label}</span>
                   <span
@@ -399,13 +399,13 @@ export const Navbar = ({
                 {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
                 {link.children && (
                   <div className="absolute top-full left-1/2 -translate-x-1/2 pt-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-200 ease-out translate-y-2 group-hover:translate-y-0 group-focus-within:translate-y-0 z-50">
-                    <div className="flex flex-col min-w-[216px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(9,18,41,0.16)]">
+                    <div className="flex flex-col min-w-[228px] p-1.5 rounded-sm border border-ink/12 bg-card-bg shadow-[0_18px_40px_-12px_rgba(9,18,41,0.16)]">
                       {link.children.map(child => (
                         <a 
                           key={child.label}
                           href={child.href}
                           onClick={(e) => handleNav(e, child.href)}
-                          className="px-4 py-2.5 text-xs font-heading font-semibold tracking-[0.12em] uppercase text-ink/80 hover:text-ink hover:bg-muted/70 rounded-sm transition-colors duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
+                          className="px-4 py-2.5 text-sm font-heading font-semibold tracking-[0.08em] uppercase text-ink/85 hover:text-ink hover:bg-muted/70 rounded-sm transition-colors duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
                         >
                           {child.label}
                         </a>
@@ -425,7 +425,7 @@ export const Navbar = ({
             onClick={(e) => handleNav(e, '#daftar')}
             className="pointer-events-auto relative hidden md:inline-flex px-6 h-[44px] rounded-sm overflow-hidden group shrink-0 items-center justify-center bg-dark-ink text-cream shadow-[0_8px_20px_rgba(9,18,41,0.14)] cursor-pointer transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
           >
-            <span className="relative z-10 text-xs font-heading font-semibold uppercase tracking-[0.16em]">
+            <span className="relative z-10 text-sm font-heading font-semibold uppercase tracking-[0.12em]">
               Daftar
             </span>
             <span
@@ -443,7 +443,7 @@ export const Navbar = ({
             aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-            <span className="font-heading text-xs font-semibold uppercase tracking-[0.14em]">
+            <span className="font-heading text-sm font-semibold uppercase tracking-[0.1em]">
               {isMobileMenuOpen ? 'Tutup' : 'Menu'}
             </span>
           </button>

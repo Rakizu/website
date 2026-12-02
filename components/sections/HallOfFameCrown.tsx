@@ -336,7 +336,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                   <p className="text-[#D4AF37]/60 text-[14px] tracking-[0.8em] uppercase font-mono font-semibold">كتاب الشرف</p>
                   <GoldRule width="w-32" />
                   
-                  <p className="text-[#F8F7F2]/40 text-[11px] tracking-[0.3em] uppercase mt-8 font-mono border-t border-b border-[#D4AF37]/20 py-2 px-6">Kitab Kehormatan</p>
+                  <p className="text-[#F8F7F2]/75 text-xs sm:text-sm tracking-[0.24em] uppercase mt-8 font-mono border-t border-b border-[#D4AF37]/25 py-2 px-6">Kitab Kehormatan</p>
                 </div>
               </div>
             </div>
@@ -361,8 +361,8 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                       <div className="absolute inset-0 shadow-[inset_0_0_40px_rgba(26,18,11,0.5)] pointer-events-none" />
                       
                       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-[#1A120B]/95 via-[#1A120B]/60 to-transparent pt-12 pb-4 px-4 text-center z-10">
-                        <p className="text-[#F5E6A3] text-[11px] tracking-[0.3em] uppercase font-mono">{item.tahun} · {item.tingkat}</p>
-                        <p className="text-white/90 text-sm font-heading font-semibold mt-1 drop-shadow-md">{item.nama}</p>
+                        <p className="text-[#F5E6A3] text-xs sm:text-[13px] tracking-[0.22em] uppercase font-mono">{item.tahun} · {item.tingkat}</p>
+                        <p className="text-white/95 text-sm sm:text-base font-heading font-semibold mt-1 drop-shadow-md">{item.nama}</p>
                       </div>
                     </div>
                   </div>
@@ -378,18 +378,18 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                     <div className="absolute inset-4 border border-[#C8B48A]/30" />
                     <FourCorners size="w-7 h-7" />
                     <div className="absolute inset-0 flex flex-col justify-center px-7 md:px-10 py-8">
-                      <span className="text-[#B8860B]/40 text-[10px] font-mono tracking-[0.5em] uppercase mb-5">— No. {String(i + 1).padStart(2, '0')} —</span>
+                      <span className="text-[#704E10]/75 text-xs font-mono tracking-[0.35em] uppercase mb-5">No. {String(i + 1).padStart(2, '0')}</span>
                       <h2 className="text-[20px] md:text-[26px] font-heading font-bold tracking-tight leading-[1.15] text-[#2C1810] mb-2">{item.nama}</h2>
-                      <p className="text-[#5C3D2E] text-[11px] md:text-[12px] tracking-[0.12em] uppercase font-medium mb-4 leading-relaxed">{item.judul}</p>
+                      <p className="text-[#5C3D2E] text-[13px] md:text-sm tracking-[0.08em] uppercase font-medium mb-4 leading-relaxed">{item.judul}</p>
                       <div className="flex items-center gap-2.5 mb-5">
-                        <span className="px-2.5 py-1 border border-[#B8860B]/30 text-[#8B6914] text-[9px] tracking-[0.15em] uppercase font-mono rounded-sm bg-[#D4AF37]/5">{item.tingkat}</span>
-                        <span className="text-[#B8860B]/30 text-[10px]">•</span>
-                        <span className="text-[#8B7355]/60 text-[9px] tracking-[0.15em] uppercase font-mono">{item.tahun}</span>
+                        <span className="px-2.5 py-1 border border-[#B8860B]/35 text-[#704E10] text-xs tracking-[0.12em] uppercase font-mono rounded-sm bg-[#D4AF37]/8">{item.tingkat}</span>
+                        <span className="text-[#8B6914]/60 text-xs">•</span>
+                        <span className="text-[#5C3D2E]/85 text-xs tracking-[0.12em] uppercase font-mono">{item.tahun}</span>
                       </div>
                       <GoldRule width="w-20" />
                       <blockquote className="mt-5 relative pl-4 border-l-2 border-[#D4AF37]/30">
                         <span className="text-[#B8860B]/30 text-3xl font-serif absolute -top-3 -left-1 leading-none">&ldquo;</span>
-                        <p className="text-[#3E2A1C] text-[12px] md:text-[14px] italic leading-[1.7] font-light">{item.kutipan}</p>
+                        <p className="text-[#3E2A1C] text-sm md:text-[15px] italic leading-[1.7] font-light">{item.kutipan}</p>
                         <span className="text-[#B8860B]/30 text-3xl font-serif leading-none">&rdquo;</span>
                       </blockquote>
                       <div className="mt-6 flex items-center gap-2 opacity-20">
@@ -417,7 +417,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                     &ldquo;Kejayaan Bukanlah Akhir, Melainkan Awal dari Sejarah Baru.&rdquo;
                   </blockquote>
                   <GoldRule width="w-20" />
-                  <p className="text-[#F8F7F2]/25 text-[9px] tracking-[0.5em] uppercase font-mono mt-4">Teruslah Berkarya</p>
+                  <p className="text-[#F8F7F2]/65 text-xs tracking-[0.38em] uppercase font-mono mt-4">Teruslah Berkarya</p>
                 </div>
               </div>
             </div>
@@ -466,7 +466,7 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
         <h2 className="text-2xl md:text-4xl lg:text-5xl font-heading font-normal tracking-tight leading-snug max-w-3xl mb-6"
           style={{ background: 'linear-gradient(160deg, #D4AF37, #F5E6A3 45%, #D4AF37 55%, #B8860B)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}
         >&ldquo;Kejayaan Bukanlah Akhir,<br />Melainkan Awal dari Sejarah Baru.&rdquo;</h2>
-        <span className="text-[#F8F7F2]/40 text-[10px] md:text-xs font-mono tracking-[0.5em] uppercase">Teruslah Berkarya</span>
+        <span className="text-[#F8F7F2]/70 text-xs md:text-sm font-mono tracking-[0.4em] uppercase">Teruslah Berkarya</span>
       </div>
       </section>
     </div>

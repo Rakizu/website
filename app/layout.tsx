@@ -52,7 +52,7 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(sessionStorage.getItem('hasPreloaded_v4')==='true')document.documentElement.classList.add('tj-gate-skip')}catch(e){}",
+              "try{var s=sessionStorage.getItem('hasPreloaded_v4')==='true';var l=Number(localStorage.getItem('hasPreloaded_ts_v4')||'0');if(s||(l>0&&Date.now()-l<43200000)){document.documentElement.classList.add('tj-gate-skip');sessionStorage.setItem('hasPreloaded_v4','true');}}catch(e){}",
           }}
         />
       </head>

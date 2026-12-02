@@ -92,7 +92,7 @@ export const Footer = ({
             </p>
             <div className="inline-flex items-center gap-3 bg-white/5 border border-white/12 px-4 py-2 rounded-full">
               <span aria-hidden="true" className="w-2 h-2 rotate-45 bg-gold inline-block" />
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-card-bg/90">
+              <span className="text-sm font-semibold uppercase tracking-[0.16em] text-card-bg/90">
                 NPSN: {npsn}
               </span>
             </div>
@@ -100,7 +100,7 @@ export const Footer = ({
 
           <div className="flex flex-col md:flex-row gap-16 md:gap-32">
             <div className="flex flex-col gap-8">
-              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-mist/80">Navigasi</h4>
+              <h4 className="text-sm uppercase tracking-[0.16em] font-semibold text-mist/85">Navigasi</h4>
               <div className="grid grid-cols-2 gap-x-16 gap-y-5">
                 {navLinks.map(link => (
                   <a 
@@ -124,7 +124,7 @@ export const Footer = ({
             </div>
             
             <div className="flex flex-col gap-8">
-              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-mist/80">Kontak & Lokasi</h4>
+              <h4 className="text-sm uppercase tracking-[0.16em] font-semibold text-mist/85">Kontak & Lokasi</h4>
               <div className="flex flex-col gap-5 text-mist max-w-[250px] font-body text-base">
                 <p className="leading-relaxed">
                   {address}

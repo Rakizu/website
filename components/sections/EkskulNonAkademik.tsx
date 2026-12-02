@@ -494,7 +494,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
 
       {/* Deep Parallax Editorial Watermark */}
       <div ref={bgTitleRef} className="absolute top-10 md:top-14 left-8 md:left-16 z-0 pointer-events-none select-none">
-        <span className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-gold-soft/75 block mb-3">
+        <span className="text-sm md:text-base font-heading font-bold uppercase tracking-[0.3em] text-gold-soft/85 block mb-3">
           PENGEMBANGAN KARAKTER &amp; BAKAT
         </span>
         <h2 className="text-[11vw] font-heading font-bold tracking-tighter leading-none text-white/[0.05] whitespace-nowrap">

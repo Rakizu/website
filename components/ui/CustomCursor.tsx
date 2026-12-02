@@ -373,7 +373,7 @@ export const CustomCursor = () => {
         >
           <span
             ref={badgeTextRef}
-            className="text-[9px] font-heading font-black tracking-[0.16em] text-dark-ink uppercase select-none"
+            className="text-[11px] font-heading font-black tracking-[0.12em] text-dark-ink uppercase select-none"
           >
             GESER
           </span>

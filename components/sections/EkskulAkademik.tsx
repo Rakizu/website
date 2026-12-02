@@ -124,7 +124,7 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
         ref={bgTextRef}
         className="sticky top-0 w-full h-[100dvh] flex flex-col items-center justify-center z-0 pointer-events-none px-6 text-center"
       >
-        <h2 className="text-xs md:text-sm font-heading font-bold uppercase tracking-[0.4em] text-royale mb-6">
+        <h2 className="text-sm md:text-base font-heading font-bold uppercase tracking-[0.3em] text-royale mb-6">
           Minat &amp; Bakat
         </h2>
         <h3 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink">

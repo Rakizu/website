@@ -16,6 +16,8 @@ import { useGSAP } from '@gsap/react';
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const STORAGE_KEY = 'hasPreloaded_v4';
+const LOCAL_TS_KEY = 'hasPreloaded_ts_v4';
+const GATE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 function subscribePreload(callback: () => void) {
   window.addEventListener('storage', callback);
@@ -23,7 +25,13 @@ function subscribePreload(callback: () => void) {
 }
 
 function getPreloadSnapshot() {
-  return sessionStorage.getItem(STORAGE_KEY) === 'true';
+  try {
+    if (sessionStorage.getItem(STORAGE_KEY) === 'true') return true;
+    const ts = Number(localStorage.getItem(LOCAL_TS_KEY) || '0');
+    return ts > 0 && Date.now() - ts < GATE_CACHE_TTL_MS;
+  } catch {
+    return false;
+  }
 }
 
 function getPreloadServerSnapshot() {
@@ -45,8 +53,8 @@ export interface GatePillarInput {
 }
 
 const DEFAULT_PRELOAD_IMAGES = ['/uploads/hero-courtyard-v1.png'];
-const PRELOAD_MIN_MS = 600;
-const PRELOAD_MAX_MS = 3200;
+const PRELOAD_MIN_MS = 320;
+const PRELOAD_MAX_MS = 1800;
 
 function preloadSingleImage(src: string): Promise<void> {
   if (typeof window === 'undefined' || !src) return Promise.resolve();
@@ -369,7 +377,11 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
   const finishGate = useCallback(() => {
     const win = window as WindowWithGate;
     if (!ignoreSessionCache) {
-      sessionStorage.setItem(STORAGE_KEY, 'true');
+      try {
+        sessionStorage.setItem(STORAGE_KEY, 'true');
+        localStorage.setItem(LOCAL_TS_KEY, String(Date.now()));
+      } catch {}
+      document.documentElement.classList.add('tj-gate-skip');
     }
     win.__gateActive = false;
     win.__gateCompleted = true;
@@ -392,9 +404,18 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
   useEffect(() => {
     const win = window as WindowWithGate;
-    if (isCompleted) {
+    const cachedSkip = !ignoreSessionCache && getPreloadSnapshot();
+    if (isCompleted || cachedSkip) {
       win.__gateActive = false;
-      win.__gateCompleted = true;
+      if (!win.__gateCompleted) {
+        win.__gateCompleted = true;
+        window.dispatchEvent(new CustomEvent('gate:complete'));
+      }
+      if (!ignoreSessionCache) {
+        document.documentElement.classList.add('tj-gate-skip');
+      }
+      document.body.style.overflow = '';
+      win.__lenis?.start();
       return;
     }
 
@@ -407,11 +428,17 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
       document.body.style.overflow = '';
       win.__lenis?.start();
     };
-  }, [isCompleted]);
+  }, [ignoreSessionCache, isCompleted]);
 
   const skipGate = useCallback(() => {
     if (hasExitedRef.current || isCompleted || !containerRef.current) return;
     hasExitedRef.current = true;
+    if (!ignoreSessionCache) {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, 'true');
+        localStorage.setItem(LOCAL_TS_KEY, String(Date.now()));
+      } catch {}
+    }
 
     timelineRef.current?.kill();
     gsap.killTweensOf(
@@ -451,7 +478,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         { xPercent: 104, duration: 0.5, ease: 'power3.inOut' },
         0.1
       );
-  }, [dispatchGateOpening, finishGate, isCompleted]);
+  }, [dispatchGateOpening, finishGate, ignoreSessionCache, isCompleted]);
 
   useEffect(() => {
     if (isCompleted) return;
@@ -466,9 +493,14 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
   useGSAP(
     () => {
-      if (isCompleted || !containerRef.current) return;
-
       const win = window as WindowWithGate;
+      const cachedSkip = !ignoreSessionCache && getPreloadSnapshot();
+      if (isCompleted || cachedSkip || !containerRef.current) {
+        win.__gateActive = false;
+        win.__gateCompleted = true;
+        return;
+      }
+
       win.__gateActive = true;
       win.__gateCompleted = false;
 
@@ -961,7 +993,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             />
           </div>
 
-          <p className="font-body text-[11px] md:text-xs font-semibold uppercase tracking-[0.22em] text-gold-soft">
+          <p className="font-body text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-gold-soft">
             {schoolName}
           </p>
 
@@ -977,7 +1009,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
               />
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between font-body text-[11px] tracking-[0.12em] text-card-bg/75">
+            <div className="mt-2.5 flex items-center justify-between font-body text-xs sm:text-sm tracking-[0.08em] text-card-bg/85">
               <span>Menyiapkan tampilan</span>
               <span className="font-semibold text-gold-soft tabular-nums">
                 {preloadPercent}%
@@ -1075,7 +1107,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                   <div
                     className={`gate-b${idx + 1}-card opacity-0 w-full bg-card-bg border border-ink/10 rounded-xl shadow-[0_32px_72px_-16px_rgba(5,11,28,0.32)] overflow-hidden will-change-transform`}
                   >
-                    <div className="border-b border-ink/10 px-6 py-3 flex items-center justify-center font-body text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-fg">
+                    <div className="border-b border-ink/10 px-6 py-3 flex items-center justify-center font-body text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] text-muted-fg">
                       <span>{beat.tag}</span>
                     </div>
                     <div className="px-6 py-6 md:px-10 md:py-8 flex items-center justify-center">
@@ -1172,7 +1204,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
 
               {/* Unboxed Editorial Typography Caption */}
               <div className="gate-q-caption relative z-20 flex flex-col items-center text-center will-change-transform">
-                <span className="font-body text-[9px] md:text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-soft mb-1">
+                <span className="font-body text-xs sm:text-[13px] font-semibold uppercase tracking-[0.16em] text-gold-soft mb-1">
                   {beat.tag}
                 </span>
                 <span
@@ -1229,7 +1261,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             </div>
 
             <div className="overflow-hidden mb-2 md:mb-3">
-              <span className="gate-eyebrow opacity-0 inline-block font-body font-semibold text-[11px] sm:text-xs md:text-sm tracking-[0.22em] uppercase text-gold-soft">
+              <span className="gate-eyebrow opacity-0 inline-block font-body font-semibold text-xs sm:text-sm md:text-[15px] tracking-[0.18em] uppercase text-gold-soft">
                 {eyebrowText} · SMP Islam Terpadu
               </span>
             </div>
@@ -1264,7 +1296,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         type="button"
         onClick={skipGate}
         aria-label="Lewati animasi pembuka"
-        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-50 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-xs md:text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-50 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
       >
         Lewati Intro
       </button>

@@ -112,7 +112,7 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
         
         {/* Header */}
         <div className="text-center mb-32 md:mb-48 relative">
-          <div className="inline-flex border border-ink/12 px-5 py-2 text-xs font-semibold uppercase tracking-[0.25em] text-gold-deep mb-8 rounded-full bg-card-bg shadow-sm">
+          <div className="inline-flex border border-ink/12 px-5 py-2 text-sm font-semibold uppercase tracking-[0.2em] text-gold-deep mb-8 rounded-full bg-card-bg shadow-sm">
             {kurikulum.badge || 'Struktur Pembelajaran'}
           </div>
           <h2 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink mb-6">
