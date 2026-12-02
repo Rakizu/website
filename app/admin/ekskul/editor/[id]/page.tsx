@@ -84,6 +84,8 @@ export default function AdminEkskulEditor() {
       for (const file of files) {
         const data = new FormData();
         data.append('file', file);
+        data.append('domain', 'ekskul');
+        data.append('entitySlug', formData.nama || id || 'ekskul');
         
         const res = await fetch('/api/upload', {
           method: 'POST',

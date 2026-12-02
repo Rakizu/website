@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const ADMIN_NAV_ITEMS = [
+const ADMIN_CMS_ITEMS = [
   { href: '/admin/artikel', label: 'Artikel' },
   { href: '/admin/ekskul', label: 'Ekskul' },
   { href: '/admin/prestasi', label: 'Prestasi' },
@@ -11,18 +11,20 @@ const ADMIN_NAV_ITEMS = [
   { href: '/admin/fasilitas', label: 'Fasilitas' },
   { href: '/admin/identitas', label: 'Identitas' },
   { href: '/admin/konten', label: 'Konten' },
-  { href: '/spmb/panitia', label: 'Portal SPMB' },
 ] as const;
 
-export function AdminHeaderNav() {
+export function AdminHeaderNav({ hasSpmbAccess = false }: { hasSpmbAccess?: boolean }) {
   const pathname = usePathname();
+  const navItems = hasSpmbAccess
+    ? [...ADMIN_CMS_ITEMS, { href: '/spmb/panitia', label: 'Portal SPMB' }]
+    : ADMIN_CMS_ITEMS;
 
   return (
     <nav
       aria-label="Navigasi CMS Admin"
       className="w-full lg:w-auto flex items-center gap-1 md:gap-1.5 overflow-x-auto pb-1 lg:pb-0 pt-2 lg:pt-0 border-t border-slate-100 lg:border-t-0"
     >
-      {ADMIN_NAV_ITEMS.map((item) => {
+      {navItems.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <Link

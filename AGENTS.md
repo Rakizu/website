@@ -6,3 +6,6 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## SPMB Canonical Contract
 For all work touching `/spmb`, `/api/spmb`, `/api/cron/spmb-keepalive`, `supabase/`, or school admissions features, read [SPMB_CANONICAL_CONTRACT.md](SPMB_CANONICAL_CONTRACT.md) first and adhere strictly to its file-naming, security, RBAC, and multi-year contracts.
+
+## CMS & Cloudinary Canonical Contract
+For all work touching `/admin`, `/api/artikel`, `/api/guru`, `/api/ekskul`, `/api/fasilitas`, `/api/prestasi`, `/api/identitas`, `/api/konten`, `/api/upload`, `lib/cms/`, `lib/cloudinary/`, or `supabase/`, read [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](CMS_CLOUDINARY_CANONICAL_CONTRACT.md) first and follow the 3-path backend separation (`Supabase SPMB`, `Supabase CMS`, `Cloudinary Media CDN`) and canonical Cloudinary naming rules.

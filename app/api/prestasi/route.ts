@@ -1,63 +1,60 @@
 import { NextResponse } from 'next/server';
-import { promises as fs } from 'fs';
-import path from 'path';
+import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
+import { createCmsAchievement, listCmsAchievements } from '@/lib/cms/repository';
 
-const dataFilePath = path.join(process.cwd(), 'content', 'data.json');
-
-async function readData() {
-  const fileContents = await fs.readFile(dataFilePath, 'utf8');
-  return JSON.parse(fileContents);
-}
-
-async function writeData(data: unknown) {
-  await fs.writeFile(dataFilePath, JSON.stringify(data, null, 2), 'utf8');
-}
-
-// GET all prestasi
 export async function GET() {
   try {
-    const data = await readData();
-    return NextResponse.json({ success: true, data: data.prestasi || [] }, { status: 200 });
+    const items = await listCmsAchievements();
+    return NextResponse.json({ success: true, data: items }, { status: 200 });
   } catch (error) {
     console.error('Error reading prestasi:', error);
-    return NextResponse.json({ success: false, message: 'Gagal mengambil data prestasi' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: 'Gagal mengambil data prestasi' },
+      { status: 500 }
+    );
   }
 }
 
-// POST new prestasi
 export async function POST(request: Request) {
   try {
     const auth = await requireSessionRole(['publisher']);
     if (!auth.ok) return auth.response;
 
-    const body = await request.json();
-    const data = await readData();
-    
-    if (!body.nama || !body.judul) {
-      return NextResponse.json({ success: false, message: 'Nama dan judul prestasi wajib diisi' }, { status: 400 });
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (
+      !body ||
+      typeof body.nama !== 'string' ||
+      !body.nama.trim() ||
+      typeof body.judul !== 'string' ||
+      !body.judul.trim()
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'Nama dan judul prestasi wajib diisi' },
+        { status: 400 }
+      );
     }
 
-    const newId = `p${Date.now()}`;
-    
-    const newPrestasi = {
-      id: newId,
-      nama: body.nama,
-      judul: body.judul,
-      tingkat: body.tingkat || 'Sekolah',
-      tahun: body.tahun || new Date().getFullYear().toString(),
-      kutipan: body.kutipan || '',
-      image: body.image || ''
-    };
+    const created = await createCmsAchievement({
+      id: `p${Date.now()}`,
+      nama: body.nama.trim(),
+      judul: body.judul.trim(),
+      tingkat: typeof body.tingkat === 'string' && body.tingkat.trim() ? body.tingkat.trim() : 'Sekolah',
+      tahun:
+        typeof body.tahun === 'string' && body.tahun.trim()
+          ? body.tahun.trim()
+          : new Date().getFullYear().toString(),
+      kutipan: typeof body.kutipan === 'string' ? body.kutipan.trim() : '',
+      image: typeof body.image === 'string' ? body.image.trim() : '',
+    });
 
-    if (!data.prestasi) data.prestasi = [];
-    data.prestasi.push(newPrestasi);
-    
-    await writeData(data);
-    
-    return NextResponse.json({ success: true, data: newPrestasi }, { status: 201 });
+    revalidatePath('/');
+    return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (error) {
     console.error('Error creating prestasi:', error);
-    return NextResponse.json({ success: false, message: 'Gagal menyimpan prestasi' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal menyimpan prestasi' },
+      { status: 500 }
+    );
   }
 }

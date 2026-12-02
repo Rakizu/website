@@ -149,6 +149,9 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
     try {
       const body = new FormData();
       body.append('file', file);
+      body.append('domain', 'konten');
+      body.append('slot', 'visimisi');
+      body.append('entitySlug', 'visimisi');
       const res = await fetch('/api/upload', { method: 'POST', body });
       const json = await res.json();
       if (!res.ok || !json.success || !json.url) {

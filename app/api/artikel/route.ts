@@ -1,82 +1,80 @@
 import { NextResponse } from 'next/server';
-import { promises as fs } from 'fs';
-import path from 'path';
 import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
+import { createCmsArticle, listCmsArticles } from '@/lib/cms/repository';
 
-const dataFilePath = path.join(process.cwd(), 'content', 'data.json');
-
-async function readData() {
-  const fileContents = await fs.readFile(dataFilePath, 'utf8');
-  return JSON.parse(fileContents);
-}
-
-async function writeData(data: any) {
-  await fs.writeFile(dataFilePath, JSON.stringify(data, null, 2), 'utf8');
-}
-
-// GET all articles
 export async function GET() {
   try {
-    const data = await readData();
-    return NextResponse.json({ success: true, data: data.artikel }, { status: 200 });
+    const articles = await listCmsArticles();
+    return NextResponse.json({ success: true, data: articles }, { status: 200 });
   } catch (error) {
     console.error('Error reading articles:', error);
     return NextResponse.json({ success: false, message: 'Gagal mengambil data artikel' }, { status: 500 });
   }
 }
 
-// POST new article
 export async function POST(request: Request) {
   try {
     const auth = await requireSessionRole(['publisher', 'writer']);
     if (!auth.ok) return auth.response;
 
-    const body = await request.json();
-    const data = await readData();
-    
-    // Validasi data dasar
-    if (!body.judul || !body.content) {
-      return NextResponse.json({ success: false, message: 'Judul dan konten wajib diisi' }, { status: 400 });
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.judul !== 'string' || !body.judul.trim() || typeof body.content !== 'string' || !body.content.trim()) {
+      return NextResponse.json(
+        { success: false, message: 'Judul dan konten wajib diisi' },
+        { status: 400 }
+      );
     }
 
-    // Buat ID baru (ar + angka unik)
     const newId = `ar${Date.now()}`;
-    
-    // Gunakan tanggal saat ini jika tidak ada
-    const today = new Date();
-    const formattedDate = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }).format(today);
+    const formattedDate = new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
 
-    // Hitung waktu baca (asumsi rata-rata kecepatan baca 200 kata/menit)
-    const wordCount = body.content.trim().split(/\s+/).length;
+    const rawContent = body.content.trim();
+    const wordCount = rawContent.split(/\s+/).filter(Boolean).length;
     const readingTime = Math.max(1, Math.ceil(wordCount / 200));
 
-    const newArticle = {
-      id: newId,
-      judul: body.judul,
-      kategori: body.kategori || 'Edukasi',
-      tanggal: body.tanggal || formattedDate,
-      excerpt: body.excerpt || body.content.substring(0, 100) + '...',
-      image: body.image || 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?q=80&w=800&auto=format&fit=crop',
-      content: body.content,
-      penulis: body.penulis || 'Tim Redaksi',
-      author_role: body.author_role || 'Editor Utama',
-      author_avatar: body.author_avatar || '',
-      tags: body.tags || [],
-      status: body.status || 'Published',
-      waktu_baca: `${readingTime} Menit Baca`
-    };
+    const created = await createCmsArticle(
+      {
+        id: newId,
+        judul: body.judul.trim(),
+        kategori: typeof body.kategori === 'string' && body.kategori.trim() ? body.kategori.trim() : 'Edukasi',
+        tanggal: typeof body.tanggal === 'string' && body.tanggal.trim() ? body.tanggal.trim() : formattedDate,
+        excerpt:
+          typeof body.excerpt === 'string' && body.excerpt.trim()
+            ? body.excerpt.trim()
+            : `${rawContent.replace(/<[^>]*>/g, ' ').trim().slice(0, 140)}...`,
+        image:
+          typeof body.image === 'string' && body.image.trim()
+            ? body.image.trim()
+            : '/uploads/hero-courtyard-v1.png',
+        content: body.content,
+        penulis:
+          typeof body.penulis === 'string' && body.penulis.trim() ? body.penulis.trim() : 'Tim Redaksi',
+        author_role:
+          typeof body.author_role === 'string' && body.author_role.trim()
+            ? body.author_role.trim()
+            : 'Editor Utama',
+        author_avatar: typeof body.author_avatar === 'string' ? body.author_avatar.trim() : '',
+        tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
+        status: body.status === 'Draft' ? 'Draft' : 'Published',
+        waktu_baca: `${readingTime} Menit Baca`,
+      },
+      auth.userId
+    );
 
-    // Tambahkan di urutan paling awal
-    data.artikel.unshift(newArticle);
-    
-    await writeData(data);
     revalidatePath('/');
     revalidatePath(`/artikel/${newId}`);
-    
-    return NextResponse.json({ success: true, data: newArticle }, { status: 201 });
+
+    return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (error) {
     console.error('Error creating article:', error);
-    return NextResponse.json({ success: false, message: 'Gagal menyimpan artikel' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal menyimpan artikel' },
+      { status: 500 }
+    );
   }
 }

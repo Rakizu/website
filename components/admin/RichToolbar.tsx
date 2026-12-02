@@ -32,6 +32,7 @@ interface RichToolbarProps {
   isVisualMode?: boolean;
   onToggleVisualMode?: () => void;
   onOpenImageStudioForUpload?: (insertedUrlCallback: (url: string) => void) => void;
+  articleSlug?: string;
 }
 
 export function RichToolbar({
@@ -41,6 +42,7 @@ export function RichToolbar({
   textareaRef,
   isVisualMode = true,
   onToggleVisualMode,
+  articleSlug = 'artikel',
 }: RichToolbarProps) {
   const inlineFileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingInline, setIsUploadingInline] = useState(false);
@@ -108,6 +110,8 @@ export function RichToolbar({
     setIsUploadingInline(true);
     const data = new FormData();
     data.append('file', file);
+    data.append('domain', 'artikel-inline');
+    data.append('entitySlug', articleSlug || file.name.replace(/\.[^.]+$/, ''));
 
     try {
       const res = await fetch('/api/upload', {

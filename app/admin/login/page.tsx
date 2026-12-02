@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { LogIn, ShieldCheck } from 'lucide-react';
 
 export default function AdminLogin() {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -19,98 +21,102 @@ export default function AdminLogin() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as { success?: boolean; message?: string };
 
-      if (data.success) {
-        router.push('/admin/artikel');
-        router.refresh();
-      } else {
-        setError(data.message);
+      if (!res.ok || !data.success) {
+        setError(data.message || 'Autentikasi Studio CMS gagal.');
+        return;
       }
-    } catch (err) {
-      setError('Terjadi kesalahan jaringan.');
+
+      router.push('/admin/artikel');
+      router.refresh();
+    } catch {
+      setError('Terjadi kesalahan jaringan saat menghubungi server autentikasi.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#FAFAFA] flex items-center justify-center overflow-hidden z-[3000]">
-      {/* Hide global footer/header if leaked */}
-      <style>{`
-        footer, nav.fixed { display: none !important; }
-      `}</style>
-      
-      {/* Subtle Mesh / Noise Background */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(0,0,0,0.03),transparent_50%)] pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(0,0,0,0.02),transparent_50%)] pointer-events-none" />
-
-      {/* Premium Enterprise Login Card (macOS / Linear style) */}
-      <div className="relative z-20 w-full max-w-[380px] p-8 rounded-3xl bg-white border border-slate-200/60 shadow-[0_8px_40px_rgba(0,0,0,0.04),0_1px_3px_rgba(0,0,0,0.02)]">
-        <div className="flex flex-col mb-8">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-slate-900 to-slate-800 flex items-center justify-center mb-5 shadow-[0_2px_8px_rgba(0,0,0,0.15)] ring-1 ring-slate-900/10">
+    <div className="relative min-h-[100dvh] w-full bg-[#FAFAFA] flex items-center justify-center px-4 py-10 z-[3000]">
+      <div className="relative z-20 w-full max-w-md p-6 sm:p-8 rounded-2xl bg-white border border-slate-200 shadow-[0_8px_30px_rgba(15,23,42,0.06)] space-y-6">
+        <div className="space-y-2">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center shadow-sm">
             <span className="font-heading font-bold text-sm text-white tracking-widest">TJ</span>
           </div>
-          <h1 className="font-sans font-bold text-xl tracking-tight text-slate-900 mb-1.5">Sign in to Studio</h1>
-          <p className="text-xs text-slate-500 font-medium">
-            Enter your credentials to access the workspace
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 pt-1">
+            <ShieldCheck className="w-4 h-4 text-slate-700" aria-hidden="true" />
+            <span>Studio CMS SMP IT Thoriqul Jannah</span>
+          </div>
+          <h1 className="font-sans font-bold text-xl sm:text-2xl tracking-tight text-slate-900">
+            Masuk ke Studio Konten
+          </h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Gunakan akun Supabase Auth internal ber-role <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">publisher</code> atau <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">writer</code>.
           </p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div className="space-y-2">
-            <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-widest">Username</label>
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="admin-cms-email" className="block text-sm font-semibold text-slate-800">
+              Email Akun CMS <span className="text-red-700" aria-hidden="true">*</span>
+            </label>
             <input
-              type="text"
-              placeholder="admin / writer"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200/80 rounded-full px-5 py-3 outline-none text-slate-900 focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all text-sm font-medium placeholder-slate-400 shadow-sm"
-              required
-            />
-          </div>
-          
-          <div className="space-y-2">
-            <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-widest">Password</label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200/80 rounded-full px-5 py-3 outline-none text-slate-900 focus:border-slate-400 focus:ring-4 focus:ring-slate-100 transition-all text-sm tracking-widest font-medium placeholder-slate-400 shadow-sm"
+              id="admin-cms-email"
+              type="email"
+              autoComplete="email"
+              placeholder="redaksi@smpit-thoriquljannah.sch.id"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full min-h-12 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
               required
             />
           </div>
 
-          {error && (
-            <div className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-600 text-xs text-center font-medium shadow-sm">
+          <div className="space-y-1.5">
+            <label htmlFor="admin-cms-password" className="block text-sm font-semibold text-slate-800">
+              Kata Sandi <span className="text-red-700" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="admin-cms-password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Masukkan kata sandi akun"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full min-h-12 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              required
+            />
+          </div>
+
+          {error ? (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl border border-red-200 bg-red-50 text-red-800 text-sm font-medium"
+            >
               {error}
             </div>
-          )}
+          ) : null}
 
           <button
             type="submit"
             disabled={isLoading}
-            className="relative w-full py-3 mt-2 rounded-full bg-slate-900 text-white font-bold tracking-wide text-sm hover:bg-slate-800 transition-all disabled:opacity-50 shadow-[0_4px_12px_rgba(0,0,0,0.1)] active:scale-[0.98] group overflow-hidden border border-slate-900/50"
+            className="w-full min-h-12 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800 transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
           >
-            <span className="relative z-10 flex items-center justify-center gap-2">
-              {isLoading ? (
-                <>
-                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
-                  Signing in...
-                </>
-              ) : 'Continue to Dashboard'}
-            </span>
-            <div className="absolute top-0 -left-[150%] w-full h-full skew-x-[-25deg] transition-all duration-700 ease-in-out group-hover:left-[150%] bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.15),transparent)]" />
+            <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{isLoading ? 'Memverifikasi Sesi...' : 'Masuk Studio CMS'}</span>
           </button>
         </form>
-        
-        <div className="mt-8 pt-6">
-          <p className="text-[10px] text-slate-400 font-medium tracking-wide">
-            Protected by internal access policy.
-          </p>
+
+        <div className="pt-3 border-t border-slate-200 flex items-center justify-center text-xs sm:text-sm">
+          <Link
+            href="/"
+            className="min-h-12 inline-flex items-center text-slate-700 underline hover:text-slate-900 font-medium focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            Beranda Sekolah
+          </Link>
         </div>
       </div>
     </div>

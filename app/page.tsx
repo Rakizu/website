@@ -1,7 +1,12 @@
-import fs from 'fs';
-import path from 'path';
 import { getIdentitasData } from '@/lib/cms/identitas';
 import { getKontenData } from '@/lib/cms/konten';
+import {
+  listCmsAchievements,
+  listCmsArticles,
+  listCmsExtracurriculars,
+  listCmsFacilities,
+  listCmsTeachers,
+} from '@/lib/cms/repository';
 import { GatePageV4 } from '@/components/sections/GatePageV4';
 import { HeroCinematicV2 } from '@/components/sections/HeroCinematicV2';
 import { StoryVisionMission } from '@/components/sections/StoryVisionMission';
@@ -14,23 +19,27 @@ import { HallOfFameCrown } from '@/components/sections/HallOfFameCrown';
 import { ArticleHighlight } from '@/components/sections/ArticleHighlight';
 import { AdmissionForm } from '@/components/sections/AdmissionForm';
 
-// Simulate CMS fetch
-function getData() {
-  const filePath = path.join(process.cwd(), 'content/data.json');
-  const fileContents = fs.readFileSync(filePath, 'utf8');
-  return JSON.parse(fileContents);
-}
-
-// Revalidate every 60 seconds (ISR) - useful when this is migrated to Sanity fetch
 export const revalidate = 60;
 
-export default function Home() {
-  const data = getData();
-  const identitas = getIdentitasData();
-  const konten = getKontenData();
-  const publishedArticles = (data.artikel || []).filter(
-    (a: { status?: string }) => a.status !== 'Draft'
-  );
+export default async function Home() {
+  const [
+    identitas,
+    konten,
+    publishedArticles,
+    guru,
+    ekskul,
+    fasilitas,
+    prestasi,
+  ] = await Promise.all([
+    getIdentitasData(),
+    getKontenData(),
+    listCmsArticles({ publishedOnly: true }),
+    listCmsTeachers(),
+    listCmsExtracurriculars(),
+    listCmsFacilities(),
+    listCmsAchievements(),
+  ]);
+
   const { sekolah, targetLulusan } = identitas;
 
   return (
@@ -61,26 +70,22 @@ export default function Home() {
 
       {/* 1. TENTANG KAMI (Profil) */}
       <StoryVisionMission visiMisi={konten.visiMisi} />
-      <EditorialTeachers guru={data.guru} />
+      <EditorialTeachers guru={guru} />
 
       {/* 2. PROGRAM */}
       <CurriculumTree kurikulum={konten.kurikulum} />
       <EkskulAkademik
-        programs={data.ekskul.filter(
-          (e: { kategori: string }) => e.kategori === 'Akademik'
-        )}
+        programs={ekskul.filter((e) => e.kategori === 'Akademik')}
       />
       <EkskulNonAkademik
-        ekskul={data.ekskul.filter(
-          (e: { kategori: string }) => e.kategori === 'Non-Akademik'
-        )}
+        ekskul={ekskul.filter((e) => e.kategori === 'Non-Akademik')}
       />
 
       {/* 3. FASILITAS */}
-      <FacilityGrid fasilitas={data.fasilitas} />
+      <FacilityGrid fasilitas={fasilitas} />
 
       {/* 4. PRESTASI (The Proof / Climax) */}
-      <HallOfFameCrown prestasi={data.prestasi} />
+      <HallOfFameCrown prestasi={prestasi} />
 
       {/* 5. BERITA & DAFTAR */}
       <ArticleHighlight artikel={publishedArticles} />

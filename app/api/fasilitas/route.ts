@@ -1,16 +1,13 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
-
-const dataPath = path.join(process.cwd(), 'content/data.json');
+import { createCmsFacility, listCmsFacilities } from '@/lib/cms/repository';
 
 export async function GET() {
   try {
-    const file = fs.readFileSync(dataPath, 'utf-8');
-    const data = JSON.parse(file);
-    return NextResponse.json({ success: true, data: data.fasilitas || [] });
-  } catch (error) {
+    const facilities = await listCmsFacilities();
+    return NextResponse.json({ success: true, data: facilities });
+  } catch {
     return NextResponse.json({ success: false, error: 'Failed to read data' }, { status: 500 });
   }
 }
@@ -20,24 +17,24 @@ export async function POST(request: Request) {
     const auth = await requireSessionRole(['publisher']);
     if (!auth.ok) return auth.response;
 
-    const body = await request.json();
-    const file = fs.readFileSync(dataPath, 'utf-8');
-    const data = JSON.parse(file);
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) {
+      return NextResponse.json({ success: false, error: 'Payload tidak valid' }, { status: 400 });
+    }
 
-    if (!data.fasilitas) data.fasilitas = [];
-    
-    const newFasilitas = {
-      id: 'f' + Date.now(),
-      nama: body.nama || '',
-      deskripsi: body.deskripsi || '',
-      image: body.image || '',
-    };
+    const created = await createCmsFacility({
+      id: `f${Date.now()}`,
+      nama: typeof body.nama === 'string' ? body.nama.trim() : '',
+      deskripsi: typeof body.deskripsi === 'string' ? body.deskripsi.trim() : '',
+      image: typeof body.image === 'string' ? body.image.trim() : '',
+    });
 
-    data.fasilitas.push(newFasilitas);
-    fs.writeFileSync(dataPath, JSON.stringify(data, null, 2));
-
-    return NextResponse.json({ success: true, data: newFasilitas });
+    revalidatePath('/');
+    return NextResponse.json({ success: true, data: created });
   } catch (error) {
-    return NextResponse.json({ success: false, error: 'Failed to create facility' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: error instanceof Error ? error.message : 'Failed to create facility' },
+      { status: 500 }
+    );
   }
 }

@@ -344,6 +344,8 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
     setIsUploading(true);
     const data = new FormData();
     data.append('file', file);
+    data.append('domain', 'artikel-cover');
+    data.append('entitySlug', formData.judul || id || 'artikel');
 
     try {
       const res = await fetch('/api/upload', {
@@ -368,7 +370,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
 
   if (isLoading) {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-[#FAFAFA] text-slate-400 font-semibold tracking-widest text-sm uppercase">
+      <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#FAFAFA] text-slate-400 font-semibold tracking-widest text-sm uppercase">
         <svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
         Memuat Data...
       </div>
@@ -627,6 +629,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
           <div className="flex-1 flex flex-col overflow-hidden bg-slate-50/50">
             {/* Sticky Rich Formatting Toolbar */}
             <RichToolbar
+              articleSlug={formData.judul || id}
               content={formData.content}
               onContentChange={(newContent) => {
                 setFormData(prev => ({ ...prev, content: newContent }));
@@ -696,6 +699,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
             {/* Left Pane: Editor */}
             <div className="w-full lg:w-1/2 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200/70 overflow-hidden bg-slate-50/50">
               <RichToolbar
+                articleSlug={formData.judul || id}
                 content={formData.content}
                 onContentChange={(newContent) => {
                   setFormData(prev => ({ ...prev, content: newContent }));
@@ -1052,6 +1056,8 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
       <ImageEditorModal
         isOpen={isImageEditorOpen}
         imageUrl={formData.image}
+        uploadDomain="artikel-cover"
+        uploadSlug={formData.judul || id}
         onClose={() => setIsImageEditorOpen(false)}
         onSave={(newImageUrl) => setFormData(prev => ({ ...prev, image: newImageUrl }))}
       />

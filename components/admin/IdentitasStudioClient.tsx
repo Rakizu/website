@@ -97,8 +97,13 @@ export function IdentitasStudioClient({
     setActiveUpload(target);
 
     try {
+      const slotName =
+        target === 'heroImage' ? 'hero' : target === 'logo' ? 'logo' : `pilar-${target}`;
       const body = new FormData();
       body.append('file', file);
+      body.append('domain', 'identitas');
+      body.append('slot', slotName);
+      body.append('entitySlug', slotName);
 
       const res = await fetch('/api/upload', {
         method: 'POST',

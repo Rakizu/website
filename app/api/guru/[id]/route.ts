@@ -1,26 +1,17 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
+import { deleteCmsTeacher, getCmsTeacherById, updateCmsTeacher } from '@/lib/cms/repository';
 
-const dataFilePath = path.join(process.cwd(), 'content/data.json');
-
-async function readData() {
-  const fileContents = await fs.readFile(dataFilePath, 'utf8');
-  return JSON.parse(fileContents);
-}
-
-export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const data = await readData();
-    const id = (await context.params).id;
-    const guru = data.guru?.find((g: any) => g.id === id);
-    
-    if (guru) {
-      return NextResponse.json({ success: true, data: guru });
+    const { id } = await context.params;
+    const guru = await getCmsTeacherById(id);
+    if (!guru) {
+      return NextResponse.json({ success: false, message: 'Guru tidak ditemukan' }, { status: 404 });
     }
-    return NextResponse.json({ success: false, message: 'Guru tidak ditemukan' }, { status: 404 });
-  } catch (error) {
+    return NextResponse.json({ success: true, data: guru });
+  } catch {
     return NextResponse.json({ success: false, message: 'Gagal mengambil data' }, { status: 500 });
   }
 }
@@ -30,40 +21,47 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     const auth = await requireSessionRole(['publisher']);
     if (!auth.ok) return auth.response;
 
-    const body = await request.json();
-    const data = await readData();
-    const id = (await context.params).id;
-    
-    const index = data.guru?.findIndex((g: any) => g.id === id);
-    
-    if (index !== -1 && index !== undefined) {
-      data.guru[index] = { ...data.guru[index], ...body };
-      await fs.writeFile(dataFilePath, JSON.stringify(data, null, 2), 'utf8');
-      return NextResponse.json({ success: true, data: data.guru[index] });
+    const { id } = await context.params;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) {
+      return NextResponse.json({ success: false, message: 'Payload tidak valid' }, { status: 400 });
     }
-    return NextResponse.json({ success: false, message: 'Guru tidak ditemukan' }, { status: 404 });
+
+    const updated = await updateCmsTeacher(id, {
+      nama: typeof body.nama === 'string' ? body.nama.trim() : undefined,
+      mapel: typeof body.mapel === 'string' ? body.mapel.trim() : undefined,
+      quote: typeof body.quote === 'string' ? body.quote.trim() : undefined,
+      image: typeof body.image === 'string' ? body.image.trim() : undefined,
+    });
+
+    if (!updated) {
+      return NextResponse.json({ success: false, message: 'Guru tidak ditemukan' }, { status: 404 });
+    }
+
+    revalidatePath('/');
+    return NextResponse.json({ success: true, data: updated });
   } catch (error) {
-    return NextResponse.json({ success: false, message: 'Gagal memperbarui guru' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal memperbarui guru' },
+      { status: 500 }
+    );
   }
 }
 
-export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireSessionRole(['publisher']);
     if (!auth.ok) return auth.response;
 
-    const data = await readData();
-    const id = (await context.params).id;
-    
-    const index = data.guru?.findIndex((g: any) => g.id === id);
-    
-    if (index !== -1 && index !== undefined) {
-      data.guru.splice(index, 1);
-      await fs.writeFile(dataFilePath, JSON.stringify(data, null, 2), 'utf8');
-      return NextResponse.json({ success: true });
+    const { id } = await context.params;
+    const deleted = await deleteCmsTeacher(id);
+    if (!deleted) {
+      return NextResponse.json({ success: false, message: 'Guru tidak ditemukan' }, { status: 404 });
     }
-    return NextResponse.json({ success: false, message: 'Guru tidak ditemukan' }, { status: 404 });
-  } catch (error) {
+
+    revalidatePath('/');
+    return NextResponse.json({ success: true });
+  } catch {
     return NextResponse.json({ success: false, message: 'Gagal menghapus guru' }, { status: 500 });
   }
 }

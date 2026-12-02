@@ -1,18 +1,25 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { promises as fs } from 'fs';
-import path from 'path';
+import { requireSessionRole } from '@/lib/auth/session';
+import {
+  isCloudinaryConfigured,
+  uploadImageBufferToCloudinary,
+} from '@/lib/cloudinary/server';
+import { recordCmsMediaAsset } from '@/lib/cms/repository';
 
-const ALLOWED_IMAGE_TYPES = new Map<string, 'png' | 'jpg' | 'webp'>([
-  ['image/png', 'png'],
-  ['image/jpeg', 'jpg'],
-  ['image/webp', 'webp'],
+const ALLOWED_IMAGE_TYPES = new Map<string, 'image/png' | 'image/jpeg' | 'image/webp'>([
+  ['image/png', 'image/png'],
+  ['image/jpeg', 'image/jpeg'],
+  ['image/jpg', 'image/jpeg'],
+  ['image/webp', 'image/webp'],
 ]);
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
-function matchesImageMagicBytes(buffer: Buffer, ext: 'png' | 'jpg' | 'webp'): boolean {
-  if (ext === 'png') {
+function matchesImageMagicBytes(
+  buffer: Buffer,
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+): boolean {
+  if (mimeType === 'image/png') {
     return (
       buffer.length >= 8 &&
       buffer[0] === 0x89 &&
@@ -21,7 +28,7 @@ function matchesImageMagicBytes(buffer: Buffer, ext: 'png' | 'jpg' | 'webp'): bo
       buffer[3] === 0x47
     );
   }
-  if (ext === 'jpg') {
+  if (mimeType === 'image/jpeg') {
     return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
   }
   return (
@@ -33,27 +40,34 @@ function matchesImageMagicBytes(buffer: Buffer, ext: 'png' | 'jpg' | 'webp'): bo
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const role = cookieStore.get('tj_session')?.value;
-    if (role !== 'publisher' && role !== 'writer') {
+    const auth = await requireSessionRole(
+      ['publisher', 'writer'],
+      'Anda tidak memiliki izin mengunggah media CMS.'
+    );
+    if (!auth.ok) return auth.response;
+
+    if (!isCloudinaryConfigured()) {
       return NextResponse.json(
-        { success: false, message: 'Sesi tidak valid. Silakan login kembali.' },
-        { status: 401 }
+        {
+          success: false,
+          message:
+            'Kredensial Cloudinary belum lengkap. Isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, dan CLOUDINARY_API_SECRET di server.',
+        },
+        { status: 503 }
       );
     }
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-
     if (!file) {
       return NextResponse.json(
-        { success: false, message: 'Tidak ada berkas yang diunggah.' },
+        { success: false, message: 'Tidak ada berkas gambar yang dikirim.' },
         { status: 400 }
       );
     }
 
-    const ext = ALLOWED_IMAGE_TYPES.get(file.type);
-    if (!ext) {
+    const mimeType = ALLOWED_IMAGE_TYPES.get(file.type.toLowerCase());
+    if (!mimeType) {
       return NextResponse.json(
         { success: false, message: 'Format harus berupa gambar PNG, JPG, atau WebP.' },
         { status: 415 }
@@ -62,7 +76,7 @@ export async function POST(request: Request) {
 
     if (file.size === 0 || file.size > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
-        { success: false, message: 'Ukuran gambar harus di bawah 5 MB.' },
+        { success: false, message: 'Ukuran gambar maksimal 5 MB.' },
         { status: 400 }
       );
     }
@@ -70,34 +84,64 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    if (!matchesImageMagicBytes(buffer, ext)) {
+    if (!matchesImageMagicBytes(buffer, mimeType)) {
       return NextResponse.json(
         { success: false, message: 'Isi berkas tidak cocok dengan format gambar yang diizinkan.' },
         { status: 400 }
       );
     }
 
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const filename = `image-${uniqueSuffix}.${ext}`;
-    const uploadDir = path.join(process.cwd(), 'public', 'uploads');
+    const rawDomain = String(formData.get('domain') || '').trim();
+    const rawSlug = String(formData.get('entitySlug') || formData.get('slug') || '').trim();
+    const rawSlot = String(formData.get('slot') || '').trim();
+    const rawYear = String(formData.get('year') || '').trim();
+    const fallbackSlug = file.name.replace(/\.[^.]+$/, '');
 
-    await fs.mkdir(uploadDir, { recursive: true });
-    await fs.writeFile(path.join(uploadDir, filename), buffer);
+    const uploaded = await uploadImageBufferToCloudinary({
+      buffer,
+      mimeType,
+      domain: rawDomain || 'umum',
+      entitySlug: rawSlug || fallbackSlug,
+      slot: rawSlot || undefined,
+      yearOverride: rawYear || undefined,
+    });
 
-    return NextResponse.json({ success: true, url: `/uploads/${filename}` }, { status: 200 });
+    await recordCmsMediaAsset({
+      publicId: uploaded.publicId,
+      secureUrl: uploaded.optimizedUrl,
+      folder: uploaded.folder,
+      domain: uploaded.domain,
+      entitySlug: uploaded.entitySlug,
+      mimeType,
+      format: uploaded.format,
+      sizeBytes: uploaded.bytes,
+      width: uploaded.width,
+      height: uploaded.height,
+      sha256Hash: uploaded.sha256Hash,
+      uploadedBy: auth.userId,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        url: uploaded.optimizedUrl,
+        secureUrl: uploaded.secureUrl,
+        publicId: uploaded.publicId,
+        folder: uploaded.folder,
+        domain: uploaded.domain,
+        width: uploaded.width,
+        height: uploaded.height,
+      },
+      { status: 200 }
+    );
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException)?.code;
-    if (code === 'EROFS' || code === 'EACCES') {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            'Penyimpanan unggahan tidak dapat ditulis pada lingkungan server read-only ini.',
-        },
-        { status: 503 }
-      );
-    }
-    console.error('Error uploading file:', error);
-    return NextResponse.json({ success: false, message: 'Gagal mengunggah file' }, { status: 500 });
+    console.error('[api/upload] Cloudinary upload error:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: error instanceof Error ? error.message : 'Gagal mengunggah gambar ke Cloudinary.',
+      },
+      { status: 500 }
+    );
   }
 }

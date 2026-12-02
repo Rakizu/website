@@ -1,57 +1,39 @@
-import fs from 'fs';
-import path from 'path';
 import { notFound } from 'next/navigation';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import { CurtainLink } from '@/components/ui/CurtainLink';
 import { ArticleContent } from '@/components/sections/ArticleContent';
 import { ArticleExplore } from '@/components/sections/ArticleExplore';
+import { listCmsArticles } from '@/lib/cms/repository';
 import Image from 'next/image';
 
-interface ArtikelItem {
-  id: string;
-  judul: string;
-  kategori: string;
-  tanggal: string;
-  penulis: string;
-  ringkasan: string;
-  gambar: string;
-  konten: string;
-}
+async function getArtikelData(id: string) {
+  const articles = await listCmsArticles();
+  const currentIndex = articles.findIndex((a) => a.id === id);
+  if (currentIndex === -1) {
+    return { artikel: null, prevArtikel: null, nextArtikel: null, remainingArticles: [] };
+  }
 
-// Simulate CMS fetch for a single article and its successor
-function getArtikelData(id: string) {
-  const filePath = path.join(process.cwd(), 'content/data.json');
-  const fileContents = fs.readFileSync(filePath, 'utf8');
-  const data = JSON.parse(fileContents);
-  
-  const currentIndex = data.artikel.findIndex((a: ArtikelItem) => a.id === id);
-  if (currentIndex === -1) return { artikel: null, nextArtikel: null };
-  
-  const artikel = data.artikel[currentIndex];
-  const prevArtikel = data.artikel[(currentIndex - 1 + data.artikel.length) % data.artikel.length];
-  const nextArtikel = data.artikel[(currentIndex + 1) % data.artikel.length];
-  const remainingArticles = data.artikel.filter((a: ArtikelItem) => a.id !== id);
-  
+  const artikel = articles[currentIndex];
+  const prevArtikel = articles[(currentIndex - 1 + articles.length) % articles.length];
+  const nextArtikel = articles[(currentIndex + 1) % articles.length];
+  const remainingArticles = articles.filter((a) => a.id !== id);
+
   return { artikel, prevArtikel, nextArtikel, remainingArticles };
 }
 
 export const revalidate = 60;
 export const dynamicParams = true;
 
-// Generate static params for SSG
 export async function generateStaticParams() {
-  const filePath = path.join(process.cwd(), 'content/data.json');
-  const fileContents = fs.readFileSync(filePath, 'utf8');
-  const data = JSON.parse(fileContents);
-  
-  return data.artikel.map((a: ArtikelItem) => ({
+  const articles = await listCmsArticles();
+  return articles.map((a) => ({
     id: a.id,
   }));
 }
 
 export default async function ArtikelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { artikel, prevArtikel, nextArtikel, remainingArticles } = getArtikelData(id);
+  const { artikel, prevArtikel, nextArtikel, remainingArticles } = await getArtikelData(id);
 
   if (!artikel) {
     notFound();
@@ -102,7 +84,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ id: st
         <div className="flex items-center gap-4 pt-6 border-t border-ink/10">
           {artikel.author_avatar ? (
             <div className="w-12 h-12 rounded-full relative overflow-hidden border border-gold/40">
-              <Image src={artikel.author_avatar} alt={artikel.penulis} fill className="object-cover" sizes="48px" />
+              <Image src={artikel.author_avatar} alt={artikel.penulis || 'Tim Redaksi'} fill className="object-cover" sizes="48px" />
             </div>
           ) : (
             <div className="w-12 h-12 rounded-full bg-dark-ink text-gold-soft flex items-center justify-center font-heading font-bold text-lg">

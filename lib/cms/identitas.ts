@@ -1,11 +1,14 @@
-import fs from 'fs';
-import path from 'path';
 import {
   PILLAR_IDS,
   type IdentitasPayload,
   type SekolahIdentitas,
   type TargetLulusanCmsItem,
 } from '@/lib/validators/identitas';
+import {
+  getSiteSettingsBatch,
+  readLocalCmsJsonFallback,
+  upsertSiteSettingsBatch,
+} from '@/lib/cms/repository';
 
 export const DEFAULT_SEKOLAH_IDENTITAS: SekolahIdentitas = {
   nama: 'SMP IT Thoriqul Jannah',
@@ -61,12 +64,6 @@ export const DEFAULT_TARGET_LULUSAN: TargetLulusanCmsItem[] = [
   },
 ];
 
-const DATA_FILE_PATH = path.join(process.cwd(), 'content', 'data.json');
-
-/**
- * Merges raw `sekolah` and `targetLulusan` JSON fields with safe CMS defaults
- * so new properties always resolve without breaking older entries.
- */
 export function normalizeIdentitas(raw: {
   sekolah?: Partial<SekolahIdentitas> | null;
   targetLulusan?: Array<Partial<TargetLulusanCmsItem>> | null;
@@ -107,22 +104,33 @@ export function normalizeIdentitas(raw: {
   return { sekolah, targetLulusan };
 }
 
-export function getIdentitasData(): IdentitasPayload {
-  try {
-    const file = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
-    const data = JSON.parse(file);
-    return normalizeIdentitas(data);
-  } catch (error) {
-    console.error('Failed reading identitas from data.json:', error);
-    return normalizeIdentitas({});
+export async function getIdentitasData(): Promise<IdentitasPayload> {
+  const batch = await getSiteSettingsBatch(['sekolah', 'target_lulusan']);
+  if (batch && (batch.sekolah || batch.target_lulusan)) {
+    return normalizeIdentitas({
+      sekolah: (batch.sekolah as Partial<SekolahIdentitas> | undefined) || null,
+      targetLulusan:
+        (batch.target_lulusan as Array<Partial<TargetLulusanCmsItem>> | undefined) || null,
+    });
   }
+
+  const local = readLocalCmsJsonFallback();
+  return normalizeIdentitas({
+    sekolah: local.sekolah as Partial<SekolahIdentitas> | undefined,
+    targetLulusan: local.targetLulusan as Array<Partial<TargetLulusanCmsItem>> | undefined,
+  });
 }
 
-export function updateIdentitasData(payload: IdentitasPayload): IdentitasPayload {
-  const file = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
-  const data = JSON.parse(file);
-  data.sekolah = payload.sekolah;
-  data.targetLulusan = payload.targetLulusan;
-  fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(data, null, 2), 'utf-8');
-  return normalizeIdentitas(data);
+export async function updateIdentitasData(
+  payload: IdentitasPayload,
+  updatedBy?: string | null
+): Promise<IdentitasPayload> {
+  await upsertSiteSettingsBatch(
+    [
+      { key: 'sekolah', value: payload.sekolah },
+      { key: 'target_lulusan', value: payload.targetLulusan },
+    ],
+    updatedBy
+  );
+  return normalizeIdentitas(payload);
 }

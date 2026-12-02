@@ -1,6 +1,6 @@
 # SPMB Canonical Contract (`SMP IT Thoriqul Jannah`)
 
-Dokumen ini merupakan satu-satunya sumber kebenaran (*Single Source of Truth*) untuk pengembangan UI/UX, integrasi backend Next.js + Pure Supabase, konvensi penamaan folder dan berkas, audit keamanan, serta pemeliharaan lintas tahun portal SPMB pada [web](file:///Users/rakizu/Development/Project/school/web/).
+Dokumen ini merupakan satu-satunya sumber kebenaran (*Single Source of Truth*) untuk pengembangan UI/UX, integrasi backend Next.js + Pure Supabase, konvensi penamaan folder dan berkas, audit keamanan, serta pemeliharaan lintas tahun **Jalur 1 (Portal SPMB)** pada [web](file:///Users/rakizu/Development/Project/school/web/). Untuk **Jalur 2 (Supabase CMS Website)** dan **Jalur 3 (Cloudinary Media CDN)**, baca [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/CMS_CLOUDINARY_CANONICAL_CONTRACT.md).
 
 ---
 
@@ -177,7 +177,7 @@ Kode exception yang harus dipetakan ke pesan ramah pengguna oleh Route Handler `
 
 ## 8. Tata Kelola Admin & SOP Operasional Lintas Tahun
 
-1. **Akses Terpisah dari CMS `/admin`:** [AdminHeaderNav.tsx](file:///Users/rakizu/Development/Project/school/web/components/admin/AdminHeaderNav.tsx) menyediakan tautan pintas ke `/spmb/panitia`, tetapi autentikasi `/spmb/panitia` memakai sesi Supabase Auth (`/spmb/panitia/login`) yang diperiksa di [proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts) terpisah dari cookie `tj_session` Studio CMS.
+1. **Rute Login Rahasia & Akses Terpisah (`Secret Login Routes`):** Dilarang keras memajang tombol, menu, atau tautan ke `/spmb/panitia`, `/spmb/panitia/login`, `/admin`, maupun `/admin/login` di halaman publik (`/`, `/artikel/*`, `/spmb`, `/spmb/cek-status`, `/spmb/verifikasi`), navbar, footer, maupun antar-halaman login. Kedua rute memakai Supabase Auth terpisah lewat [proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts) disertai header `X-Robots-Tag: noindex, nofollow, noarchive`. Tautan pintas `Portal SPMB` di [AdminHeaderNav.tsx](file:///Users/rakizu/Development/Project/school/web/components/admin/AdminHeaderNav.tsx) hanya ditampilkan setelah autentikasi dan khusus bagi akun yang memiliki `app_metadata.spmb_role`.
 2. **Aktivasi Admin Pertama & Tim Panitia:** Akun `ADMIN` pertama dibuat di **Supabase Authentication -> Users** lalu ditetapkan `"spmb_role": "ADMIN"` pada `raw_app_meta_data` dan `spmb_committee_profiles`; akun staf `PELAYANAN` dan `BENDAHARA` berikutnya dibuat langsung oleh `ADMIN` melalui panel **Tim Panitia** di `/spmb/panitia`.
 3. **Enam Tab Operasional `/spmb/panitia`:** (1) Antrean Pendaftar & Verifikasi Berkas; (2) Loket Bendahara (Transfer SHA-256 vs Tunai TU); (3) Gelombang, Rekening & Profil Sekolah; (4) Referensi Sekolah Asal `spmb_ref_schools`; (5) Ekspor `Siap_Dapodik`, Tim Panitia & Audit Log; (6) Tutup Buku & Cold Archive Lintas Tahun.
 4. **Anti-Pause Harian:** Endpoint `/api/cron/spmb-keepalive` terjadwal `0 2 * * *` di `vercel.json` (otentikasi `CRON_SECRET`) agar proyek Supabase Free aktif sepanjang libur sekolah (`> 7` hari).

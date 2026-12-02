@@ -15,17 +15,30 @@ import {
   Maximize2
 } from 'lucide-react';
 
+import type { CmsMediaDomain } from '@/lib/cloudinary/naming';
+
 interface ImageEditorModalProps {
   isOpen: boolean;
   imageUrl: string;
   onClose: () => void;
   onSave: (newImageUrl: string) => void;
+  uploadDomain?: CmsMediaDomain;
+  uploadSlug?: string;
+  uploadSlot?: string;
 }
 
 type AspectRatio = 'free' | '16:9' | '4:3' | '1:1' | '3:2';
 type FilterPreset = 'normal' | 'warm' | 'gold' | 'bw' | 'vivid';
 
-export function ImageEditorModal({ isOpen, imageUrl, onClose, onSave }: ImageEditorModalProps) {
+export function ImageEditorModal({
+  isOpen,
+  imageUrl,
+  onClose,
+  onSave,
+  uploadDomain = 'umum',
+  uploadSlug = '',
+  uploadSlot = '',
+}: ImageEditorModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [activeTab, setActiveTab] = useState<'adjust' | 'filter' | 'crop'>('crop');
   
@@ -208,6 +221,9 @@ export function ImageEditorModal({ isOpen, imageUrl, onClose, onSave }: ImageEdi
         const file = new File([blob], `edited-${Date.now()}.jpg`, { type: 'image/jpeg' });
         const formData = new FormData();
         formData.append('file', file);
+        formData.append('domain', uploadDomain);
+        if (uploadSlug) formData.append('entitySlug', uploadSlug);
+        if (uploadSlot) formData.append('slot', uploadSlot);
 
         const res = await fetch('/api/upload', {
           method: 'POST',

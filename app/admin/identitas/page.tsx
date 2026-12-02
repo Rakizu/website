@@ -1,15 +1,13 @@
 import React from 'react';
-import { cookies } from 'next/headers';
+import { getCmsSession } from '@/lib/auth/session';
 import { getIdentitasData } from '@/lib/cms/identitas';
 import { IdentitasStudioClient } from '@/components/admin/IdentitasStudioClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminIdentitasPage() {
-  const cookieStore = await cookies();
-  const sessionRole = cookieStore.get('tj_session')?.value;
-  const userRole = sessionRole === 'publisher' ? 'publisher' : 'writer';
-  const initialData = getIdentitasData();
+  const [session, initialData] = await Promise.all([getCmsSession(), getIdentitasData()]);
+  const userRole = session?.role === 'publisher' ? 'publisher' : 'writer';
 
   return <IdentitasStudioClient initialData={initialData} userRole={userRole} />;
 }

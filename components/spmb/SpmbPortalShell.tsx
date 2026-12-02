@@ -19,7 +19,6 @@ interface SpmbPortalShellProps {
 const PORTAL_LINKS = [
   { href: '/spmb', label: 'Formulir Daftar', exact: true },
   { href: '/spmb/cek-status', label: 'Cek Status & Berkas', exact: false },
-  { href: '/spmb/panitia', label: 'Portal Panitia', exact: false },
   { href: '/', label: 'Beranda Sekolah', exact: true },
 ] as const;
 

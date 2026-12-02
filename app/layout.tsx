@@ -32,13 +32,15 @@ export const metadata: Metadata = {
   description: 'Mencetak Generasi Sholeh, Mandiri, Kreatif, dan Berprestasi.',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { sekolah } = getIdentitasData();
-  const { spmbConfig } = getKontenData();
+  const [{ sekolah }, { spmbConfig }] = await Promise.all([
+    getIdentitasData(),
+    getKontenData(),
+  ]);
 
   return (
     <html

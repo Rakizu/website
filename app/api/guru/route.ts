@@ -1,19 +1,12 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
-
-const dataFilePath = path.join(process.cwd(), 'content/data.json');
-
-async function readData() {
-  const fileContents = await fs.readFile(dataFilePath, 'utf8');
-  return JSON.parse(fileContents);
-}
+import { createCmsTeacher, listCmsTeachers } from '@/lib/cms/repository';
 
 export async function GET() {
   try {
-    const data = await readData();
-    return NextResponse.json({ success: true, data: data.guru || [] });
+    const teachers = await listCmsTeachers();
+    return NextResponse.json({ success: true, data: teachers });
   } catch {
     return NextResponse.json({ success: false, message: 'Gagal mengambil data' }, { status: 500 });
   }
@@ -24,20 +17,25 @@ export async function POST(request: Request) {
     const auth = await requireSessionRole(['publisher']);
     if (!auth.ok) return auth.response;
 
-    const body = await request.json();
-    const data = await readData();
-    
-    const newGuru = {
-      id: 'g' + Date.now(),
-      ...body
-    };
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.nama !== 'string' || !body.nama.trim()) {
+      return NextResponse.json({ success: false, message: 'Nama pendidik wajib diisi' }, { status: 400 });
+    }
 
-    if (!data.guru) data.guru = [];
-    data.guru.push(newGuru);
+    const created = await createCmsTeacher({
+      id: `g${Date.now()}`,
+      nama: body.nama.trim(),
+      mapel: typeof body.mapel === 'string' ? body.mapel.trim() : '',
+      quote: typeof body.quote === 'string' ? body.quote.trim() : '',
+      image: typeof body.image === 'string' ? body.image.trim() : '',
+    });
 
-    await fs.writeFile(dataFilePath, JSON.stringify(data, null, 2), 'utf8');
-    return NextResponse.json({ success: true, data: newGuru });
-  } catch {
-    return NextResponse.json({ success: false, message: 'Gagal menambah guru' }, { status: 500 });
+    revalidatePath('/');
+    return NextResponse.json({ success: true, data: created });
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal menambah guru' },
+      { status: 500 }
+    );
   }
 }

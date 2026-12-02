@@ -80,6 +80,9 @@ export default function AdminPrestasiEditor() {
       const file = e.target.files[0];
       const data = new FormData();
       data.append('file', file);
+      data.append('domain', 'prestasi');
+      data.append('entitySlug', formData.judul || formData.nama || id || 'prestasi');
+      if (/^\d{4}$/.test(formData.tahun || '')) data.append('year', formData.tahun);
       
       const res = await fetch('/api/upload', {
         method: 'POST',

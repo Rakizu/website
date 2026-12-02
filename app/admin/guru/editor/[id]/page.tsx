@@ -79,6 +79,8 @@ export default function AdminGuruEditor() {
       const file = e.target.files[0];
       const data = new FormData();
       data.append('file', file);
+      data.append('domain', 'guru');
+      data.append('entitySlug', formData.nama || id || 'pendidik');
       
       const res = await fetch('/api/upload', {
         method: 'POST',

@@ -6,7 +6,7 @@ import { kontenPayloadSchema } from '@/lib/validators/konten';
 
 export async function GET() {
   try {
-    const data = getKontenData();
+    const data = await getKontenData();
     return NextResponse.json({ success: true, data }, { status: 200 });
   } catch (error) {
     console.error('Error reading konten:', error);
@@ -46,26 +46,18 @@ export async function PUT(request: Request) {
       );
     }
 
-    const updated = updateKontenData(parsed.data);
+    const updated = await updateKontenData(parsed.data, auth.userId);
     revalidatePath('/');
     revalidatePath('/', 'layout');
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException)?.code;
-    if (code === 'EROFS' || code === 'EACCES') {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            'Perubahan tidak dapat ditulis karena filesystem server bersifat read-only.',
-        },
-        { status: 503 }
-      );
-    }
     console.error('Error updating konten:', error);
     return NextResponse.json(
-      { success: false, message: 'Gagal menyimpan konten web.' },
+      {
+        success: false,
+        message: error instanceof Error ? error.message : 'Gagal menyimpan konten web.',
+      },
       { status: 500 }
     );
   }

@@ -1,8 +1,9 @@
 # ULTIMATE RAG: SMP IT Thoriqul Jannah Website
 
-> **Versi:** 3.1 | **Diperbarui:** 1 Desember 2026
+> **Versi:** 3.2 | **Diperbarui:** 1 Desember 2026
 > **Dokumen ini adalah sumber kebenaran arsitektur tunggal (Single Source of Truth) bagi seluruh pengembang dan AI agent di repositori ini.**
-> Untuk kontrak baku Portal SPMB (`Supabase` + `Next.js`), baca [SPMB_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/SPMB_CANONICAL_CONTRACT.md).
+> Untuk kontrak baku **Jalur 1 (Portal SPMB)**, baca [SPMB_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/SPMB_CANONICAL_CONTRACT.md).
+> Untuk kontrak baku **Jalur 2 (Supabase CMS Web)** dan **Jalur 3 (Cloudinary Media CDN)**, baca [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/CMS_CLOUDINARY_CANONICAL_CONTRACT.md).
 > Untuk panduan pengoperasian non-teknis bagi operator/staf admin sekolah, baca [docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md](file:///Users/rakizu/Development/Project/school/web/docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md).
 
 ---
@@ -33,7 +34,10 @@
 | `lucide-react` | `^1.23.0` | Ikon antarmuka |
 | `zod` | `^4.4.3` | Validasi payload API CMS (`identitas`, `konten`) dan API SPMB (`lib/spmb/schemas.ts`) |
 
-*Catatan Penyimpanan:* Profil sekolah & artikel Studio CMS membaca/menulis ke [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) dan [public/uploads/](file:///Users/rakizu/Development/Project/school/web/public/uploads/) (termasuk `school-logo.png` & `yayasan-logo.png`); seluruh data SPMB berjalan penuh di Supabase ([supabase/migrations/202612010001_spmb_core_schema.sql](file:///Users/rakizu/Development/Project/school/web/supabase/migrations/202612010001_spmb_core_schema.sql)).
+*Catatan Penyimpanan (Arsitektur 3 Jalur):*
+1. **Jalur 1 (Supabase SPMB):** Seluruh data pendaftar, gelombang, pembayaran, dan berkas privat siswa berjalan di Supabase (`spmb_*` + bucket privat `spmb-private`, [202612010001_spmb_core_schema.sql](file:///Users/rakizu/Development/Project/school/web/supabase/migrations/202612010001_spmb_core_schema.sql)).
+2. **Jalur 2 (Supabase CMS Website):** Artikel, pendidik, fasilitas, ekskul, prestasi, alumni, identitas sekolah, dan pengaturan konten disimpan di tabel `cms_*` ([202612020001_cms_core_schema.sql](file:///Users/rakizu/Development/Project/school/web/supabase/migrations/202612020001_cms_core_schema.sql)) lewat [lib/cms/repository.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/repository.ts), dengan [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) sebagai seed/fallback baca aman.
+3. **Jalur 3 (Cloudinary Media CDN):** Seluruh unggahan gambar publik website melalui `/api/upload` dikirim ke folder kanonikal `smpit-tj/web/...` di Cloudinary ([lib/cloudinary/naming.ts](file:///Users/rakizu/Development/Project/school/web/lib/cloudinary/naming.ts) & [lib/cloudinary/server.ts](file:///Users/rakizu/Development/Project/school/web/lib/cloudinary/server.ts)) dan dicatat ke `cms_media_assets`. Salinan lokal `public/uploads/school-logo.png` & `yayasan-logo.png` dipertahankan untuk cetak PDF F4 offline.
 
 ---
 
@@ -124,33 +128,34 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 
 ## 6. Data Layer, Admin Studio & Keamanan RBAC
 
-### 6.1 Struktur Berkas CMS
-- **Storage JSON:** [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) (`sekolah`, `targetLulusan`, `visiMisi`, `kurikulum`, `spmb`, `kontak`, `guru`, `fasilitas`, `ekskul`, `prestasi`, `alumni`, `artikel`).
+### 6.1 Struktur Berkas CMS & Media 3 Jalur
+- **Repository Supabase & Fallback JSON:** [lib/cms/repository.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/repository.ts) (tabel `cms_*`, dengan fallback baca ke [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) bila belum termigrasi), serta skrip migrasi [scripts/migrate-cms-and-cloudinary.mjs](file:///Users/rakizu/Development/Project/school/web/scripts/migrate-cms-and-cloudinary.mjs).
+- **Helper Media Cloudinary:** [lib/cloudinary/naming.ts](file:///Users/rakizu/Development/Project/school/web/lib/cloudinary/naming.ts) & [lib/cloudinary/server.ts](file:///Users/rakizu/Development/Project/school/web/lib/cloudinary/server.ts).
 - **Normalisasi & Validasi:** [lib/cms/identitas.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/identitas.ts), [lib/validators/identitas.ts](file:///Users/rakizu/Development/Project/school/web/lib/validators/identitas.ts), [lib/cms/konten.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/konten.ts), dan [lib/validators/konten.ts](file:///Users/rakizu/Development/Project/school/web/lib/validators/konten.ts).
 
 ### 6.2 Perlindungan Rute & Matriks RBAC
-- **Middleware Proxy ([proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts)):** Melindungi `/admin/*` (kecuali `/admin/login`) via cookie `tj_session` dan `/spmb/panitia/*` (kecuali `/spmb/panitia/login`) via sesi Supabase Auth + `app_metadata.spmb_role` (`ADMIN`, `PELAYANAN`, `BENDAHARA`).
+- **Middleware Proxy ([proxy.ts](file:///Users/rakizu/Development/Project/school/web/proxy.ts)):** Melindungi `/admin/*` (kecuali `/admin/login`) via sesi Supabase Auth + `app_metadata.cms_role` (`publisher`, `writer`) dan `/spmb/panitia/*` (kecuali `/spmb/panitia/login`) via sesi Supabase Auth + `app_metadata.spmb_role` (`ADMIN`, `PELAYANAN`, `BENDAHARA`).
 - **Guard API Terpusat ([lib/auth/session.ts](file:///Users/rakizu/Development/Project/school/web/lib/auth/session.ts) & [lib/spmb/auth.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/auth.ts)):** Mengembalikan `401` bila sesi tidak ada dan `403` bila peran tidak diizinkan:
 
 | Endpoint | `GET` | `POST` / `PUT` / `PATCH` / `DELETE` |
 |---|---|---|
-| `/api/identitas`, `/api/konten` | Publik | Khusus `publisher` |
-| `/api/guru*`, `/api/ekskul*`, `/api/fasilitas*`, `/api/prestasi*` | Publik | Khusus `publisher` |
-| `/api/artikel*` | Publik | `publisher` dan `writer` |
-| `/api/upload` | `-` | `publisher` dan `writer` (`PNG`/`JPG`/`WebP` `<= 5 MB` tervalidasi *magic bytes*) |
-| `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` | `me` | Logout wajib `POST` |
+| `/api/identitas`, `/api/konten` | Publik | Khusus `publisher` (Supabase Auth `cms_role`) |
+| `/api/guru*`, `/api/ekskul*`, `/api/fasilitas*`, `/api/prestasi*` | Publik | Khusus `publisher` (Supabase Auth `cms_role`) |
+| `/api/artikel*` | Publik | `publisher` dan `writer` (Supabase Auth `cms_role`) |
+| `/api/upload` | `-` | `publisher` dan `writer` (Cloudinary signed upload `PNG`/`JPG`/`WebP` `<= 5 MB` tervalidasi *magic bytes*) |
+| `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` | `me` | Login via Supabase Auth `signInWithPassword`, logout wajib `POST` |
 | `/api/spmb/bootstrap`, `/schools`, `/qr-verify` | Publik (termasking non-PII) | `-` |
 | `/api/spmb/submit`, `/upload-sign`, `/upload-commit`, `/status`, `/update-profile`, `/switch-payment` | `-` | Pendaftar / orang tua terverifikasi bukti pendaftaran (`id` / `no_daftar` + 4 digit WA / NIK) |
 | `/api/spmb/panitia/*` | `ADMIN`, `PELAYANAN`, `BENDAHARA` | Sesuai matriks peran (verifikasi berkas/status, bendahara bayar, gelombang/tim/rollover `ADMIN`) |
 | `/api/cron/spmb-keepalive` | Header `Authorization: Bearer $CRON_SECRET` (`vercel.json` harian) | `-` |
 
 ### 6.3 Rute Studio CMS (`/admin/*`) & Portal SPMB (`/spmb/*`)
-- **Studio CMS:** `AdminHeaderNav` menyediakan 7 tab navigasi (`/admin/artikel`, `/admin/ekskul`, `/admin/prestasi`, `/admin/guru`, `/admin/fasilitas`, `/admin/identitas`, `/admin/konten`) plus pintasan `Portal SPMB` (`/spmb/panitia`).
+- **Studio CMS (Rute Login Rahasia `/admin/login`):** `AdminHeaderNav` menyediakan 7 tab navigasi (`/admin/artikel`, `/admin/ekskul`, `/admin/prestasi`, `/admin/guru`, `/admin/fasilitas`, `/admin/identitas`, `/admin/konten`) dan hanya menampilkan pintasan `Portal SPMB` (`/spmb/panitia`) kepada akun terautentikasi yang memiliki `app_metadata.spmb_role`.
 - **Portal SPMB (terisolasi dari `Navbar`, `SmoothScroll`, `CustomCursor`, dan editorial `Footer`):**
-  - `/spmb` (Wizard 6 langkah pendaftar baru + cetak PDF F4)
+  - `/spmb` (Wizard 6 langkah pendaftar baru + cetak PDF F4; zero link ke konsol panitia)
   - `/spmb/cek-status` (Cek status, unggah berkas susulan, revisi biodata ringan, ubah metode bayar)
   - `/spmb/verifikasi` (Verifikasi QR 3 tier privasi: `PUBLIC`, `PARENT`, `COMMITTEE`)
-  - `/spmb/panitia/login` & `/spmb/panitia` (Konsol 6 tab lintas tahun ajaran, ekspor 53 kolom `Siap_Dapodik` CSV & Cold Archive ZIP)
+  - `/spmb/panitia/login` & `/spmb/panitia` (Rute rahasia tidak ditautkan di halaman publik mana pun, `noindex, nofollow`; konsol 6 tab lintas tahun ajaran, ekspor 53 kolom `Siap_Dapodik` CSV & Cold Archive ZIP)
 
 ---
 
@@ -162,7 +167,7 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 4. Gunakan `min-h-[100dvh]` menggantikan `h-screen`.
 5. Sebelum setiap commit, selalu jalankan:
    ```bash
-   npx eslint app/spmb app/api/spmb app/api/cron components/spmb lib/spmb lib/supabase proxy.ts
+   npx eslint app/admin app/api app/spmb components/admin components/spmb lib proxy.ts scripts/migrate-cms-and-cloudinary.mjs
    npx tsc --noEmit
    rm -rf .next && npm run build
    ```

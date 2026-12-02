@@ -4,8 +4,8 @@ export const PILLAR_IDS = ['sholeh', 'mandiri', 'kreatif', 'berprestasi'] as con
 export type PillarId = (typeof PILLAR_IDS)[number];
 
 /**
- * Validates image paths stored in CMS JSON so only local `/uploads/` / `/logo.png`
- * assets or `https://` URLs are accepted without path traversal.
+ * Validates CMS image URLs so only Cloudinary CDN (`res.cloudinary.com`), safe `https://`,
+ * or legacy local `/uploads/` / `/logo.png` paths without traversal are stored.
  */
 export const safeImageSrcSchema = z
   .string()
@@ -23,7 +23,7 @@ export const safeImageSrcSchema = z
         return false;
       }
     },
-    { message: 'Gunakan gambar unggahan CMS (/uploads/...) atau URL https yang valid' }
+    { message: 'Gunakan gambar unggahan Cloudinary/CMS (/uploads/...) atau URL https yang valid' }
   );
 
 export const targetLulusanItemSchema = z.object({

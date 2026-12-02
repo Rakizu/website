@@ -113,18 +113,12 @@ export function PanitiaLoginClient() {
           </button>
         </form>
 
-        <div className="pt-2 border-t border-[#0B1E4D]/10 text-xs sm:text-sm text-[#4D5B7C] flex flex-wrap items-center justify-between gap-2">
+        <div className="pt-2 border-t border-[#0B1E4D]/10 text-xs sm:text-sm text-[#4D5B7C] flex items-center justify-center">
           <Link
             href="/spmb"
             className="min-h-12 inline-flex items-center underline text-[#0B1E4D] font-semibold focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
           >
             Kembali ke Formulir SPMB
-          </Link>
-          <Link
-            href="/admin/artikel"
-            className="min-h-12 inline-flex items-center underline text-[#4D5B7C] hover:text-[#0B1E4D] focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
-          >
-            Studio CMS (/admin/artikel)
           </Link>
         </div>
       </div>

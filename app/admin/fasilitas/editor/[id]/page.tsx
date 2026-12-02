@@ -78,6 +78,8 @@ export default function AdminFasilitasEditor() {
       const file = e.target.files[0];
       const data = new FormData();
       data.append('file', file);
+      data.append('domain', 'fasilitas');
+      data.append('entitySlug', formData.nama || id || 'fasilitas');
       
       const res = await fetch('/api/upload', {
         method: 'POST',

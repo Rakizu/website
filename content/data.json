@@ -9,9 +9,9 @@
     "kuota": 60,
     "eyebrowText": "MEMBANGUN GENERASI",
     "regionTag": "Sulawesi Selatan",
-    "heroImage": "/uploads/hero-courtyard-v1.png",
+    "heroImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162908/smpit-tj/web/identitas/hero-77bd6029.png",
     "heroAlt": "Siswa SMP IT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah",
-    "logo": "/uploads/school-logo.png"
+    "logo": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162909/smpit-tj/web/identitas/logo-d31e3d84.png"
   },
   "targetLulusan": [
     {
@@ -19,7 +19,7 @@
       "judul": "Sholeh",
       "tag": "BERAKHLAK MULIA",
       "deskripsi": "Memiliki akidah yang lurus, tertib menjalankan ibadah wajib dan sunnah, serta mencapai target hafalan Al-Qur'an.",
-      "image": "/uploads/pillar-sholeh.webp",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162911/smpit-tj/web/identitas/pilar-sholeh-acca851b.webp",
       "alt": "Siswa perwakilan motto Sholeh SMP IT Thoriqul Jannah"
     },
     {
@@ -27,7 +27,7 @@
       "judul": "Mandiri",
       "tag": "DISIPLIN & TERAMPIL",
       "deskripsi": "Terlatih dalam kecakapan hidup, disiplin mengatur waktu, dan mampu mengurus kebutuhan diri sendiri dalam keseharian.",
-      "image": "/uploads/pillar-mandiri.webp",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162912/smpit-tj/web/identitas/pilar-mandiri-65c8622a.webp",
       "alt": "Siswi perwakilan motto Mandiri SMP IT Thoriqul Jannah"
     },
     {
@@ -35,7 +35,7 @@
       "judul": "Kreatif",
       "tag": "AKTIF BERKARYA",
       "deskripsi": "Mampu mengembangkan potensi diri, berpikir kritis, dan menghasilkan karya bermanfaat di bidang akademik maupun non-akademik.",
-      "image": "/uploads/pillar-kreatif.webp",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162913/smpit-tj/web/identitas/pilar-kreatif-0db8588e.webp",
       "alt": "Siswa perwakilan motto Kreatif SMP IT Thoriqul Jannah"
     },
     {
@@ -43,7 +43,7 @@
       "judul": "Berprestasi",
       "tag": "BERDAYA SAING",
       "deskripsi": "Memenuhi standar kompetensi nasional serta siap berkompetisi untuk meraih prestasi terbaik.",
-      "image": "/uploads/pillar-berprestasi.webp",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162914/smpit-tj/web/identitas/pilar-berprestasi-82a8678a.webp",
       "alt": "Siswi perwakilan motto Berprestasi SMP IT Thoriqul Jannah"
     }
   ],
@@ -117,28 +117,28 @@
       "nama": "Ahmad Fadillah, S.Pd., M.Pd.",
       "mapel": "Matematika & Tahfidz",
       "quote": "Pendidikan adalah senjata paling mematikan di dunia, karena dengan pendidikan, Anda dapat mengubah dunia.",
-      "image": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162917/smpit-tj/web/guru/guru-ahmad-fadillah-s-pd-m-pd-08c4d624.jpg"
     },
     {
       "id": "g2",
       "nama": "Siti Nurhaliza, S.Ag.",
       "mapel": "Bahasa Arab & PAI",
       "quote": "Barangsiapa bersungguh-sungguh, sesungguhnya kesungguhannya itu adalah untuk dirinya sendiri.",
-      "image": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162919/smpit-tj/web/guru/guru-siti-nurhaliza-s-ag-b4c9e5ed.jpg"
     },
     {
       "id": "g3",
       "nama": "Budi Santoso, S.Si.",
       "mapel": "IPA Terpadu (Fisika & Biologi)",
       "quote": "Belajar dari alam, karena alam selalu memberikan pelajaran tanpa henti.",
-      "image": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162921/smpit-tj/web/guru/guru-budi-santoso-s-si-cbfa1130.jpg"
     },
     {
       "id": "g4",
       "nama": "Aisyah Putri, S.S., M.A.",
       "mapel": "English Class",
       "quote": "Language is the road map of a culture. It tells you where its people come from and where they are going.",
-      "image": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162922/smpit-tj/web/guru/guru-aisyah-putri-s-s-m-a-33c4f912.jpg"
     }
   ],
   "fasilitas": [
@@ -146,25 +146,25 @@
       "id": "f1",
       "nama": "Masjid Sekolah",
       "deskripsi": "Pusat kegiatan spiritual dan tahfidz dengan kapasitas 500 jamaah.",
-      "image": "https://images.unsplash.com/photo-1542816417-0983c9c9ad53?q=80&w=800&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162923/smpit-tj/web/fasilitas/fasilitas-masjid-sekolah-71b68562.jpg"
     },
     {
       "id": "f2",
       "nama": "Laboratorium Komputer",
       "deskripsi": "Dilengkapi dengan 40 PC modern untuk mendukung pembelajaran IT dan koding.",
-      "image": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=800&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162925/smpit-tj/web/fasilitas/fasilitas-laboratorium-komputer-66e3bbe6.jpg"
     },
     {
       "id": "f3",
       "nama": "Laboratorium Sains",
       "deskripsi": "Fasilitas lengkap untuk eksperimen Biologi, Fisika, dan Kimia dasar.",
-      "image": "https://images.unsplash.com/photo-1564069114553-7215e1ff1890?q=80&w=800&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162926/smpit-tj/web/fasilitas/fasilitas-laboratorium-sains-af481caf.jpg"
     },
     {
       "id": "f4",
       "nama": "Perpustakaan Digital",
       "deskripsi": "Ribuan koleksi buku fisik dan e-book yang nyaman untuk membaca.",
-      "image": "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=800&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162928/smpit-tj/web/fasilitas/fasilitas-perpustakaan-digital-269640ec.jpg"
     }
   ],
   "ekskul": [
@@ -173,7 +173,7 @@
       "nama": "IPA",
       "deskripsi": "Eksplorasi sains mendalam dan persiapan olimpiade.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162929/smpit-tj/web/ekskul/ipa/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -181,7 +181,7 @@
       "nama": "Matematika",
       "deskripsi": "Pengembangan logika dan penalaran analitis.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162931/smpit-tj/web/ekskul/matematika/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -189,7 +189,7 @@
       "nama": "IPS",
       "deskripsi": "Pemahaman sosial, sejarah, dan dinamika masyarakat.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162932/smpit-tj/web/ekskul/ips/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -197,7 +197,7 @@
       "nama": "Coding",
       "deskripsi": "Pemrograman komputer dan pengembangan teknologi digital.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162933/smpit-tj/web/ekskul/coding/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -205,7 +205,7 @@
       "nama": "Bahasa Inggris",
       "deskripsi": "Penguasaan komunikasi global secara aktif.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162935/smpit-tj/web/ekskul/bahasa-inggris/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -213,7 +213,7 @@
       "nama": "Bahasa Arab",
       "deskripsi": "Kefasihan bahasa Al-Qur'an dan literatur Islam.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162936/smpit-tj/web/ekskul/bahasa-arab/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -221,7 +221,7 @@
       "nama": "Tahfidz",
       "deskripsi": "Hafalan Al-Qur'an bersanad dengan metode mutqin.",
       "kategori": "Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162938/smpit-tj/web/ekskul/tahfidz/media-45a532be.jpg",
       "galleryImages": []
     },
     {
@@ -229,7 +229,7 @@
       "nama": "Pramuka",
       "deskripsi": "Membentuk kemandirian, kedisiplinan, dan jiwa kepemimpinan islami.",
       "kategori": "Non-Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162939/smpit-tj/web/ekskul/pramuka/media-32ee4964.jpg",
       "galleryImages": []
     },
     {
@@ -237,7 +237,7 @@
       "nama": "Panahan",
       "deskripsi": "Olahraga sunnah untuk melatih fokus dan ketenangan.",
       "kategori": "Non-Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162941/smpit-tj/web/ekskul/panahan/media-32ee4964.jpg",
       "galleryImages": []
     },
     {
@@ -245,7 +245,7 @@
       "nama": "Futsal",
       "deskripsi": "Membangun kerja sama tim, sportivitas, dan kebugaran fisik.",
       "kategori": "Non-Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162942/smpit-tj/web/ekskul/futsal/media-32ee4964.jpg",
       "galleryImages": []
     },
     {
@@ -253,7 +253,7 @@
       "nama": "Silat",
       "deskripsi": "Seni bela diri untuk ketahanan fisik dan perlindungan diri.",
       "kategori": "Non-Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162943/smpit-tj/web/ekskul/silat/media-32ee4964.jpg",
       "galleryImages": []
     },
     {
@@ -261,7 +261,7 @@
       "nama": "Basket",
       "deskripsi": "Mengembangkan ketangkasan dan semangat kompetisi yang sehat.",
       "kategori": "Non-Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162945/smpit-tj/web/ekskul/basket/media-32ee4964.jpg",
       "galleryImages": []
     },
     {
@@ -269,7 +269,7 @@
       "nama": "Vocal Grup",
       "deskripsi": "Menyalurkan bakat seni suara Islami secara harmonis.",
       "kategori": "Non-Akademik",
-      "mainImage": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "mainImage": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162946/smpit-tj/web/ekskul/vocal-grup/media-32ee4964.jpg",
       "galleryImages": []
     }
   ],
@@ -281,7 +281,7 @@
       "tingkat": "Nasional",
       "tahun": "2025",
       "kutipan": "Disiplin dalam belajar dan tawakkal kepada Allah adalah kunci utama kesuksesan ini.",
-      "image": "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162948/smpit-tj/web/prestasi/2025/prestasi-juara-1-olimpiade-sains-nasional-31bc1689.jpg"
     },
     {
       "id": "p2",
@@ -290,7 +290,7 @@
       "tingkat": "Provinsi",
       "tahun": "2025",
       "kutipan": "Al-Qur'an adalah cahaya, menghafalnya adalah perjalanan menjaga cahaya itu dalam dada.",
-      "image": "https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162949/smpit-tj/web/prestasi/2025/prestasi-medali-emas-tahfidz-5-juz-0b76b06c.jpg"
     },
     {
       "id": "p3",
@@ -299,7 +299,7 @@
       "tingkat": "Kabupaten",
       "tahun": "2024",
       "kutipan": "Bahasa Arab bukan sekadar bahasa, melainkan kunci untuk memahami agama lebih dalam.",
-      "image": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162950/smpit-tj/web/prestasi/2024/prestasi-juara-2-lomba-pidato-bahasa-arab-08c4d624.jpg"
     }
   ],
   "alumni": [
@@ -309,7 +309,7 @@
       "tahunLulus": "2022",
       "tujuan": "Fakultas Kedokteran UNHAS",
       "testimoni": "Pondasi agama dan akademik yang kuat di sekolah ini benar-benar membentuk karakter dan persiapan saya menuju dunia perkuliahan.",
-      "image": "https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162952/smpit-tj/web/alumni/alumni-fatimah-az-zahra-0b76b06c.jpg"
     },
     {
       "id": "a2",
@@ -317,7 +317,7 @@
       "tahunLulus": "2023",
       "tujuan": "Teknik Informatika ITB",
       "testimoni": "Fasilitas lab komputer dan dukungan penuh dari guru membuat saya menemukan minat saya sejak dini.",
-      "image": "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?q=80&w=400&auto=format&fit=crop"
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162953/smpit-tj/web/alumni/alumni-muhammad-rizky-31bc1689.jpg"
     }
   ],
   "artikel": [
@@ -327,7 +327,7 @@
       "kategori": "Edukasi",
       "tanggal": "24 Mei 2026",
       "excerpt": "Menghadapi arus informasi yang deras, pendidikan karakter Islami menjadi benteng utama bagi generasi muda.",
-      "image": "https://images.unsplash.com/photo-1577896851231-70ef18881754?q=80&w=800&auto=format&fit=crop",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162954/smpit-tj/web/artikel/sampul/2026-12/20261201-pentingnya-pendidikan-karakter-di-era-digital-167251df.jpg",
       "content": "Pendidikan karakter di era digital saat ini menghadapi tantangan yang belum pernah terbayangkan sebelumnya. Derasnya arus informasi membuat generasi muda terpapar oleh berbagai ideologi tanpa filter yang jelas. Oleh karena itu, pendekatan pendidikan yang hanya mengandalkan aspek akademik semata tidak lagi cukup.\n\nSekolah Menengah Pertama Islam Terpadu (SMPIT) memegang peranan vital sebagai benteng pertahanan moral. Dengan memadukan kurikulum nasional dan nilai-nilai kepesantrenan, setiap siswa tidak hanya diajarkan untuk cerdas secara kognitif, tetapi juga kokoh secara spiritual.\n\nDalam kelas-kelas kami, literasi digital diajarkan beriringan dengan adab Islami. Mereka diajarkan untuk bersikap kritis terhadap hoaks, menjaga kehormatan diri di media sosial, dan memanfaatkan teknologi sebagai sarana dakwah. Pendidikan karakter bukan lagi sekadar hafalan teori, melainkan habituasi atau pembiasaan yang melekat erat dalam denyut nadi kehidupan siswa sehari-hari."
     },
     {
@@ -336,7 +336,7 @@
       "kategori": "Berita",
       "tanggal": "15 Mei 2026",
       "excerpt": "Prestasi membanggakan kembali ditorehkan di kancah nasional melalui kompetisi sains bergengsi.",
-      "image": "https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=800&auto=format&fit=crop",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162956/smpit-tj/web/artikel/sampul/2026-12/20261201-siswa-kita-berhasil-meraih-medali-emas-osn-349b135a.jpg",
       "content": "Prestasi gemilang kembali ditorehkan oleh santri-santri SMP IT Thoriqul Jannah di kancah nasional. Pada ajang Olimpiade Sains Nasional (OSN) 2026 yang diselenggarakan di Jakarta, ananda Muhammad Fatih dari kelas IX berhasil membawa pulang medali emas untuk cabang Fisika Terapan.\n\nKemenangan ini bukanlah hasil instan. Persiapan panjang telah dilakukan melalui program ekstrakurikuler Science Club yang diampu oleh guru-guru profesional. Malam demi malam dihabiskan untuk memecahkan berbagai kasus eksperimental, menyeimbangkan antara waktu belajar reguler, hafalan Quran, dan pendalaman materi OSN.\n\nKepala Sekolah menyampaikan rasa syukur dan bangganya. 'Ini adalah bukti nyata bahwa menjadi penghafal Quran sama sekali tidak menghalangi seseorang untuk menguasai ilmu eksak. Justru, keberkahan Al-Quran akan menerangi akal dalam memahami kerumitan sains,' ujarnya. Kemenangan ini didedikasikan untuk seluruh tenaga pendidik dan orang tua yang tak henti memanjatkan doa."
     },
     {
@@ -345,7 +345,7 @@
       "kategori": "Kegiatan",
       "tanggal": "02 Mei 2026",
       "excerpt": "Selama tiga hari, para siswa dikarantina untuk mengakselerasi hafalan Quran mereka dengan metode mutqin.",
-      "image": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=800&auto=format&fit=crop",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162957/smpit-tj/web/artikel/sampul/2026-12/20261201-program-tahfidz-camp-2026-sukses-digelar-449ff90c.jpg",
       "content": "Menjelang akhir semester, SMP IT Thoriqul Jannah kembali menyelenggarakan program unggulan tahunan: Tahfidz Camp 2026. Acara yang berlangsung selama tiga hari berturut-turut ini bertujuan untuk mengakselerasi setoran hafalan siswa dengan metode mutqin (kokoh) dan tajwid yang sempurna.\n\nBerlokasi di kawasan pegunungan yang sejuk dan jauh dari hiruk-pikuk kota, para siswa dikarantina agar dapat fokus 100% berinteraksi dengan Kalam Ilahi. Tidak ada akses gawai, tidak ada distraksi televisi. Kegiatan dimulai sejak pukul 03.00 pagi dengan Qiyamul Lail, dilanjutkan shalat Subuh berjamaah, dan halaqah setoran hingga menjelang siang.\n\nYang luar biasa pada camp tahun ini, terdapat lima siswa yang berhasil mengkhatamkan setoran 5 juz mereka dalam satu kali duduk (tasmi'). Air mata haru para ustadz dan orang tua yang hadir pada acara penutupan tak terbendung lagi. Program ini menegaskan kembali komitmen sekolah untuk terus mencetak generasi Qur'ani yang siap memimpin bangsa di masa depan."
     },
     {
@@ -354,7 +354,7 @@
       "kategori": "Edukasi",
       "tanggal": "20 April 2026",
       "excerpt": "Kegiatan perkemahan tahunan membentuk karakter mandiri dan jiwa korsa islami para siswa.",
-      "image": "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=800&auto=format&fit=crop",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162959/smpit-tj/web/artikel/sampul/2026-12/20261201-menumbuhkan-jiwa-kepemimpinan-lewat-pramuka-sit-32ee4964.jpg",
       "content": "Pramuka Sekolah Islam Terpadu (SIT) memiliki ciri khas tersendiri dibanding pramuka pada umumnya. Di sini, setiap simpul tali dan sandi morse selalu dikaitkan dengan nilai-nilai ukhuwah dan kemandirian Islami. Pekan lalu, gugus depan SMP IT Thoriqul Jannah sukses menggelar Perkemahan Jumat Sabtu Minggu (Perjusami).\n\nBertempat di bumi perkemahan lokal, ratusan siswa diajarkan bertahan di alam terbuka. Mereka mendirikan tenda sendiri, memasak dengan perapian darurat, hingga melakukan penjelajahan malam (jurit malam) yang dirancang untuk menguji keberanian dan tawakkal kepada Allah.\n\n'Alam adalah madrasah terbaik,' ungkap Kak Hanif, pembina Pramuka SIT. 'Di saat hujan turun membasahi tenda, ego mereka diturunkan. Mereka belajar berkorban untuk teman regunya. Inilah esensi kepemimpinan sejati yang kelak mereka butuhkan saat terjun ke masyarakat.'"
     },
     {
@@ -363,7 +363,7 @@
       "kategori": "Kegiatan",
       "tanggal": "10 April 2026",
       "excerpt": "Mengenal kebesaran Allah melalui pengamatan tata surya dan gugusan bintang.",
-      "image": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=800&auto=format&fit=crop",
+      "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162960/smpit-tj/web/artikel/sampul/2026-12/20261201-kunjungan-edukatif-ke-pusat-observasi-astronomi-45a532be.jpg",
       "content": "Untuk memperdalam pemahaman materi Tata Surya pada pelajaran IPA Terpadu, siswa kelas VIII mengadakan kunjungan edukatif ke Pusat Observasi Astronomi terdekat. Kunjungan ini bukan sekadar wisata, melainkan tadabbur alam semesta untuk meresapi kebesaran Sang Pencipta.\n\nDengan didampingi oleh instruktur observatorium, para siswa berkesempatan melihat langsung kawah bulan dan cincin Saturnus melalui teleskop binokular raksasa. Decak kagum terdengar bersahutan setiap kali sebuah objek angkasa berhasil ditangkap oleh lensa.\n\n'Sesungguhnya dalam penciptaan langit dan bumi, dan silih bergantinya malam dan siang terdapat tanda-tanda bagi orang-orang yang berakal.' Ayat ini dibacakan saat sesi penutupan, meninggalkan kesan mendalam bagi para siswa bahwa sains dan agama bukanlah dua kutub yang berseberangan, melainkan dua sayap yang akan menerbangkan manusia menuju kebenaran absolut."
     }
   ],
@@ -378,7 +378,7 @@
     ],
     "highlightIndex": 2,
     "deskripsi": "Kami percaya setiap anak memiliki jalan cahayanya masing-masing. Tugas kami bukanlah menyeragamkan mereka, melainkan menuntun potensi unik mereka menjadi karya nyata di masa depan.",
-    "image": "https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=800&auto=format&fit=crop",
+    "image": "https://res.cloudinary.com/u2ocjytm/image/upload/f_auto,q_auto/v1796162916/smpit-tj/web/konten/visimisi-7fd56038.jpg",
     "imageAlt": "Perpustakaan Digital"
   }
 }

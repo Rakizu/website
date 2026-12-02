@@ -1,60 +1,50 @@
 import { NextResponse } from 'next/server';
-import { promises as fs } from 'fs';
-import path from 'path';
+import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
+import {
+  createCmsExtracurricular,
+  listCmsExtracurriculars,
+} from '@/lib/cms/repository';
 
-const dataFilePath = path.join(process.cwd(), 'content', 'data.json');
-
-async function readData() {
-  const fileContents = await fs.readFile(dataFilePath, 'utf8');
-  return JSON.parse(fileContents);
-}
-
-async function writeData(data: any) {
-  await fs.writeFile(dataFilePath, JSON.stringify(data, null, 2), 'utf8');
-}
-
-// GET all ekskul
 export async function GET() {
   try {
-    const data = await readData();
-    return NextResponse.json({ success: true, data: data.ekskul }, { status: 200 });
+    const items = await listCmsExtracurriculars();
+    return NextResponse.json({ success: true, data: items }, { status: 200 });
   } catch (error) {
     console.error('Error reading ekskul:', error);
     return NextResponse.json({ success: false, message: 'Gagal mengambil data ekskul' }, { status: 500 });
   }
 }
 
-// POST new ekskul
 export async function POST(request: Request) {
   try {
     const auth = await requireSessionRole(['publisher']);
     if (!auth.ok) return auth.response;
 
-    const body = await request.json();
-    const data = await readData();
-    
-    if (!body.nama || !body.kategori) {
-      return NextResponse.json({ success: false, message: 'Nama dan kategori wajib diisi' }, { status: 400 });
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body.nama !== 'string' || !body.nama.trim() || typeof body.kategori !== 'string') {
+      return NextResponse.json(
+        { success: false, message: 'Nama dan kategori wajib diisi' },
+        { status: 400 }
+      );
     }
 
-    const newId = `e${Date.now()}`;
-    
-    const newEkskul = {
-      id: newId,
-      nama: body.nama,
-      kategori: body.kategori,
-      deskripsi: body.deskripsi || '',
-      mainImage: body.mainImage || '',
-      galleryImages: body.galleryImages || []
-    };
+    const created = await createCmsExtracurricular({
+      id: `e${Date.now()}`,
+      nama: body.nama.trim(),
+      kategori: body.kategori === 'Non-Akademik' ? 'Non-Akademik' : 'Akademik',
+      deskripsi: typeof body.deskripsi === 'string' ? body.deskripsi.trim() : '',
+      mainImage: typeof body.mainImage === 'string' ? body.mainImage.trim() : '',
+      galleryImages: Array.isArray(body.galleryImages) ? body.galleryImages.map(String) : [],
+    });
 
-    data.ekskul.push(newEkskul);
-    await writeData(data);
-    
-    return NextResponse.json({ success: true, data: newEkskul }, { status: 201 });
+    revalidatePath('/');
+    return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (error) {
     console.error('Error creating ekskul:', error);
-    return NextResponse.json({ success: false, message: 'Gagal menyimpan ekskul' }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal menyimpan ekskul' },
+      { status: 500 }
+    );
   }
 }

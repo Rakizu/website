@@ -1,13 +1,14 @@
-import fs from 'fs';
-import path from 'path';
 import type {
   KontenPayload,
   KurikulumConfigCms,
   SpmbConfigCms,
   VisiMisiCms,
 } from '@/lib/validators/konten';
-
-const DATA_FILE_PATH = path.join(process.cwd(), 'content', 'data.json');
+import {
+  getSiteSettingsBatch,
+  readLocalCmsJsonFallback,
+  upsertSiteSettingsBatch,
+} from '@/lib/cms/repository';
 
 export const DEFAULT_VISI_MISI: VisiMisiCms = {
   eyebrow: 'Target Lulusan',
@@ -59,13 +60,9 @@ export const DEFAULT_SPMB_CONFIG: SpmbConfigCms = {
 interface RawKontenContainer {
   visiMisi?: Partial<VisiMisiCms> | null;
   kurikulum?: Partial<KurikulumConfigCms> | null;
-  spmb?: Partial<SpmbConfigCms> & Record<string, unknown> | null;
+  spmb?: (Partial<SpmbConfigCms> & Record<string, unknown>) | null;
 }
 
-/**
- * Normalizes public editorial section fields (`visiMisi`, `kurikulum`, `spmb`)
- * with stable defaults while preserving unrelated keys in `content/data.json`.
- */
 export function normalizeKonten(raw: RawKontenContainer): KontenPayload {
   const vm = raw.visiMisi || {};
   const rawLines = Array.isArray(vm.headlineLines) ? vm.headlineLines : [];
@@ -88,21 +85,25 @@ export function normalizeKonten(raw: RawKontenContainer): KontenPayload {
   };
 
   const kr = raw.kurikulum || {};
-  const rawSesi = Array.isArray(kr.sesi) && kr.sesi.length > 0 ? kr.sesi : DEFAULT_KURIKULUM_CONFIG.sesi;
+  const rawSesi = Array.isArray(kr.sesi) ? kr.sesi : [];
+  const sesi =
+    rawSesi.length > 0
+      ? rawSesi
+          .map((item) => ({
+            nama: item?.nama?.trim() || '',
+            waktu: item?.waktu?.trim() || '',
+            fokus: item?.fokus?.trim() || '',
+          }))
+          .filter((item) => item.nama && item.waktu && item.fokus)
+      : DEFAULT_KURIKULUM_CONFIG.sesi;
+
   const kurikulum: KurikulumConfigCms = {
     badge: kr.badge?.trim() || DEFAULT_KURIKULUM_CONFIG.badge,
     judul: kr.judul?.trim() || DEFAULT_KURIKULUM_CONFIG.judul,
     subjudul: kr.subjudul?.trim() || DEFAULT_KURIKULUM_CONFIG.subjudul,
     konsep: kr.konsep?.trim() || DEFAULT_KURIKULUM_CONFIG.konsep,
     fokusKonsep: kr.fokusKonsep?.trim() || DEFAULT_KURIKULUM_CONFIG.fokusKonsep,
-    sesi: rawSesi.map((item, idx) => {
-      const fb = DEFAULT_KURIKULUM_CONFIG.sesi[idx] || DEFAULT_KURIKULUM_CONFIG.sesi[0];
-      return {
-        nama: item?.nama?.trim() || fb.nama,
-        waktu: item?.waktu?.trim() || fb.waktu,
-        fokus: item?.fokus?.trim() || fb.fokus,
-      };
-    }),
+    sesi: sesi.length > 0 ? sesi : DEFAULT_KURIKULUM_CONFIG.sesi,
   };
 
   const sp = raw.spmb || {};
@@ -113,7 +114,7 @@ export function normalizeKonten(raw: RawKontenContainer): KontenPayload {
         ? sp.deskripsi.trim()
         : DEFAULT_SPMB_CONFIG.deskripsi,
     whatsapp:
-      typeof sp.whatsapp === 'string' && /^\d{9,15}$/.test(sp.whatsapp.trim())
+      typeof sp.whatsapp === 'string' && sp.whatsapp.trim()
         ? sp.whatsapp.trim()
         : DEFAULT_SPMB_CONFIG.whatsapp,
     emailKontak:
@@ -125,34 +126,40 @@ export function normalizeKonten(raw: RawKontenContainer): KontenPayload {
   return { visiMisi, kurikulum, spmbConfig };
 }
 
-export function getKontenData(): KontenPayload {
-  try {
-    const file = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
-    const data = JSON.parse(file);
-    return normalizeKonten(data);
-  } catch (error) {
-    console.error('Failed reading konten from data.json:', error);
-    return normalizeKonten({});
+export async function getKontenData(): Promise<KontenPayload> {
+  const batch = await getSiteSettingsBatch(['visi_misi', 'kurikulum', 'spmb_config']);
+  if (batch && (batch.visi_misi || batch.kurikulum || batch.spmb_config)) {
+    return normalizeKonten({
+      visiMisi: (batch.visi_misi as Partial<VisiMisiCms> | undefined) || null,
+      kurikulum: (batch.kurikulum as Partial<KurikulumConfigCms> | undefined) || null,
+      spmb: (batch.spmb_config as Partial<SpmbConfigCms> | undefined) || null,
+    });
   }
+
+  const local = readLocalCmsJsonFallback();
+  return normalizeKonten({
+    visiMisi: local.visiMisi as Partial<VisiMisiCms> | undefined,
+    kurikulum: local.kurikulum as Partial<KurikulumConfigCms> | undefined,
+    spmb: local.spmb as Partial<SpmbConfigCms> | undefined,
+  });
 }
 
-export function updateKontenData(payload: KontenPayload): KontenPayload {
-  const file = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
-  const data = JSON.parse(file);
+export async function updateKontenData(
+  payload: KontenPayload,
+  updatedBy?: string | null
+): Promise<KontenPayload> {
+  await upsertSiteSettingsBatch(
+    [
+      { key: 'visi_misi', value: payload.visiMisi },
+      { key: 'kurikulum', value: payload.kurikulum },
+      { key: 'spmb_config', value: payload.spmbConfig },
+    ],
+    updatedBy
+  );
 
-  data.visiMisi = payload.visiMisi;
-  data.kurikulum = {
-    ...(data.kurikulum || {}),
-    ...payload.kurikulum,
-  };
-  data.spmb = {
-    ...(data.spmb || {}),
-    judul: payload.spmbConfig.judul,
-    deskripsi: payload.spmbConfig.deskripsi,
-    whatsapp: payload.spmbConfig.whatsapp,
-    emailKontak: payload.spmbConfig.emailKontak,
-  };
-
-  fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(data, null, 2), 'utf-8');
-  return normalizeKonten(data);
+  return normalizeKonten({
+    visiMisi: payload.visiMisi,
+    kurikulum: payload.kurikulum,
+    spmb: payload.spmbConfig,
+  });
 }
