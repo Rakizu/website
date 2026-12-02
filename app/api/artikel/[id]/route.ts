@@ -89,6 +89,7 @@ export async function PUT(
     }
 
     revalidatePath('/');
+    revalidatePath('/artikel', 'layout');
     revalidatePath(`/artikel/${id}`);
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
@@ -134,6 +135,7 @@ export async function DELETE(
     }
 
     revalidatePath('/');
+    revalidatePath('/artikel', 'layout');
     revalidatePath(`/artikel/${id}`);
 
     return NextResponse.json({ success: true, message: 'Artikel berhasil dihapus' }, { status: 200 });

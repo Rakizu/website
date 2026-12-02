@@ -86,7 +86,7 @@ export async function uploadImageBufferToCloudinary(options: {
   const cfg = readCloudinaryConfig();
   if (!cfg) {
     throw new Error(
-      'Konfigurasi Cloudinary belum lengkap (wajib isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET).'
+      'Konfigurasi Cloudinary belum lengkap (wajib isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY atau CLOUDINARY_API, CLOUDINARY_API_SECRET).'
     );
   }
 

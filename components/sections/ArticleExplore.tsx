@@ -85,8 +85,8 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
             className="w-full bg-transparent border-none outline-none font-heading text-2xl md:text-4xl lg:text-5xl tracking-tight text-ink placeholder:text-muted-fg/55 py-4 transition-colors"
           />
           {/* Animated Gold Underline */}
-          <div className="absolute bottom-0 left-0 w-full h-[2px] bg-ink/10">
-             <div className="h-full bg-gold w-0 group-focus-within:w-full transition-all duration-700 ease-in-out" />
+          <div className="absolute bottom-0 left-0 w-full h-[2px] bg-ink/10 overflow-hidden">
+            <div className="h-full w-full bg-gold origin-left scale-x-0 group-focus-within:scale-x-100 transition-transform duration-700 ease-in-out" />
           </div>
         </div>
 

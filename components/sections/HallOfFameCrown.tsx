@@ -330,9 +330,9 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                   </div>
                   
                   <GoldRule width="w-32" />
-                  <h1 className="text-[36px] md:text-[46px] leading-[1.1] font-heading font-black tracking-[0.2em] uppercase mt-6 mb-3 bg-[linear-gradient(160deg,#D4AF37,#F5E6A3_45%,#D4AF37_55%,#B8860B)] bg-clip-text text-transparent drop-shadow-md">
+                  <p className="text-[36px] md:text-[46px] leading-[1.1] font-heading font-black tracking-[0.2em] uppercase mt-6 mb-3 bg-[linear-gradient(160deg,#D4AF37,#F5E6A3_45%,#D4AF37_55%,#B8860B)] bg-clip-text text-transparent drop-shadow-md">
                     Hall of Fame
-                  </h1>
+                  </p>
                   <p className="text-[#D4AF37]/60 text-[14px] tracking-[0.8em] uppercase font-mono font-semibold">كتاب الشرف</p>
                   <GoldRule width="w-32" />
                   
@@ -378,13 +378,13 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                     <div className="absolute inset-4 border border-[#C8B48A]/30" />
                     <FourCorners size="w-7 h-7" />
                     <div className="absolute inset-0 flex flex-col justify-center px-7 md:px-10 py-8">
-                      <span className="text-[#704E10]/75 text-xs font-mono tracking-[0.35em] uppercase mb-5">No. {String(i + 1).padStart(2, '0')}</span>
+                      <span className="text-[#704E10] text-xs font-mono tracking-[0.35em] uppercase mb-5">No. {String(i + 1).padStart(2, '0')}</span>
                       <h2 className="text-[20px] md:text-[26px] font-heading font-bold tracking-tight leading-[1.15] text-[#2C1810] mb-2">{item.nama}</h2>
                       <p className="text-[#5C3D2E] text-[13px] md:text-sm tracking-[0.08em] uppercase font-medium mb-4 leading-relaxed">{item.judul}</p>
                       <div className="flex items-center gap-2.5 mb-5">
                         <span className="px-2.5 py-1 border border-[#B8860B]/35 text-[#704E10] text-xs tracking-[0.12em] uppercase font-mono rounded-sm bg-[#D4AF37]/8">{item.tingkat}</span>
-                        <span className="text-[#8B6914]/60 text-xs">•</span>
-                        <span className="text-[#5C3D2E]/85 text-xs tracking-[0.12em] uppercase font-mono">{item.tahun}</span>
+                        <span aria-hidden="true" className="text-[#704E10] text-xs">•</span>
+                        <span className="text-[#5C3D2E] text-xs tracking-[0.12em] uppercase font-mono">{item.tahun}</span>
                       </div>
                       <GoldRule width="w-20" />
                       <blockquote className="mt-5 relative pl-4 border-l-2 border-[#D4AF37]/30">
@@ -428,12 +428,12 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
 
       {/* ═══ TIRAI KIRI ═══ */}
       <div className="curtain-left absolute top-0 left-0 w-1/2 h-full z-40 bg-gradient-to-r from-[#0F0102] to-[#1A0306] border-r border-[#D4AF37]/25 overflow-hidden pointer-events-none">
-        <h1 className="curtain-text absolute top-[35%] left-full -translate-x-1/2 -translate-y-1/2 text-[15vw] md:text-[12vw] leading-none font-black font-heading tracking-tight text-[#D4AF37] whitespace-nowrap opacity-15">HALL OF FAME</h1>
+        <span aria-hidden="true" className="curtain-text absolute top-[35%] left-full -translate-x-1/2 -translate-y-1/2 text-[15vw] md:text-[12vw] leading-none font-black font-heading tracking-tight text-[#D4AF37] whitespace-nowrap opacity-15">HALL OF FAME</span>
       </div>
 
       {/* ═══ TIRAI KANAN ═══ */}
       <div className="curtain-right absolute top-0 right-0 w-1/2 h-full z-40 bg-gradient-to-l from-[#0F0102] to-[#1A0306] border-l border-[#D4AF37]/25 overflow-hidden pointer-events-none">
-        <h1 className="curtain-text absolute top-[35%] left-0 -translate-x-1/2 -translate-y-1/2 text-[15vw] md:text-[12vw] leading-none font-black font-heading tracking-tight text-[#D4AF37] whitespace-nowrap opacity-15">HALL OF FAME</h1>
+        <span aria-hidden="true" className="curtain-text absolute top-[35%] left-0 -translate-x-1/2 -translate-y-1/2 text-[15vw] md:text-[12vw] leading-none font-black font-heading tracking-tight text-[#D4AF37] whitespace-nowrap opacity-15">HALL OF FAME</span>
       </div>
 
       {/* ═══ SEGEL LILIN ═══ */}
@@ -460,8 +460,8 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
 
       {/* ═══ KUTIPAN PENUTUP ═══ */}
       <div className="closing-quote absolute inset-0 z-50 flex flex-col items-center justify-center px-6 text-center opacity-0 pointer-events-none">
-        <div className="w-10 h-10 mb-6 border border-[#D4AF37]/25 rounded-full flex items-center justify-center bg-white/5">
-          <div className="w-1.5 h-1.5 bg-[#D4AF37] rounded-full animate-pulse" />
+        <div aria-hidden="true" className="w-10 h-10 mb-6 border border-[#D4AF37]/25 rounded-full flex items-center justify-center bg-white/5">
+          <div className="w-2 h-2 rotate-45 bg-[#D4AF37]" />
         </div>
         <h2 className="text-2xl md:text-4xl lg:text-5xl font-heading font-normal tracking-tight leading-snug max-w-3xl mb-6"
           style={{ background: 'linear-gradient(160deg, #D4AF37, #F5E6A3 45%, #D4AF37 55%, #B8860B)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}

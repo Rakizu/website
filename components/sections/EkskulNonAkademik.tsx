@@ -340,7 +340,7 @@ const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, ma
           type="button"
           onClick={handleClose}
           aria-label="Tutup galeri kegiatan"
-          className="bg-white/10 hover:bg-white/20 backdrop-blur-md p-4 rounded-full text-white transition-all active:scale-95 border border-white/20 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+          className="bg-dark-ink-2/90 hover:bg-navy p-4 rounded-full text-white transition-[background-color,transform] active:scale-95 border border-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
         >
           <X className="w-6 h-6" aria-hidden="true" />
         </button>

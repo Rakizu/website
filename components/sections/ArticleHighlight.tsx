@@ -64,10 +64,10 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel }) =
           <button
             type="button"
             onClick={() => document.getElementById('artikel-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="group flex items-center gap-3 min-h-[44px] text-sm uppercase tracking-widest text-mist hover:text-gold-soft hover:translate-x-2 transition-all duration-500 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4 rounded-sm"
+            className="group flex items-center gap-3 min-h-[44px] text-sm uppercase tracking-widest text-mist hover:text-gold-soft hover:translate-x-2 transition-[color,transform] duration-500 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-4 rounded-sm"
           >
             Lihat Semua Artikel
-            <span aria-hidden="true" className="w-12 h-px bg-mist group-hover:bg-gold-soft group-hover:w-20 transition-all duration-500" />
+            <span aria-hidden="true" className="w-12 h-px bg-mist origin-left group-hover:bg-gold-soft group-hover:scale-x-150 transition-[background-color,transform] duration-500" />
           </button>
         </div>
 

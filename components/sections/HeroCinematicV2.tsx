@@ -368,7 +368,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                 <span>Pelajari Profil</span>
                 <span
                   aria-hidden="true"
-                  className="w-8 h-px bg-gold group-hover:w-14 transition-all duration-300"
+                  className="w-8 h-px bg-gold origin-left transition-transform duration-300 group-hover:scale-x-150"
                 />
               </a>
             </div>

@@ -49,7 +49,6 @@ export async function PUT(request: Request) {
     const updated = await updateIdentitasData(parsed.data, auth.userId);
     revalidatePath('/');
     revalidatePath('/', 'layout');
-    revalidatePath('/test-gate');
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
   } catch (error) {

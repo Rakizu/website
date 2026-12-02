@@ -100,7 +100,7 @@ export interface GatePageV4Props {
   pillars?: GatePillarInput[];
   logoSrc?: string;
   preloadImages?: string[];
-  /** Digunakan oleh halaman uji (/test-gate) untuk memutar ulang gerbang tanpa cache sesi */
+  /** Putar ulang gerbang animasi tanpa membaca cache sesi */
   ignoreSessionCache?: boolean;
   onComplete?: () => void;
 }

@@ -1,9 +1,10 @@
 # ULTIMATE RAG: SMP IT Thoriqul Jannah Website
 
-> **Versi:** 3.2 | **Diperbarui:** 1 Desember 2026
+> **Versi:** 3.3 | **Diperbarui:** 2 Desember 2026
 > **Dokumen ini adalah sumber kebenaran arsitektur tunggal (Single Source of Truth) bagi seluruh pengembang dan AI agent di repositori ini.**
 > Untuk kontrak baku **Jalur 1 (Portal SPMB)**, baca [SPMB_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/SPMB_CANONICAL_CONTRACT.md).
 > Untuk kontrak baku **Jalur 2 (Supabase CMS Web)** dan **Jalur 3 (Cloudinary Media CDN)**, baca [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/CMS_CLOUDINARY_CANONICAL_CONTRACT.md).
+> Untuk kontrak baku **Pengalaman Publik, Gate/Hero, Tirai Tersinkron, Ruang Baca Artikel & Antislop**, baca [PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md).
 > Untuk panduan pengoperasian non-teknis bagi operator/staf admin sekolah, baca [docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md](file:///Users/rakizu/Development/Project/school/web/docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md).
 
 ---
@@ -23,7 +24,7 @@
 
 | Package | Versi / Spesifikasi | Fungsi |
 |---|---|---|
-| `next` | `^16.4.6` (App Router, `--webpack` build) | Framework SSR/SSG + ISR (`revalidate = 60`) + BFF Route Handlers |
+| `next` | `^16.4.6` (App Router, Turbopack `next build`) | Framework SSR/SSG + ISR (`revalidate = 60`) + BFF Route Handlers (Vercel region `sin1`) |
 | `react` / `react-dom` | `^19.3.1` | UI Library |
 | `tailwindcss` | `^4` (`@tailwindcss/postcss`, `@theme inline`) | Pure Tailwind v4 utility system |
 | `@supabase/supabase-js` / `@supabase/ssr` | `^2.87.x` / `^0.8.x` | Backend database PostgreSQL, Auth panitia, dan private storage `spmb-private` |
@@ -44,9 +45,10 @@
 ## 3. Arsitektur & Urutan Halaman Publik
 
 ### 3.1 Root & Halaman Artikel
-- [app/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/layout.tsx): Memuat Google Fonts (`Plus_Jakarta_Sans`, `Outfit`, `Lora`), `CustomCursor`, `Navbar`, `SmoothScroll`, `children`, dan `Footer`. Membaca data sekolah dan email kontak dari `getIdentitasData()` serta `getKontenData()`.
-- [app/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/page.tsx): Server Component (`export const revalidate = 60`). Merender 11 section terstruktur dari `content/data.json`.
-- [app/artikel/[id]/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/%5Bid%5D/page.tsx): Server Component dengan `revalidate = 60` dan `dynamicParams = true` (SSG awal + dukungan artikel baru dinamis). Memuat `ArticleContent` dan `ArticleExplore`.
+- [app/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/layout.tsx): Memuat Google Fonts (`Plus_Jakarta_Sans`, `Outfit`, `Lora`), menyuntik skrip prarender `<head>` (`hasPreloaded_v4` & `hasPreloaded_ts_v4` TTL 12 jam untuk memasang class `tj-gate-skip` sebelum cat pertama), serta memasang `CustomCursor`, `Navbar`, `SmoothScroll`, `children`, dan `Footer` dari `getIdentitasData()` serta `getKontenData()`.
+- [app/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/page.tsx): Server Component (`export const revalidate = 60`). Merender 11 section terstruktur dari Supabase CMS (`listCmsArticles({ publishedOnly: true })` dll.) dengan `GatePageV4` + `HeroCinematicV2` yang tersinkron terhadap `tj-gate-skip` / `getPreloadSnapshot()`.
+- [app/artikel/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/layout.tsx): Shared Server Layout (`revalidate = 60`) yang memuat daftar ringkas artikel terbit untuk [ArticleReaderShell.tsx](file:///Users/rakizu/Development/Project/school/web/components/artikel/ArticleReaderShell.tsx) (`IslamicPattern fixed`, *reading progress bar* zero-reflow, tombol balik mobile & desktop `Kembali ke Berita`, `ArticleExplore` persisten, serta panel `Sebelumnya`/`Selanjutnya`).
+- [app/artikel/[id]/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/%5Bid%5D/page.tsx): Server Component (`revalidate = 60`, `dynamicParams = true`) dengan `generateMetadata` dinamis, `getCmsArticleById(id)` ter-cache per request (`React.cache`), foto sampul lebar `max-w-[1400px]` (`data-curtain-hero`), serta lembaran kertas baca `#FDFCFA` berisi Server Component `ArticleContent`.
 
 ### 3.2 Urutan Section Landing Page (`app/page.tsx`)
 
@@ -101,21 +103,21 @@ Seluruh rute di bawah `/admin/*` wajib memakai tampilan korporat bersih (**Clean
 
 ### 5.2 Single-Stage Lenis (`SmoothScroll.tsx`)
 - `lerp: 0.09`, `wheelMultiplier: 1.0`, `smoothWheel: true`, `autoRaf: false`.
-- Tersinkron langsung ke `gsap.ticker` dengan `ScrollTrigger.refresh()` setelah `document.fonts?.ready`.
-- Otomatis nonaktif pada `/admin/*` serta saat `prefers-reduced-motion: reduce`.
+- Dependency inisialisasi hanya pada `[isDisabledRoute]`, sehingga satu instance `Lenis` tetap persisten saat berpindah rute publik (`/` <-> `/artikel/[id]` maupun `/artikel/ar1` <-> `/artikel/ar2`) tanpa teardown ulang, dan hanya nonaktif pada `/admin/*`, `/spmb/*`, atau `prefers-reduced-motion: reduce`.
 
-### 5.3 GPU Curved Wave Curtain (`Navbar.tsx`)
-- Mendengarkan `CustomEvent('navigate-curtain', { detail: { href, isRoute } })` dari Navbar, Footer, Hero CTA `Daftar SPMB`, dan `CurtainLink`.
-- Memakai dua panel GPU `translate3d` (`bg-navy` `#0B1E4D` -> `bg-dark-ink-2` `#050B1C`) dengan kubah kurva statis atas/bawah (`top: calc(100% - 2px)` / `bottom: calc(100% - 2px)`) yang digerakkan murni oleh `yPercent` dan `scaleY` (tanpa mutasi string atribut `path.setAttribute('d', ...)`).
-- Menghentikan sementara `window.__lenis` (`stop()`), mereset/melompatkan target scroll di balik layar tertutup penuh (`lenis.scrollTo(..., { immediate: true, force: true })`), menormalkan rute `/#hash` (`/#artikel` dari detail artikel), lalu menyinkronkan `ScrollTrigger.refresh()` sekali setelah tirai terbuka.
+### 5.3 Navbar Dropdown & GPU Curved Wave Curtain (`Navbar.tsx` + `CurtainLink.tsx`)
+- **Desktop Dropdown:** Dikendalikan oleh state eksplisit `activeDropdown` (`onMouseEnter` / `onMouseLeave` pada tiap `[data-nav-item]` & `<nav>`), membuka untuk fokus keyboard `:focus-visible` saja, membersihkan fokus (`blur()`) pada `handleNav` agar submenu tidak tersangkut pasca-klik, serta mendukung `Escape`, `pointerdown` luar, dan `window.blur`.
+- **Prefetch & Image Warm:** [CurtainLink.tsx](file:///Users/rakizu/Development/Project/school/web/components/ui/CurtainLink.tsx) memanggil `router.prefetch()` dan pramuatan `preloadImage` saat hover/focus/klik sebelum memicu `CustomEvent('navigate-curtain')`.
+- **Two-Phase Wave Curtain:** Dua panel GPU `translate3d` (`bg-navy` -> `bg-dark-ink-2`) turun (`Drop`), menjalankan navigasi di balik layar tertutup, menunggu rute baru terpasang serta foto `[data-curtain-hero="..."]` selesai `img.decode()` (batas aman `1800 ms`), baru terangkat (`Lift`) ke bawah.
+- Menghentikan sementara `window.__lenis` (`stop()`), menjalankan `lenis.resize()` + `ScrollTrigger.refresh()` sebelum melompat ke target scroll/hash (`/#artikel` saat kembali dari artikel), lalu memulihkan scroll mulus setelah tirai terbuka.
 
 ### 5.4 Halaman Khusus Artikel (`/artikel/[id]`)
-- `ArticleContent.tsx`: Satu `ScrollTrigger` untuk progress bar atas; paragraf di bawah *above-the-fold* diungkap via satu `IntersectionObserver` ringan berbasis transform/opacity CSS.
-- `ArticleExplore.tsx`: Grid menggunakan `grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3` (menggantikan multi-column `columns-*` guna menghindari column layout reflow) dengan transisi transform-only (`group-hover:scale-105`).
-- `app/artikel/[id]/page.tsx`: Banner `Sebelumnya` dan `Selanjutnya` memakai `transition-[transform,opacity]` tanpa `transition-all`.
+- `app/artikel/layout.tsx` & `ArticleReaderShell.tsx`: Mengikat progress bar pasif berbasis `ResizeObserver` + `requestAnimationFrame` (`scale3d`), tombol navigasi kembali ramah sentuh (`44px`), `ArticleExplore` persisten (menyaring artikel aktif via `useParams`), dan banner `Sebelumnya`/`Selanjutnya` rapat ke global `Footer`.
+- `ArticleContent.tsx`: Server Component murni tanpa `ScrollTrigger` maupun mutasi `IntersectionObserver` per paragraf, memakai `text-left` alami, serta `transition-[transform,opacity]` tanpa `transition-all`.
+- `ArticleExplore.tsx`: Grid `grid-cols-1 md:grid-cols-2 lg:grid-cols-3` menggunakan `<CurtainLink preloadImage={a.image}>`.
 
 ### 5.5 Kalibrasi Motif Geometri Islami (`IslamicPattern.tsx`)
-Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px x 72px` (`strokeWidth="1.35"`) dengan opsi `vignette="radial-soft"` agar cache GPU stabil tanpa overhead node SVG DOM:
+Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px x 72px` (`strokeWidth="1.35"`) dengan opsi `vignette="radial-soft"` dan mode `fixed` (`fixed inset-0 h-[100dvh]`) di ruang baca artikel agar raster GPU dibatasi seukuran viewport:
 
 | Lokasi Pemakaian | Warna & Opasitas | Kontras Motif (CR) | CIELAB $\Delta E$ | Kontras Teks Utama |
 |---|---|---|---|---|
@@ -164,11 +166,11 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 
 1. Jangan animasikan properti layout (`width`, `height`, `top`, `left`); animasikan `transform` dan `opacity`.
 2. Jangan gunakan GSAP `pin: true` pada section besar landing page; pertahankan pola CSS Sticky Track.
-3. Jangan tambahkan film grain, overlay fixed layar penuh di `layout.tsx`, atau `backdrop-blur` pada elemen scroll.
-4. Gunakan `min-h-[100dvh]` menggantikan `h-screen`.
+3. Jangan tambahkan film grain, overlay fixed layar penuh di root `app/layout.tsx`, atau `backdrop-blur` pada elemen/track scroll; gunakan `IslamicPattern fixed` khusus di ruang baca `app/artikel/layout.tsx`.
+4. Gunakan `min-h-[100dvh]` menggantikan `h-screen`, serta hindari `transition-all` pada komponen aktif (animasikan `transform` & `opacity` eksplisit).
 5. Sebelum setiap commit, selalu jalankan:
    ```bash
-   npx eslint app/admin app/api app/spmb components/admin components/spmb lib proxy.ts scripts/migrate-cms-and-cloudinary.mjs
+   npx eslint app/layout.tsx app/page.tsx app/artikel app/api app/spmb components/artikel components/layout components/sections components/ui components/spmb lib proxy.ts scripts/migrate-cms-and-cloudinary.mjs
    npx tsc --noEmit
    rm -rf .next && npm run build
    ```

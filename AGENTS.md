@@ -13,3 +13,6 @@ For all work touching `/spmb`, `/api/spmb`, `/api/cron/spmb-keepalive`, `supabas
 
 ## CMS & Cloudinary Canonical Contract
 For all work touching `/admin`, `/api/artikel`, `/api/guru`, `/api/ekskul`, `/api/fasilitas`, `/api/prestasi`, `/api/identitas`, `/api/konten`, `/api/upload`, `lib/cms/`, `lib/cloudinary/`, or `supabase/`, read [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](CMS_CLOUDINARY_CANONICAL_CONTRACT.md) first and follow the 3-path backend separation (`Supabase SPMB`, `Supabase CMS`, `Cloudinary Media CDN`) and canonical Cloudinary naming rules.
+
+## Public & Editorial Frontend Canonical Contract
+For all work touching `/`, `/artikel/*`, `app/layout.tsx`, `app/globals.css`, `components/layout/`, `components/sections/`, `components/artikel/`, or `components/ui/`, read [PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md](PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md) first and enforce the Gate/Hero hydration contract, two-phase image-synced wave curtain, single-paper modular article shell, 60fps guardrails, and zero-orphan antislop standards.

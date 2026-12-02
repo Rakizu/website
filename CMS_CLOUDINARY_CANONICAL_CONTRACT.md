@@ -43,7 +43,7 @@ Dokumen ini merupakan sumber kebenaran baku (*Single Source of Truth*) untuk **J
 ### 2.3 Format, Batas Ukuran & Transformasi Delivery
 - **Tipe File Resmi `/api/upload`:** Hanya `image/png`, `image/jpeg`, `image/webp` maksimal `5 MB` (`5_242_880` byte), wajib lolos verifikasi *magic bytes* pada server sebelum diunggah ke Cloudinary. File SVG dan PDF diblokir dari endpoint gambar publik untuk mencegah XSS.
 - **URL Delivery Terkanonikal:** Seluruh `secure_url` pada respon `/api/upload` dinormalisasi memakai transformasi delivery otomatis Cloudinary `/image/upload/f_auto,q_auto/` lewat helper `toOptimizedCloudinaryUrl()` di [lib/cloudinary/naming.ts](file:///Users/rakizu/Development/Project/school/web/lib/cloudinary/naming.ts).
-- **Kunci Environment Wajib (Server-Only):** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, dan `CLOUDINARY_API_SECRET` (atau `CLOUDINARY_URL`). Dilarang memakai prefix `NEXT_PUBLIC_`.
+- **Kunci Environment Wajib (Server-Only):** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` (atau alias `CLOUDINARY_API`), dan `CLOUDINARY_API_SECRET` (atau `CLOUDINARY_URL`). Dilarang memakai prefix `NEXT_PUBLIC_`.
 
 ---
 
@@ -64,6 +64,6 @@ Dokumen ini merupakan sumber kebenaran baku (*Single Source of Truth*) untuk **J
 - Kebijakan RLS di SQL wajib memakai `(select auth.jwt() -> 'app_metadata' ->> 'cms_role')` dan `(select auth.uid())`, tanpa `auth.role()` dan tanpa fungsi `SECURITY DEFINER`.
 
 ### 3.3 Lapisan Pembacaan Publik & Migrasi Awal
-- Seluruh halaman publik ([app/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/page.tsx), [app/artikel/[id]/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/%5Bid%5D/page.tsx)) membaca dari [lib/cms/repository.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/repository.ts) (`Supabase PostgreSQL`) dengan fallback baca ke [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) bila tabel CMS belum terisi.
-- Setiap mutasi di Route Handler `/api/*` wajib memanggil `revalidatePath('/')` dan path terkait agar cache ISR langsung segar.
+- Seluruh halaman publik ([app/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/page.tsx), [app/artikel/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/layout.tsx), [app/artikel/[id]/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/%5Bid%5D/page.tsx)) membaca dari [lib/cms/repository.ts](file:///Users/rakizu/Development/Project/school/web/lib/cms/repository.ts) (`Supabase PostgreSQL`) dengan fallback baca ke [content/data.json](file:///Users/rakizu/Development/Project/school/web/content/data.json) bila tabel CMS belum terisi. Daftar rekomendasi publik dan `Prev/Next` wajib memanggil `listCmsArticles({ publishedOnly: true })`.
+- Setiap mutasi di Route Handler `/api/*` wajib memanggil `revalidatePath('/')` dan path terkait (termasuk `revalidatePath('/artikel', 'layout')` dan `revalidatePath('/artikel/' + id)` pada `/api/artikel*`) agar cache ISR langsung segar.
 - Skrip [scripts/migrate-cms-and-cloudinary.mjs](file:///Users/rakizu/Development/Project/school/web/scripts/migrate-cms-and-cloudinary.mjs) bersifat idempotent untuk mengunggah gambar awal (`/uploads/*` & URL eksternal) ke Cloudinary dan menyinkronkan `content/data.json` ke tabel `cms_*`.

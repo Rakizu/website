@@ -537,7 +537,7 @@ export const Navbar = ({
       className={`group/nav fixed top-1 left-0 w-full ${isMobileMenuOpen ? 'z-[9995]' : 'z-[1000]'} px-4 md:px-[58px] pointer-events-none flex justify-center`}
     >
       <div 
-        className="relative flex items-center justify-between md:justify-center gap-4 md:gap-6 h-[64px] transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-full md:w-max mx-auto md:px-4 opacity-100 translate-y-0"
+        className="relative flex items-center justify-between md:justify-center gap-4 md:gap-6 h-[64px] transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-full md:w-max mx-auto md:px-4 opacity-100 translate-y-0"
       >
         {/* LEFT: Logo */}
         <div className="flex shrink-0 justify-center z-20 pointer-events-none">
@@ -557,7 +557,7 @@ export const Navbar = ({
             ref={desktopNavRef}
             aria-label="Navigasi utama"
             onMouseLeave={() => setActiveDropdown(null)}
-            className={`pointer-events-auto flex items-center gap-1 h-[46px] px-2 rounded-full transition-all duration-500 ${navCapsuleClass}`}
+            className={`pointer-events-auto flex items-center gap-1 h-[46px] px-2 rounded-full transition-[background-color,box-shadow] duration-500 ${navCapsuleClass}`}
           >
             {navLinks.map((link) => {
               const hasChildren = Boolean(link.children?.length);
@@ -612,7 +612,7 @@ export const Navbar = ({
                   {link.children && (
                     <div
                       aria-hidden={!isDropdownOpen}
-                      className={`absolute top-full left-1/2 -translate-x-1/2 pt-3 transition-all duration-200 ease-out z-50 ${
+                      className={`absolute top-full left-1/2 -translate-x-1/2 pt-3 transition-[opacity,visibility,transform] duration-200 ease-out z-50 ${
                         isDropdownOpen
                           ? 'opacity-100 visible translate-y-0 pointer-events-auto'
                           : 'opacity-0 invisible translate-y-2 pointer-events-none'
@@ -744,7 +744,7 @@ export const Navbar = ({
       {/* Full-Screen Mobile Menu Overlay */}
       <div 
         aria-hidden={!isMobileMenuOpen || isHiddenRoute}
-        className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center transition-all duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-dark-ink-2 ${
+        className={`fixed inset-0 z-[9990] flex flex-col justify-center items-center transition-[opacity,visibility,transform] duration-700 ease-[cubic-bezier(0.85,0,0.15,1)] md:hidden bg-dark-ink-2 ${
           !isHiddenRoute && isMobileMenuOpen ? 'visible opacity-100 pointer-events-auto translate-y-0' : 'invisible opacity-0 pointer-events-none translate-y-[-100%]'
         }`}
       >

@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         {
           success: false,
           message:
-            'Kredensial Cloudinary belum lengkap. Isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, dan CLOUDINARY_API_SECRET di server.',
+            'Kredensial Cloudinary belum lengkap. Isi CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY (atau CLOUDINARY_API), dan CLOUDINARY_API_SECRET di server.',
         },
         { status: 503 }
       );
