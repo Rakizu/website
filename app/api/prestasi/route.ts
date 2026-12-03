@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { requireSessionRole } from '@/lib/auth/session';
 import { createCmsAchievement, listCmsAchievements } from '@/lib/cms/repository';
+import { prestasiCreateSchema } from '@/lib/validators/collections';
 
 export async function GET() {
   try {
@@ -18,37 +19,35 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireSessionRole(['publisher']);
+    const auth = await requireSessionRole(
+      ['publisher'],
+      'Hanya akun Publisher (Admin) yang dapat menambah data prestasi.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (
-      !body ||
-      typeof body.nama !== 'string' ||
-      !body.nama.trim() ||
-      typeof body.judul !== 'string' ||
-      !body.judul.trim()
-    ) {
+    const body = await request.json().catch(() => null);
+    const parsed = prestasiCreateSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: 'Nama dan judul prestasi wajib diisi' },
+        { success: false, message: parsed.error.issues[0]?.message || 'Validasi prestasi gagal.' },
         { status: 400 }
       );
     }
 
+    const input = parsed.data;
     const created = await createCmsAchievement({
       id: `p${Date.now()}`,
-      nama: body.nama.trim(),
-      judul: body.judul.trim(),
-      tingkat: typeof body.tingkat === 'string' && body.tingkat.trim() ? body.tingkat.trim() : 'Sekolah',
-      tahun:
-        typeof body.tahun === 'string' && body.tahun.trim()
-          ? body.tahun.trim()
-          : new Date().getFullYear().toString(),
-      kutipan: typeof body.kutipan === 'string' ? body.kutipan.trim() : '',
-      image: typeof body.image === 'string' ? body.image.trim() : '',
+      nama: input.nama,
+      judul: input.judul,
+      tingkat: input.tingkat,
+      tahun: input.tahun,
+      kutipan: input.kutipan,
+      image: input.image,
     });
 
     revalidatePath('/');
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (error) {
     console.error('Error creating prestasi:', error);

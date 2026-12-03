@@ -119,11 +119,13 @@ const PUBLISHER_CMS_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/konten', label: 'Konten' },
   { href: '/admin/tim', label: 'Tim & Akun' },
   { href: '/admin/profil', label: 'Profil Saya' },
+  { href: '/admin/panduan', label: 'Panduan' },
 ];
 
 const WRITER_CMS_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/artikel', label: 'Artikel' },
   { href: '/admin/profil', label: 'Profil Saya' },
+  { href: '/admin/panduan', label: 'Panduan' },
 ];
 
 /**

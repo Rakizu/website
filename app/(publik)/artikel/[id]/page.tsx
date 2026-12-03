@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import { ArticleContent } from '@/components/sections/ArticleContent';
 import { getCmsArticleById, listCmsArticles } from '@/lib/cms/repository';
+import { getIdentitasData } from '@/lib/cms/identitas';
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -22,16 +23,16 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
+  const [{ id }, { sekolah }] = await Promise.all([params, getIdentitasData()]);
   const artikel = await getCachedArticle(id);
   if (!artikel) {
     return {
-      title: 'Artikel Tidak Ditemukan | SMP IT Thoriqul Jannah',
+      title: `Artikel Tidak Ditemukan | ${sekolah.nama}`,
     };
   }
 
   return {
-    title: `${artikel.judul} | SMP IT Thoriqul Jannah`,
+    title: `${artikel.judul} | ${sekolah.nama}`,
     description: artikel.excerpt,
     openGraph: {
       title: artikel.judul,

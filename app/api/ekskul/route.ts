@@ -5,6 +5,7 @@ import {
   createCmsExtracurricular,
   listCmsExtracurriculars,
 } from '@/lib/cms/repository';
+import { ekskulCreateSchema } from '@/lib/validators/collections';
 
 export async function GET() {
   try {
@@ -18,27 +19,34 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireSessionRole(['publisher']);
+    const auth = await requireSessionRole(
+      ['publisher'],
+      'Hanya akun Publisher (Admin) yang dapat menambah program ekstrakurikuler.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.nama !== 'string' || !body.nama.trim() || typeof body.kategori !== 'string') {
+    const body = await request.json().catch(() => null);
+    const parsed = ekskulCreateSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: 'Nama dan kategori wajib diisi' },
+        { success: false, message: parsed.error.issues[0]?.message || 'Validasi ekskul gagal.' },
         { status: 400 }
       );
     }
 
+    const input = parsed.data;
     const created = await createCmsExtracurricular({
       id: `e${Date.now()}`,
-      nama: body.nama.trim(),
-      kategori: body.kategori === 'Non-Akademik' ? 'Non-Akademik' : 'Akademik',
-      deskripsi: typeof body.deskripsi === 'string' ? body.deskripsi.trim() : '',
-      mainImage: typeof body.mainImage === 'string' ? body.mainImage.trim() : '',
-      galleryImages: Array.isArray(body.galleryImages) ? body.galleryImages.map(String) : [],
+      nama: input.nama,
+      kategori: input.kategori,
+      deskripsi: input.deskripsi,
+      mainImage: input.mainImage,
+      galleryImages: input.galleryImages.filter(Boolean),
     });
 
     revalidatePath('/');
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (error) {
     console.error('Error creating ekskul:', error);

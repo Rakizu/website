@@ -156,10 +156,9 @@ export function ArticleLivePreview({
       );
     }
 
-    // 7. Regular paragraph with Drop Cap on the first paragraph
     if (isFirst && firstLetter) {
       return (
-        <p className="text-lg sm:text-[20px] text-[#091229] leading-[1.8] font-sans mb-6 text-justify">
+        <p className="text-lg sm:text-[20px] text-[#091229] leading-[1.8] font-sans mb-6 text-left">
           <span className="float-left text-6xl sm:text-7xl font-serif italic text-[#1B45B4] leading-[0.8] pr-4 pt-1 font-light select-none">
             {firstLetter}
           </span>
@@ -168,8 +167,7 @@ export function ArticleLivePreview({
       );
     }
 
-    // Determine alignment class (defaults to text-justify)
-    let alignClass = 'text-justify';
+    let alignClass = 'text-left';
     if (text.includes('text-align: center') || text.includes('align="center"')) {
       alignClass = 'text-center';
     } else if (text.includes('text-align: right') || text.includes('align="right"')) {

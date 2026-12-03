@@ -111,3 +111,28 @@ export async function requireCommitteeSession(
     };
   }
 }
+
+export interface CommitteeActorSession {
+  userId: string;
+  email: string;
+  role: SpmbRole;
+  profile: CommitteeProfile;
+}
+
+/**
+ * Returns the active committee session if signed in, or null for public visitors.
+ */
+export async function getOptionalCommitteeSession(): Promise<CommitteeActorSession | null> {
+  try {
+    const auth = await requireCommitteeSession(['ADMIN', 'PELAYANAN', 'BENDAHARA']);
+    if (!auth.ok) return null;
+    return {
+      userId: auth.userId,
+      email: auth.email,
+      role: auth.role,
+      profile: auth.profile,
+    };
+  } catch {
+    return null;
+  }
+}

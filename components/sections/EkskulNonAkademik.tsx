@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { X, Eye } from 'lucide-react';
+import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -18,28 +19,10 @@ interface Ekskul {
   galleryImages: string[];
 }
 
-// Default fallback images in case the CMS data is incomplete
-const fallbackMainImages = [
-  "https://images.unsplash.com/photo-1523301343968-6a6ebf63c672?q=80&w=1200&auto=format&fit=crop", 
-  "https://images.unsplash.com/photo-1542816417-0983c9c9ad53?q=80&w=1200&auto=format&fit=crop", 
-  "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1200&auto=format&fit=crop"
-];
-
-const fallbackDriftImages = [
-  "https://images.unsplash.com/photo-1511632765486-a01980e01a18?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1529390079861-591de354faf5?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1444065381814-865dc9da92c0?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1506869640319-fea1a275306c?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1473679408190-0693dd22fe6a?q=80&w=800&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?q=80&w=800&auto=format&fit=crop"
-];
-
-// Helper to get exactly 9 images for the grid
 const getDriftImages = (ekskul: Ekskul) => {
-  const source = (ekskul.galleryImages && ekskul.galleryImages.length > 0) ? ekskul.galleryImages : fallbackDriftImages;
+  const gallery = (ekskul.galleryImages || []).filter(Boolean);
+  const source = gallery.length > 0 ? gallery : ekskul.mainImage ? [ekskul.mainImage] : [];
+  if (source.length === 0) return [];
   const result = [];
   for (let i = 0; i < 9; i++) {
     result.push(source[i % source.length]);
@@ -47,8 +30,19 @@ const getDriftImages = (ekskul: Ekskul) => {
   return result;
 };
 
-// --- Sub-component: Column Drift Overlay ---
-const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, mainImage: string, onClose: () => void }) => {
+const ColumnDriftOverlay = ({
+  ekskul,
+  mainImage,
+  buttonLabel,
+  gallerySubtitle,
+  onClose,
+}: {
+  ekskul: Ekskul;
+  mainImage: string;
+  buttonLabel: string;
+  gallerySubtitle: string;
+  onClose: () => void;
+}) => {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   
@@ -324,9 +318,9 @@ const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, ma
         <div className="dummy-content relative z-10 flex flex-col items-center justify-center text-center max-w-3xl px-6 pointer-events-none">
           <h3 className="text-5xl md:text-7xl font-heading font-bold tracking-tight mb-6 text-white drop-shadow-lg">{ekskul.nama}</h3>
           <p className="text-lg md:text-2xl text-cream/90 leading-relaxed mb-10 drop-shadow-md">{ekskul.deskripsi}</p>
-          <button className="group flex items-center gap-3 bg-white/10 backdrop-blur-md border border-white/20 text-white px-8 py-4 rounded-full">
+          <button type="button" className="group flex items-center gap-3 bg-white/10 border border-white/20 text-white px-8 py-4 rounded-full">
             <Eye className="w-5 h-5" />
-            <span className="font-heading font-medium tracking-wide uppercase text-sm">Lihat Kegiatan</span>
+            <span className="font-heading font-medium tracking-wide uppercase text-sm">{buttonLabel}</span>
           </button>
         </div>
       </div>
@@ -334,7 +328,7 @@ const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, ma
       <div ref={contentRef} className="absolute top-0 left-0 right-0 z-20 p-6 md:p-10 flex justify-between items-center bg-gradient-to-b from-black/80 via-black/40 to-transparent">
         <div>
           <h3 className="text-3xl md:text-5xl font-heading font-bold text-white mb-2">{ekskul.nama}</h3>
-          <p className="text-cream text-sm md:text-base max-w-md">Galeri kegiatan & dokumentasi aksi</p>
+          <p className="text-cream text-sm md:text-base max-w-md">{gallerySubtitle}</p>
         </div>
         <button
           type="button"
@@ -383,9 +377,10 @@ const ColumnDriftOverlay = ({ ekskul, mainImage, onClose }: { ekskul: Ekskul, ma
 // --- Main Component ---
 interface EkskulNonAkademikProps {
   ekskul: Ekskul[];
+  copy?: SectionCopyCms['ekskulNonAkademik'];
 }
 
-export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) => {
+export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, copy }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTitleRef = useRef<HTMLDivElement>(null);
@@ -399,6 +394,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
   const trackHeightCss = `calc(100dvh + ${Math.max(1, ekskul.length) * 1500}px)`;
 
   useGSAP(() => {
+    if (ekskul.length === 0) return;
     if (!sectionRef.current || !trackRef.current) return;
 
     const mm = gsap.matchMedia();
@@ -471,6 +467,13 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
     };
   }, [activeEkskulId]);
 
+  if (ekskul.length === 0) return null;
+
+  const eyebrow = copy?.eyebrow || 'PENGEMBANGAN KARAKTER & BAKAT';
+  const watermark = copy?.watermark || 'EKSTRAKURIKULER';
+  const buttonLabel = copy?.buttonLabel || 'Lihat Kegiatan';
+  const gallerySubtitle = copy?.gallerySubtitle || 'Galeri kegiatan dan dokumentasi siswa';
+
   return (
     <section
       id="ekskul-non-akademik"
@@ -495,48 +498,60 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul }) 
       {/* Deep Parallax Editorial Watermark */}
       <div ref={bgTitleRef} className="absolute top-10 md:top-14 left-8 md:left-16 z-0 pointer-events-none select-none">
         <span className="text-sm md:text-base font-heading font-bold uppercase tracking-[0.3em] text-gold-soft/85 block mb-3">
-          PENGEMBANGAN KARAKTER &amp; BAKAT
+          {eyebrow}
         </span>
         <h2 className="text-[11vw] font-heading font-bold tracking-tighter leading-none text-white/[0.05] whitespace-nowrap">
-          EKSTRAKURIKULER
+          {watermark}
         </h2>
       </div>
 
       <div ref={trackRef} className="flex w-max min-h-[100dvh] items-center z-10 relative">
-        {ekskul.map((e, i) => (
-          <div key={e.id} ref={el => { wrapperRefs.current[i] = el; }} className="w-screen min-h-[100dvh] flex items-center justify-center shrink-0 relative">
-            <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full overflow-hidden origin-center rounded-3xl md:rounded-[2.5rem] border border-white/10">
-              <Image src={e.mainImage || fallbackMainImages[i % fallbackMainImages.length]} alt={e.nama} fill loading="eager" className="object-cover" sizes="100vw" priority={i === 0} />
-              <div ref={el => { darkOverlayRefs.current[i] = el; }} className="absolute inset-0 bg-black" /> 
-            </div>
+        {ekskul.map((e, i) => {
+          const hasVisualMedia = Boolean(e.mainImage || e.galleryImages?.some(Boolean));
+          return (
+            <div key={e.id} ref={el => { wrapperRefs.current[i] = el; }} className="w-screen min-h-[100dvh] flex items-center justify-center shrink-0 relative">
+              <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full overflow-hidden origin-center rounded-3xl md:rounded-[2.5rem] border border-white/10 bg-navy">
+                {e.mainImage ? (
+                  <Image src={e.mainImage} alt={e.nama} fill loading="eager" className="object-cover" sizes="100vw" priority={i === 0} />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-navy via-dark-ink-2 to-navy/85" />
+                )}
+                <div ref={el => { darkOverlayRefs.current[i] = el; }} className="absolute inset-0 bg-black" />
+              </div>
 
-            <div ref={el => { contentRefs.current[i] = el; }} className="relative z-10 flex flex-col items-center justify-center text-center max-w-3xl px-6 pointer-events-auto">
-              <h3 className="text-5xl md:text-7xl font-heading font-bold tracking-tight mb-6 text-white">{e.nama}</h3>
-              <p className="text-lg md:text-2xl text-cream/90 leading-relaxed mb-10">{e.deskripsi}</p>
-              
-              <button
-                type="button"
-                onClick={() => setActiveEkskulId(e.id)}
-                className="group flex items-center gap-3 bg-dark-ink-2/80 hover:bg-navy border border-white/25 text-white px-8 py-4 rounded-full transition-[background-color,transform] duration-300 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
-              >
-                <Eye className="w-5 h-5" aria-hidden="true" />
-                <span className="font-heading font-medium tracking-wide uppercase text-sm">Lihat Kegiatan</span>
-              </button>
+              <div ref={el => { contentRefs.current[i] = el; }} className="relative z-10 flex flex-col items-center justify-center text-center max-w-3xl px-6 pointer-events-auto">
+                <h3 className="text-5xl md:text-7xl font-heading font-bold tracking-tight mb-6 text-white">{e.nama}</h3>
+                <p className="text-lg md:text-2xl text-cream/90 leading-relaxed mb-10">{e.deskripsi}</p>
+
+                {hasVisualMedia && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveEkskulId(e.id)}
+                    className="group flex items-center gap-3 min-h-[48px] bg-dark-ink-2/80 hover:bg-navy border border-white/25 text-white px-8 py-4 rounded-full transition-[background-color,transform] duration-300 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+                  >
+                    <Eye className="w-5 h-5" aria-hidden="true" />
+                    <span className="font-heading font-medium tracking-wide uppercase text-sm">{buttonLabel}</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       </div>
 
       {activeEkskulId && (() => {
         const activeIdx = ekskul.findIndex(e => e.id === activeEkskulId);
         const item = activeIdx !== -1 ? ekskul[activeIdx] : ekskul[0];
-        const image = item.mainImage || fallbackMainImages[activeIdx % fallbackMainImages.length];
+        const image = item.mainImage || item.galleryImages?.find(Boolean) || '';
+        if (!image) return null;
         return (
-          <ColumnDriftOverlay 
-            ekskul={item} 
+          <ColumnDriftOverlay
+            ekskul={item}
             mainImage={image}
-            onClose={() => setActiveEkskulId(null)} 
+            buttonLabel={buttonLabel}
+            gallerySubtitle={gallerySubtitle}
+            onClose={() => setActiveEkskulId(null)}
           />
         );
       })()}

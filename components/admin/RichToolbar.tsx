@@ -20,8 +20,7 @@ import {
   FileText,
   AlignLeft,
   AlignCenter,
-  AlignRight,
-  AlignJustify
+  AlignRight
 } from 'lucide-react';
 
 interface RichToolbarProps {
@@ -234,19 +233,6 @@ export function RichToolbar({
             title="Rata Kanan (Align Right)"
           >
             <AlignRight size={15} />
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              if (isVisualMode) executeVisualCommand('justifyFull');
-              else applyMarkdownFormatting('<div align="justify">\n', '\n</div>\n', 'Teks rata kanan-kiri (justify)');
-            }}
-            className="p-1.5 rounded-lg hover:bg-white hover:text-slate-900 hover:shadow-2xs transition-all cursor-pointer bg-amber-500/10 text-amber-900 font-bold"
-            title="Rata Kanan-Kiri (Justify) - Ctrl+J"
-          >
-            <AlignJustify size={15} />
           </button>
         </div>
 

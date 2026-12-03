@@ -377,7 +377,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
             <div className="hero-enter mt-10 md:mt-12 pt-6 border-t border-ink/12 w-full">
               <div
                 role="group"
-                aria-label="Target lulusan SMP IT Thoriqul Jannah"
+                aria-label={`Target lulusan ${schoolName}`}
                 className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2 border-b border-ink/12"
               >
                 {resolvedPillars.map((pillar) => {

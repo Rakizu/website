@@ -4,9 +4,11 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type {
+  FooterConfigCms,
   KontenPayload,
   KurikulumConfigCms,
   KurikulumSesiCms,
+  SectionCopyCms,
   SpmbConfigCms,
   VisiMisiCms,
 } from '@/lib/validators/konten';
@@ -121,6 +123,41 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
       ...prev,
       spmbConfig: {
         ...prev.spmbConfig,
+        [key]: value,
+      },
+    }));
+  };
+
+  const updateSectionCopyField = <
+    S extends keyof SectionCopyCms,
+    K extends keyof SectionCopyCms[S],
+  >(
+    section: S,
+    key: K,
+    value: SectionCopyCms[S][K]
+  ) => {
+    setBanner(null);
+    setFormData((prev) => ({
+      ...prev,
+      sectionCopy: {
+        ...prev.sectionCopy,
+        [section]: {
+          ...prev.sectionCopy[section],
+          [key]: value,
+        },
+      },
+    }));
+  };
+
+  const updateFooterField = <K extends keyof FooterConfigCms>(
+    key: K,
+    value: FooterConfigCms[K]
+  ) => {
+    setBanner(null);
+    setFormData((prev) => ({
+      ...prev,
+      footerConfig: {
+        ...prev.footerConfig,
         [key]: value,
       },
     }));
@@ -605,18 +642,375 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
             </div>
           </div>
 
+            <div>
+              <label htmlFor="spmb-deskripsi" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Subjudul Penerimaan Siswa Baru
+              </label>
+              <input
+                id="spmb-deskripsi"
+                type="text"
+                value={formData.spmbConfig.deskripsi}
+                disabled={!isPublisher}
+                onChange={(e) => updateSpmbField('deskripsi', e.target.value)}
+                className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+        </section>
+
+        {/* Section 4: Tajuk Section Beranda */}
+        <section
+          aria-labelledby="heading-section-copy"
+          className="bg-white rounded-[24px] border border-slate-200 p-6 shadow-sm space-y-5"
+        >
           <div>
-            <label htmlFor="spmb-deskripsi" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Subjudul Penerimaan Siswa Baru
+            <h2 id="heading-section-copy" className="text-lg font-bold text-slate-900">
+              4. Tajuk &amp; Teks Pengantar Section Beranda
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Mengubah seluruh judul seksi di beranda tanpa menyentuh kode.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <h3 className="text-sm font-bold text-slate-800">Pendidik</h3>
+              <div>
+                <label htmlFor="sc-guru-eyebrow" className="block text-xs font-semibold text-slate-600 mb-1">Eyebrow</label>
+                <input
+                  id="sc-guru-eyebrow"
+                  type="text"
+                  value={formData.sectionCopy.guru.eyebrow}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('guru', 'eyebrow', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+              <div>
+                <label htmlFor="sc-guru-judul" className="block text-xs font-semibold text-slate-600 mb-1">Judul Section</label>
+                <input
+                  id="sc-guru-judul"
+                  type="text"
+                  value={formData.sectionCopy.guru.judul}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('guru', 'judul', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <h3 className="text-sm font-bold text-slate-800">Fasilitas</h3>
+              <div>
+                <label htmlFor="sc-fas-judul" className="block text-xs font-semibold text-slate-600 mb-1">Judul Section</label>
+                <input
+                  id="sc-fas-judul"
+                  type="text"
+                  value={formData.sectionCopy.fasilitas.judul}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('fasilitas', 'judul', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+              <div>
+                <label htmlFor="sc-fas-desc" className="block text-xs font-semibold text-slate-600 mb-1">Deskripsi Pengantar</label>
+                <input
+                  id="sc-fas-desc"
+                  type="text"
+                  value={formData.sectionCopy.fasilitas.deskripsi}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('fasilitas', 'deskripsi', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <h3 className="text-sm font-bold text-slate-800">Ekskul Akademik</h3>
+              <div>
+                <label htmlFor="sc-ak-eyebrow" className="block text-xs font-semibold text-slate-600 mb-1">Eyebrow</label>
+                <input
+                  id="sc-ak-eyebrow"
+                  type="text"
+                  value={formData.sectionCopy.ekskulAkademik.eyebrow}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('ekskulAkademik', 'eyebrow', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+              <div>
+                <label htmlFor="sc-ak-judul" className="block text-xs font-semibold text-slate-600 mb-1">Judul Section</label>
+                <input
+                  id="sc-ak-judul"
+                  type="text"
+                  value={formData.sectionCopy.ekskulAkademik.judul}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('ekskulAkademik', 'judul', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <h3 className="text-sm font-bold text-slate-800">Ekskul Non-Akademik</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="sc-na-eyebrow" className="block text-xs font-semibold text-slate-600 mb-1">Eyebrow</label>
+                  <input
+                    id="sc-na-eyebrow"
+                    type="text"
+                    value={formData.sectionCopy.ekskulNonAkademik.eyebrow}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('ekskulNonAkademik', 'eyebrow', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sc-na-watermark" className="block text-xs font-semibold text-slate-600 mb-1">Watermark Latar</label>
+                  <input
+                    id="sc-na-watermark"
+                    type="text"
+                    value={formData.sectionCopy.ekskulNonAkademik.watermark}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('ekskulNonAkademik', 'watermark', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sc-na-btn" className="block text-xs font-semibold text-slate-600 mb-1">Label Tombol Galeri</label>
+                  <input
+                    id="sc-na-btn"
+                    type="text"
+                    value={formData.sectionCopy.ekskulNonAkademik.buttonLabel}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('ekskulNonAkademik', 'buttonLabel', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sc-na-gal" className="block text-xs font-semibold text-slate-600 mb-1">Subjudul Galeri</label>
+                  <input
+                    id="sc-na-gal"
+                    type="text"
+                    value={formData.sectionCopy.ekskulNonAkademik.gallerySubtitle}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('ekskulNonAkademik', 'gallerySubtitle', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <h3 className="text-sm font-bold text-slate-800">Prestasi / Hall of Fame</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="sc-pr-cover" className="block text-xs font-semibold text-slate-600 mb-1">Judul Sampul</label>
+                  <input
+                    id="sc-pr-cover"
+                    type="text"
+                    value={formData.sectionCopy.prestasi.coverTitle}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('prestasi', 'coverTitle', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sc-pr-ar" className="block text-xs font-semibold text-slate-600 mb-1">Kaligrafi Arab</label>
+                  <input
+                    id="sc-pr-ar"
+                    type="text"
+                    value={formData.sectionCopy.prestasi.arabicTitle}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('prestasi', 'arabicTitle', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sc-pr-sub" className="block text-xs font-semibold text-slate-600 mb-1">Subjudul Kitab</label>
+                  <input
+                    id="sc-pr-sub"
+                    type="text"
+                    value={formData.sectionCopy.prestasi.subtitle}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('prestasi', 'subtitle', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="sc-pr-cs" className="block text-xs font-semibold text-slate-600 mb-1">Subjudul Penutup</label>
+                  <input
+                    id="sc-pr-cs"
+                    type="text"
+                    value={formData.sectionCopy.prestasi.closingSubtitle}
+                    disabled={!isPublisher}
+                    onChange={(e) => updateSectionCopyField('prestasi', 'closingSubtitle', e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="sc-pr-quote" className="block text-xs font-semibold text-slate-600 mb-1">Kutipan Penutup</label>
+                <input
+                  id="sc-pr-quote"
+                  type="text"
+                  value={formData.sectionCopy.prestasi.closingQuote}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('prestasi', 'closingQuote', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+              <h3 className="text-sm font-bold text-slate-800">Berita &amp; Artikel</h3>
+              <div>
+                <label htmlFor="sc-art-judul" className="block text-xs font-semibold text-slate-600 mb-1">Judul Section</label>
+                <input
+                  id="sc-art-judul"
+                  type="text"
+                  value={formData.sectionCopy.artikel.judul}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('artikel', 'judul', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+              <div>
+                <label htmlFor="sc-art-cta" className="block text-xs font-semibold text-slate-600 mb-1">Label Tombol Section</label>
+                <input
+                  id="sc-art-cta"
+                  type="text"
+                  value={formData.sectionCopy.artikel.ctaLabel}
+                  disabled={!isPublisher}
+                  onChange={(e) => updateSectionCopyField('artikel', 'ctaLabel', e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 5: Footer & Media Sosial */}
+        <section
+          aria-labelledby="heading-footer-sosmed"
+          className="bg-white rounded-[24px] border border-slate-200 p-6 shadow-sm space-y-5"
+        >
+          <div>
+            <h2 id="heading-footer-sosmed" className="text-lg font-bold text-slate-900">
+              5. Footer &amp; Media Sosial Resmi
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Kosongkan tautan media sosial yang belum aktif agar tidak ditampilkan di kaki halaman.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="fc-headline" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Tajuk Besar Footer
+              </label>
+              <input
+                id="fc-headline"
+                type="text"
+                value={formData.footerConfig.bigHeadline}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('bigHeadline', e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="fc-wa" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                WhatsApp Footer (628... / opsional)
+              </label>
+              <input
+                id="fc-wa"
+                type="text"
+                value={formData.footerConfig.whatsapp}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('whatsapp', e.target.value.replace(/\D/g, ''))}
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm font-mono text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="fc-copy" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Teks Hak Cipta (opsional)
+              </label>
+              <input
+                id="fc-copy"
+                type="text"
+                value={formData.footerConfig.copyrightText}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('copyrightText', e.target.value)}
+                placeholder="Kosongkan untuk format tahun otomatis"
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="fc-suffix" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Tambahan Kalimat Profil Footer (opsional)
             </label>
             <input
-              id="spmb-deskripsi"
+              id="fc-suffix"
               type="text"
-              value={formData.spmbConfig.deskripsi}
+              value={formData.footerConfig.taglineSuffix}
               disabled={!isPublisher}
-              onChange={(e) => updateSpmbField('deskripsi', e.target.value)}
-              className="w-full min-h-[42px] px-3.5 py-2 border border-slate-200 rounded-xl text-sm text-slate-900 disabled:bg-slate-50"
+              onChange={(e) => updateFooterField('taglineSuffix', e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
             />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="fc-ig" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Instagram (https://...)</label>
+              <input
+                id="fc-ig"
+                type="url"
+                value={formData.footerConfig.instagramUrl}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('instagramUrl', e.target.value)}
+                placeholder="https://instagram.com/..."
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label htmlFor="fc-yt" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">YouTube (https://...)</label>
+              <input
+                id="fc-yt"
+                type="url"
+                value={formData.footerConfig.youtubeUrl}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('youtubeUrl', e.target.value)}
+                placeholder="https://youtube.com/..."
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label htmlFor="fc-fb" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Facebook (https://...)</label>
+              <input
+                id="fc-fb"
+                type="url"
+                value={formData.footerConfig.facebookUrl}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('facebookUrl', e.target.value)}
+                placeholder="https://facebook.com/..."
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label htmlFor="fc-tt" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">TikTok (https://...)</label>
+              <input
+                id="fc-tt"
+                type="url"
+                value={formData.footerConfig.tiktokUrl}
+                disabled={!isPublisher}
+                onChange={(e) => updateFooterField('tiktokUrl', e.target.value)}
+                placeholder="https://tiktok.com/@..."
+                className="w-full min-h-[44px] px-3.5 py-2 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 disabled:bg-slate-50"
+              />
+            </div>
           </div>
         </section>
       </div>

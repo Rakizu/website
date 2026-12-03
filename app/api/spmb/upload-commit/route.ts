@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { requireCommitteeSession } from '@/lib/spmb/auth';
 import { computeRequestIpHash } from '@/lib/spmb/ip-hash';
 import { mapRpcError, resolveVerifiedParentRegistrant } from '@/lib/spmb/bundle-server';
 import {
@@ -11,8 +11,6 @@ import {
   resolveAllowedMime,
   verifyFileMagicBytes,
 } from '@/lib/spmb/storage';
-
-const ALLOWED_COMMITTEE_ROLES = new Set(['ADMIN', 'PELAYANAN', 'BENDAHARA']);
 
 const uploadCommitSchema = z.object({
   registrant_id: z.string().uuid(),
@@ -75,12 +73,8 @@ export async function POST(request: NextRequest) {
     if (registrant) {
       actorId = registrant.registration_no;
     } else {
-      const serverClient = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await serverClient.auth.getUser();
-      const role = user?.app_metadata?.spmb_role;
-      if (user && typeof role === 'string' && ALLOWED_COMMITTEE_ROLES.has(role)) {
+      const auth = await requireCommitteeSession(['ADMIN', 'PELAYANAN', 'BENDAHARA']);
+      if (auth.ok) {
         const { data } = await admin
           .from('spmb_registrants')
           .select('*')
@@ -89,7 +83,7 @@ export async function POST(request: NextRequest) {
         if (data) {
           registrant = data;
           actorType = 'committee';
-          actorId = user.email || user.id;
+          actorId = auth.profile.full_name || auth.email || auth.userId;
         }
       }
     }

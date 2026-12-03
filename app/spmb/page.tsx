@@ -1,13 +1,21 @@
 import React from 'react';
+import { headers } from 'next/headers';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { fetchActiveAcademicYear } from '@/lib/spmb/bundle-server';
+import { getOptionalCommitteeSession } from '@/lib/spmb/auth';
+import { buildSchoolHomeHref, buildSpmbHref, isSpmbHost } from '@/lib/site-urls';
 import {
+  DEFAULT_PREPARATION_MESSAGE,
   SPMB_BERKAS_SPEC,
   SPMB_DEFAULT_SETTINGS,
   type SpmbBootstrapData,
   type SpmbRefSchool,
   type WaveSummary,
 } from '@/lib/spmb/constants';
+import {
+  SpmbMaintenanceCard,
+  SpmbPreviewBanner,
+} from '@/components/spmb/SpmbMaintenanceCard';
 import { SpmbWizard } from '@/components/spmb/SpmbWizard';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +25,9 @@ export default async function SpmbPage({
 }: {
   searchParams: Promise<{ nama?: string; ortu?: string; wa?: string }>;
 }) {
-  const sp = await searchParams;
+  const [sp, headerStore] = await Promise.all([searchParams, headers()]);
+  const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
+  const onSpmbHost = headerStore.get('x-spmb-host') === '1' || isSpmbHost(host);
 
   let bootstrap: SpmbBootstrapData = {
     activeYear: {
@@ -62,14 +72,40 @@ export default async function SpmbPage({
     // Render honest empty state if DB is temporarily unreachable.
   }
 
+  const isPrepMode = Boolean(bootstrap.activeYear.school_settings.mode_persiapan);
+  const committee = isPrepMode ? await getOptionalCommitteeSession() : null;
+
+  if (isPrepMode && !committee) {
+    return (
+      <SpmbMaintenanceCard
+        schoolName={bootstrap.activeYear.school_settings.nama_sekolah}
+        academicYearLabel={bootstrap.activeYear.label}
+        npsn={bootstrap.activeYear.school_settings.npsn}
+        message={
+          bootstrap.activeYear.school_settings.pesan_persiapan || DEFAULT_PREPARATION_MESSAGE
+        }
+        waPelayanan={bootstrap.activeYear.school_settings.wa_pelayanan}
+        schoolHomeUrl={buildSchoolHomeHref(host)}
+      />
+    );
+  }
+
   return (
-    <SpmbWizard
-      initialBootstrap={bootstrap}
-      prefill={{
-        nama: typeof sp.nama === 'string' ? sp.nama : undefined,
-        ortu: typeof sp.ortu === 'string' ? sp.ortu : undefined,
-        wa: typeof sp.wa === 'string' ? sp.wa : undefined,
-      }}
-    />
+    <>
+      {isPrepMode && committee ? (
+        <SpmbPreviewBanner
+          actorName={committee.profile.full_name}
+          panitiaHref={onSpmbHost ? '/panitia' : buildSpmbHref('/panitia', host)}
+        />
+      ) : null}
+      <SpmbWizard
+        initialBootstrap={bootstrap}
+        prefill={{
+          nama: typeof sp.nama === 'string' ? sp.nama : undefined,
+          ortu: typeof sp.ortu === 'string' ? sp.ortu : undefined,
+          wa: typeof sp.wa === 'string' ? sp.wa : undefined,
+        }}
+      />
+    </>
   );
 }

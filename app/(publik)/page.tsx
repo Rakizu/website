@@ -7,6 +7,7 @@ import {
   listCmsFacilities,
   listCmsTeachers,
 } from '@/lib/cms/repository';
+import { getPublicSpmbSummary } from '@/lib/spmb/public-summary';
 import { GatePageV4 } from '@/components/sections/GatePageV4';
 import { HeroCinematicV2 } from '@/components/sections/HeroCinematicV2';
 import { StoryVisionMission } from '@/components/sections/StoryVisionMission';
@@ -30,6 +31,7 @@ export default async function Home() {
     ekskul,
     fasilitas,
     prestasi,
+    spmbSummary,
   ] = await Promise.all([
     getIdentitasData(),
     getKontenData(),
@@ -38,9 +40,17 @@ export default async function Home() {
     listCmsExtracurriculars(),
     listCmsFacilities(),
     listCmsAchievements(),
+    getPublicSpmbSummary(),
   ]);
 
   const { sekolah, targetLulusan } = identitas;
+  const { sectionCopy } = konten;
+  const ekskulAkademik = ekskul.filter((e) => e.kategori !== 'Non-Akademik');
+  const ekskulNonAkademik = ekskul.filter((e) => e.kategori === 'Non-Akademik');
+  const displayedYear =
+    spmbSummary.available && spmbSummary.activeYearCode
+      ? spmbSummary.activeYearCode
+      : sekolah.tahunAjaran;
 
   return (
     <main className="bg-canvas text-ink min-h-screen" data-theme="light">
@@ -56,7 +66,7 @@ export default async function Home() {
       />
       <HeroCinematicV2
         schoolName={sekolah.nama}
-        academicYear={`TA ${sekolah.tahunAjaran}`}
+        academicYear={`TA ${displayedYear}`}
         tagline={sekolah.tagline}
         npsn={sekolah.npsn}
         jamOperasional={sekolah.jamOperasional}
@@ -69,30 +79,41 @@ export default async function Home() {
 
       {/* 1. TENTANG KAMI (Profil) */}
       <StoryVisionMission visiMisi={konten.visiMisi} />
-      <EditorialTeachers guru={guru} />
+      {guru.length > 0 && <EditorialTeachers guru={guru} copy={sectionCopy.guru} />}
 
       {/* 2. PROGRAM */}
       <CurriculumTree kurikulum={konten.kurikulum} />
-      <EkskulAkademik
-        programs={ekskul.filter((e) => e.kategori === 'Akademik')}
-      />
-      <EkskulNonAkademik
-        ekskul={ekskul.filter((e) => e.kategori === 'Non-Akademik')}
-      />
+      {ekskulAkademik.length > 0 && (
+        <EkskulAkademik programs={ekskulAkademik} copy={sectionCopy.ekskulAkademik} />
+      )}
+      {ekskulNonAkademik.length > 0 && (
+        <EkskulNonAkademik
+          ekskul={ekskulNonAkademik}
+          copy={sectionCopy.ekskulNonAkademik}
+        />
+      )}
 
       {/* 3. FASILITAS */}
-      <FacilityGrid fasilitas={fasilitas} />
+      {fasilitas.length > 0 && (
+        <FacilityGrid fasilitas={fasilitas} copy={sectionCopy.fasilitas} />
+      )}
 
       {/* 4. PRESTASI (The Proof / Climax) */}
-      <HallOfFameCrown prestasi={prestasi} />
+      {prestasi.length > 0 && (
+        <HallOfFameCrown prestasi={prestasi} copy={sectionCopy.prestasi} />
+      )}
 
       {/* 5. BERITA & DAFTAR */}
-      <ArticleHighlight artikel={publishedArticles} />
+      {publishedArticles.length > 0 && (
+        <ArticleHighlight artikel={publishedArticles} copy={sectionCopy.artikel} />
+      )}
       <AdmissionForm
         judul={konten.spmbConfig.judul}
         deskripsi={konten.spmbConfig.deskripsi}
         whatsapp={konten.spmbConfig.whatsapp}
-        tahunAjaran={sekolah.tahunAjaran}
+        tahunAjaran={displayedYear}
+        schoolName={sekolah.nama}
+        spmb={spmbSummary}
       />
     </main>
   );

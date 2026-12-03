@@ -10,13 +10,12 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface KurikulumProps {
   kurikulum: {
-    badge?: string;
-    judul?: string;
-    subjudul?: string;
+    badge: string;
+    judul: string;
+    subjudul: string;
     konsep: string;
-    fokusKonsep?: string;
+    fokusKonsep: string;
     sesi: Array<{ nama: string; waktu: string; fokus: string }>;
-    programUnggulan?: string[];
   };
 }
 
@@ -90,18 +89,17 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
 
   }, { scope: container });
 
-  // Map the CMS data into a unified array for the timeline
   const journey = [
     {
-      nama: "Utama",
+      nama: 'Utama',
       waktu: kurikulum.konsep,
-      fokus: kurikulum.fokusKonsep || "Sistem terpadu yang memastikan setiap jam yang dihabiskan siswa bernilai ibadah dan ilmu."
+      fokus: kurikulum.fokusKonsep,
     },
-    ...kurikulum.sesi
+    ...kurikulum.sesi,
   ];
 
   return (
-    <section 
+    <section
       id="kurikulum"
       data-theme="light"
       ref={container}
@@ -109,17 +107,15 @@ export const CurriculumTree: React.FC<KurikulumProps> = ({ kurikulum }) => {
     >
       <IslamicPattern color="#0B1E4D" opacity={0.055} vignette="radial-soft" />
       <div className="max-w-[1200px] mx-auto px-6 md:px-16 relative z-10">
-        
-        {/* Header */}
         <div className="text-center mb-32 md:mb-48 relative">
           <div className="inline-flex border border-ink/12 px-5 py-2 text-sm font-semibold uppercase tracking-[0.2em] text-gold-deep mb-8 rounded-full bg-card-bg shadow-sm">
-            {kurikulum.badge || 'Struktur Pembelajaran'}
+            {kurikulum.badge}
           </div>
           <h2 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink mb-6">
-            {kurikulum.judul || 'Proses Terpadu.'}
+            {kurikulum.judul}
           </h2>
           <p className="text-lg md:text-xl lg:text-[21px] leading-[1.6] text-muted-fg max-w-[50ch] mx-auto font-body">
-            {kurikulum.subjudul || 'Kurikulum kami dirancang untuk menyeimbangkan keunggulan akademik nasional dengan pembentukan karakter Islami yang kuat.'}
+            {kurikulum.subjudul}
           </p>
         </div>
 

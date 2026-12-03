@@ -92,11 +92,9 @@ function preloadSingleImage(src: string): Promise<void> {
 export interface GatePageV4Props {
   schoolName?: string;
   eyebrowText?: string;
-  showProgressBar?: boolean;
   npsn?: string;
   address?: string;
   regionTag?: string;
-  academicYear?: string;
   pillars?: GatePillarInput[];
   logoSrc?: string;
   preloadImages?: string[];
@@ -209,6 +207,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
   eyebrowText = 'MEMBANGUN GENERASI',
   npsn = '70054289',
   address = 'Jl. Lamatti, Sinjai Utara',
+  regionTag = '',
   pillars,
   logoSrc = '/uploads/school-logo.png',
   preloadImages,
@@ -1285,7 +1284,8 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
             />
 
             <p className="gate-meta-line opacity-0 mt-4 md:mt-5 font-body font-medium text-xs sm:text-sm md:text-base tracking-[0.06em] text-cream/90 tabular-nums will-change-transform">
-              {address} · NPSN {npsn}
+              {address}
+              {regionTag ? ` · ${regionTag}` : ''} · NPSN {npsn}
             </p>
           </div>
         </div>

@@ -21,6 +21,7 @@ import {
   generateReadableStaffPassword,
   normalizeStaffUsername,
 } from '@/lib/auth/staff-utils';
+import { buildSpmbHref } from '@/lib/site-urls';
 
 export type CmsRoleOption = 'publisher' | 'writer' | 'none';
 export type SpmbRoleOption = 'ADMIN' | 'PELAYANAN' | 'BENDAHARA' | 'none';
@@ -410,10 +411,17 @@ export function TeamManagementClient({
   const handleCopyCredential = async () => {
     if (!credentialModal) return;
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const loginPath = credentialModal.cmsRole !== 'none' ? '/admin/login' : '/spmb/panitia/login';
+    const host = typeof window !== 'undefined' ? window.location.host : undefined;
+    const loginUrl =
+      credentialModal.cmsRole !== 'none'
+        ? `${origin}/admin/login`
+        : (() => {
+            const href = buildSpmbHref('/panitia/login', host);
+            return /^https?:\/\//i.test(href) ? href : `${origin}${href}`;
+          })();
     const text = [
       `Portal SMP IT Thoriqul Jannah (${formatRoleSummary(credentialModal.cmsRole, credentialModal.spmbRole)})`,
-      `Login: ${origin}${loginPath}`,
+      `Login: ${loginUrl}`,
       `Username: ${credentialModal.username}`,
       `Email: ${credentialModal.email}`,
       `Kata Sandi: ${credentialModal.password}`,
@@ -426,8 +434,12 @@ export function TeamManagementClient({
   const loginUrlForModal = useMemo(() => {
     if (!credentialModal) return '';
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const path = credentialModal.cmsRole !== 'none' ? '/admin/login' : '/spmb/panitia/login';
-    return `${origin}${path}`;
+    const host = typeof window !== 'undefined' ? window.location.host : undefined;
+    if (credentialModal.cmsRole !== 'none') {
+      return `${origin}/admin/login`;
+    }
+    const href = buildSpmbHref('/panitia/login', host);
+    return /^https?:\/\//i.test(href) ? href : `${origin}${href}`;
   }, [credentialModal]);
 
   const waDispatchUrl = useMemo(() => {

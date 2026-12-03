@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, Save, Trash2, Upload } from 'lucide-react';
-import type {
-  AcademicYearRow,
-  SchoolSettings,
-  SpmbRefSchool,
-  WaveStatus,
-  WaveSummary,
+import { Eye, Plus, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import {
+  DEFAULT_PREPARATION_MESSAGE,
+  type AcademicYearRow,
+  type SchoolSettings,
+  type SpmbRefSchool,
+  type WaveStatus,
+  type WaveSummary,
 } from '@/lib/spmb/constants';
 import type { SpmbRole } from '@/lib/spmb/auth';
+import { useSpmbPortalUrls } from '@/components/spmb/SpmbPortalShell';
 import {
   SPMB_INPUT_CLASS,
   SPMB_PRIMARY_BTN_CLASS,
@@ -46,6 +48,7 @@ export function WavesSettingsTab({
   onReload: () => Promise<void>;
 }) {
   const isAdmin = actorRole === 'ADMIN';
+  const { spmbHref } = useSpmbPortalUrls();
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [newWave, setNewWave] = useState({
@@ -60,13 +63,19 @@ export function WavesSettingsTab({
   });
   const [creatingWave, setCreatingWave] = useState(false);
 
-  const [settingsDraft, setSettingsDraft] = useState<SchoolSettings | null>(
-    selectedYear?.school_settings || null
-  );
-  const [opsiLines, setOpsiLines] = useState(
-    (selectedYear?.school_settings.opsi_tunai_sekolah || []).join('\n')
-  );
+  const [draftOverride, setDraftOverride] = useState<SchoolSettings | null>(null);
+  const [opsiOverride, setOpsiOverride] = useState<string | null>(null);
+  const settingsDraft = draftOverride ?? selectedYear?.school_settings ?? null;
+  const opsiLines =
+    opsiOverride ?? (selectedYear?.school_settings.opsi_tunai_sekolah || []).join('\n');
+  const setSettingsDraft = (
+    updater: (prev: SchoolSettings | null) => SchoolSettings | null
+  ) => {
+    setDraftOverride((prev) => updater(prev ?? selectedYear?.school_settings ?? null));
+  };
+  const setOpsiLines = (val: string) => setOpsiOverride(val);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [savingPrep, setSavingPrep] = useState(false);
 
   if (!isAdmin) {
     return (
@@ -149,11 +158,48 @@ export function WavesSettingsTab({
       const json = (await res.json()) as { ok?: boolean; message?: string };
       if (!res.ok || !json.ok) throw new Error(json.message || 'Gagal menyimpan pengaturan.');
       await onReload();
+      setDraftOverride(null);
+      setOpsiOverride(null);
       setFeedback({ type: 'ok', text: 'Pengaturan rekening, kontak WA, dan sekolah disimpan.' });
     } catch (err) {
       setFeedback({ type: 'err', text: (err as Error).message });
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSavePrepStatus = async () => {
+    if (!selectedYear || !settingsDraft) return;
+    setSavingPrep(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/spmb/panitia/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          academic_year_id: selectedYear.id,
+          school_settings: {
+            mode_persiapan: Boolean(settingsDraft.mode_persiapan),
+            pesan_persiapan:
+              settingsDraft.pesan_persiapan?.trim() || DEFAULT_PREPARATION_MESSAGE,
+          },
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !json.ok) throw new Error(json.message || 'Gagal menyimpan status publikasi portal.');
+      const nextPrepState = Boolean(settingsDraft.mode_persiapan);
+      await onReload();
+      setDraftOverride(null);
+      setFeedback({
+        type: 'ok',
+        text: nextPrepState
+          ? 'Mode Persiapan diaktifkan. Pengunjung umum melihat info persiapan sementara panitia tetap bisa pratinjau penuh.'
+          : 'Portal SPMB dibuka untuk publik.',
+      });
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message });
+    } finally {
+      setSavingPrep(false);
     }
   };
 
@@ -169,6 +215,105 @@ export function WavesSettingsTab({
           }`}
         >
           {feedback.text}
+        </div>
+      ) : null}
+
+      {settingsDraft ? (
+        <div className="rounded-2xl border border-[#7B89A6]/60 bg-[#FDFCFA] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 text-left">
+              <div className="inline-flex items-center gap-2 text-xs font-heading font-bold uppercase tracking-wider text-[#8c6419]">
+                <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Kontrol Rilis Portal</span>
+              </div>
+              <h2 className="font-heading font-bold text-xl text-[#0B1E4D]">
+                Status Publikasi Portal SPMB ({selectedYear?.code})
+              </h2>
+            </div>
+            <span
+              className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-heading font-bold uppercase tracking-wider self-start sm:self-center ${
+                settingsDraft.mode_persiapan
+                  ? 'bg-[#FEF3C7] text-[#78350F] border border-[#78350F]/25'
+                  : 'bg-[#ECFDF5] text-[#065F46] border border-[#065F46]/25'
+              }`}
+            >
+              {settingsDraft.mode_persiapan ? 'Mode Persiapan Aktif' : 'Portal Publik Terbuka'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Status publikasi portal SPMB">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={Boolean(settingsDraft.mode_persiapan)}
+              onClick={() =>
+                setSettingsDraft((s) => (s ? { ...s, mode_persiapan: true } : s))
+              }
+              className={`min-h-12 p-4 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
+                settingsDraft.mode_persiapan
+                  ? 'border-[#0B1E4D] bg-[#0B1E4D] text-white'
+                  : 'border-[#7B89A6]/60 bg-white text-[#0B1E4D] hover:bg-[#E6EAF2]'
+              }`}
+            >
+              <div className="font-heading font-bold text-sm">Mode Persiapan (Publik Ditutup)</div>
+              <div className={`text-xs mt-1 ${settingsDraft.mode_persiapan ? 'text-white/85' : 'text-[#4D5B7C]'}`}>
+                Pengunjung umum melihat pemberitahuan persiapan dan tombol WA. Panitia yang login tetap bisa menguji formulir.
+              </div>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!settingsDraft.mode_persiapan}
+              onClick={() =>
+                setSettingsDraft((s) => (s ? { ...s, mode_persiapan: false } : s))
+              }
+              className={`min-h-12 p-4 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
+                !settingsDraft.mode_persiapan
+                  ? 'border-[#065F46] bg-[#065F46] text-white'
+                  : 'border-[#7B89A6]/60 bg-white text-[#0B1E4D] hover:bg-[#E6EAF2]'
+              }`}
+            >
+              <div className="font-heading font-bold text-sm">Tayang Publik (Terbuka)</div>
+              <div className={`text-xs mt-1 ${!settingsDraft.mode_persiapan ? 'text-white/85' : 'text-[#4D5B7C]'}`}>
+                Formulir pendaftaran dan Cek Status dibuka bagi calon murid sesuai status gelombang aktif.
+              </div>
+            </button>
+          </div>
+
+          <SpmbFieldShell id="set-prep-message" label="Pesan Informasi untuk Orang Tua (saat Mode Persiapan aktif)">
+            <textarea
+              id="set-prep-message"
+              value={settingsDraft.pesan_persiapan ?? DEFAULT_PREPARATION_MESSAGE}
+              onChange={(e) =>
+                setSettingsDraft((s) => (s ? { ...s, pesan_persiapan: e.target.value } : s))
+              }
+              rows={2}
+              className={SPMB_TEXTAREA_CLASS}
+            />
+          </SpmbFieldShell>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={savingPrep}
+              onClick={() => void handleSavePrepStatus()}
+              className={SPMB_PRIMARY_BTN_CLASS}
+            >
+              <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{savingPrep ? 'Menyimpan...' : 'Simpan Status Portal'}</span>
+            </button>
+
+            <a
+              href={spmbHref('/')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={SPMB_SECONDARY_BTN_CLASS}
+            >
+              <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Pratinjau Formulir</span>
+            </a>
+          </div>
         </div>
       ) : null}
 

@@ -2,6 +2,7 @@
 
 import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSharedCookieDomain } from '@/lib/site-urls';
 
 let browserClient: SupabaseClient | null = null;
 
@@ -22,6 +23,11 @@ export function getSupabaseBrowserClient(): SupabaseClient {
     );
   }
 
-  browserClient = createBrowserClient(url, key);
+  const cookieDomain =
+    typeof window !== 'undefined' ? getSharedCookieDomain(window.location.host) : undefined;
+
+  browserClient = createBrowserClient(url, key, {
+    cookieOptions: cookieDomain ? { domain: cookieDomain } : undefined,
+  });
   return browserClient;
 }

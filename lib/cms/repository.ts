@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import fs from 'fs';
 import path from 'path';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -180,7 +181,7 @@ function mapArticleRow(row: Record<string, unknown>): CmsArtikel {
     author_role: row.author_role ? String(row.author_role) : 'Editor Utama',
     author_avatar: row.author_avatar ? String(row.author_avatar) : '',
     tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
-    status: row.status === 'Draft' ? 'Draft' : 'Published',
+    status: row.status === 'Published' ? 'Published' : 'Draft',
     waktu_baca: row.waktu_baca ? String(row.waktu_baca) : '3 Menit Baca',
   };
 }
@@ -212,16 +213,16 @@ export async function listCmsArticles(options: { publishedOnly?: boolean } = {})
     }
 
     const { data, error } = await query;
-    if (!error && data && data.length > 0) {
-      return data.map((r) => mapArticleRow(r as Record<string, unknown>));
+    if (!error) {
+      return (data || []).map((r) => mapArticleRow(r as Record<string, unknown>));
     }
-    if (!error && data && data.length === 0) {
-      // Keep local seed visible until initial CMS migration populates Supabase.
-      const { count } = await supabase
-        .from('cms_articles')
-        .select('id', { count: 'exact', head: true });
-      if ((count ?? 0) > 0) return [];
+    if (!isMissingRelationError(error)) {
+      console.error('[cms/repository] listCmsArticles error:', error.message);
+      return [];
     }
+    console.warn('[cms/repository] fallback content/data.json: tabel cms_articles belum tersedia.');
+  } else {
+    console.warn('[cms/repository] fallback content/data.json: konfigurasi Supabase tidak tersedia.');
   }
 
   const local = readLocalCmsJsonFallback().artikel || [];
@@ -237,15 +238,16 @@ export async function getCmsArticleById(id: string): Promise<CmsArtikel | null> 
       .eq('id', id)
       .maybeSingle();
 
-    if (!error && data) {
-      return mapArticleRow(data as Record<string, unknown>);
+    if (!error) {
+      return data ? mapArticleRow(data as Record<string, unknown>) : null;
     }
-    if (!error && !data) {
-      const { count } = await supabase
-        .from('cms_articles')
-        .select('id', { count: 'exact', head: true });
-      if ((count ?? 0) > 0) return null;
+    if (!isMissingRelationError(error)) {
+      console.error('[cms/repository] getCmsArticleById error:', error.message);
+      return null;
     }
+    console.warn('[cms/repository] fallback content/data.json: tabel cms_articles belum tersedia.');
+  } else {
+    console.warn('[cms/repository] fallback content/data.json: konfigurasi Supabase tidak tersedia.');
   }
 
   const local = readLocalCmsJsonFallback().artikel || [];
@@ -354,16 +356,19 @@ async function listSimpleCollection<T>(
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
 
-    if (!error && data) {
-      if (data.length > 0) {
-        return mapper
-          ? data.map((r) => mapper(r as Record<string, unknown>))
-          : (data as T[]);
-      }
-      // Return empty only once table exists and fallback isn't needed? Keep fallback only when count == 0 is unseeded if local exists.
-      const fallback = (readLocalCmsJsonFallback()[localKey] as T[] | undefined) || [];
-      return fallback;
+    if (!error) {
+      const rows = data || [];
+      return mapper
+        ? rows.map((r) => mapper(r as Record<string, unknown>))
+        : (rows as T[]);
     }
+    if (!isMissingRelationError(error)) {
+      console.error(`[cms/repository] listSimpleCollection(${tableName}) error:`, error.message);
+      return [];
+    }
+    console.warn(`[cms/repository] fallback content/data.json: tabel ${tableName} belum tersedia.`);
+  } else {
+    console.warn(`[cms/repository] fallback content/data.json: konfigurasi Supabase tidak tersedia.`);
   }
   return (readLocalCmsJsonFallback()[localKey] as T[] | undefined) || [];
 }
@@ -377,13 +382,17 @@ async function getSimpleItemById<T extends { id: string }>(
   const supabase = tryGetSupabase();
   if (supabase) {
     const { data, error } = await supabase.from(tableName).select('*').eq('id', id).maybeSingle();
-    if (!error && data) {
+    if (!error) {
+      if (!data) return null;
       return mapper ? mapper(data as Record<string, unknown>) : (data as T);
     }
-    if (!error) {
-      const { count } = await supabase.from(tableName).select('id', { count: 'exact', head: true });
-      if ((count ?? 0) > 0) return null;
+    if (!isMissingRelationError(error)) {
+      console.error(`[cms/repository] getSimpleItemById(${tableName}) error:`, error.message);
+      return null;
     }
+    console.warn(`[cms/repository] fallback content/data.json: tabel ${tableName} belum tersedia.`);
+  } else {
+    console.warn(`[cms/repository] fallback content/data.json: konfigurasi Supabase tidak tersedia.`);
   }
   const fallback = (readLocalCmsJsonFallback()[localKey] as T[] | undefined) || [];
   return fallback.find((item) => item.id === id) || null;
@@ -630,3 +639,79 @@ export async function recordCmsMediaAsset(input: {
 
   return true;
 }
+
+export interface PublicSectionAvailability {
+  guru: boolean;
+  fasilitas: boolean;
+  ekskulAkademik: boolean;
+  ekskulNonAkademik: boolean;
+  prestasi: boolean;
+  artikel: boolean;
+}
+
+/**
+ * Checks whether each public collection has at least one visible item so layout links
+ * stay synchronized with hidden empty sections.
+ */
+export const getPublicSectionAvailability = cache(
+  async (): Promise<PublicSectionAvailability> => {
+    const supabase = tryGetSupabase();
+    if (!supabase) {
+      const local = readLocalCmsJsonFallback();
+      const ekskul = local.ekskul || [];
+      const artikel = (local.artikel || []).filter((a) => a.status !== 'Draft');
+      return {
+        guru: (local.guru || []).length > 0,
+        fasilitas: (local.fasilitas || []).length > 0,
+        ekskulAkademik: ekskul.some((e) => e.kategori !== 'Non-Akademik'),
+        ekskulNonAkademik: ekskul.some((e) => e.kategori === 'Non-Akademik'),
+        prestasi: (local.prestasi || []).length > 0,
+        artikel: artikel.length > 0,
+      };
+    }
+
+    const [teachers, facilities, ak, nonAk, achievements, articles] = await Promise.all([
+      supabase.from('cms_teachers').select('id', { count: 'exact', head: true }),
+      supabase.from('cms_facilities').select('id', { count: 'exact', head: true }),
+      supabase
+        .from('cms_extracurriculars')
+        .select('id', { count: 'exact', head: true })
+        .eq('kategori', 'Akademik'),
+      supabase
+        .from('cms_extracurriculars')
+        .select('id', { count: 'exact', head: true })
+        .eq('kategori', 'Non-Akademik'),
+      supabase.from('cms_achievements').select('id', { count: 'exact', head: true }),
+      supabase
+        .from('cms_articles')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'Published'),
+    ]);
+
+    const anyMissing = [teachers, facilities, ak, nonAk, achievements, articles].some((r) =>
+      isMissingRelationError(r.error)
+    );
+    if (anyMissing) {
+      const local = readLocalCmsJsonFallback();
+      const ekskul = local.ekskul || [];
+      const artikel = (local.artikel || []).filter((a) => a.status !== 'Draft');
+      return {
+        guru: (local.guru || []).length > 0,
+        fasilitas: (local.fasilitas || []).length > 0,
+        ekskulAkademik: ekskul.some((e) => e.kategori !== 'Non-Akademik'),
+        ekskulNonAkademik: ekskul.some((e) => e.kategori === 'Non-Akademik'),
+        prestasi: (local.prestasi || []).length > 0,
+        artikel: artikel.length > 0,
+      };
+    }
+
+    return {
+      guru: (teachers.count ?? 0) > 0,
+      fasilitas: (facilities.count ?? 0) > 0,
+      ekskulAkademik: (ak.count ?? 0) > 0,
+      ekskulNonAkademik: (nonAk.count ?? 0) > 0,
+      prestasi: (achievements.count ?? 0) > 0,
+      artikel: (articles.count ?? 0) > 0,
+    };
+  }
+);

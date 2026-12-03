@@ -93,6 +93,17 @@ export async function POST(request: Request) {
     }
 
     const rawDomain = String(formData.get('domain') || '').trim();
+    const writerAllowedDomains = new Set(['artikel-cover', 'artikel-inline', 'artikel-avatar']);
+    if (auth.role === 'writer' && !writerAllowedDomains.has(rawDomain)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Akun Writer hanya dapat mengunggah gambar untuk domain artikel.',
+        },
+        { status: 403 }
+      );
+    }
+
     const rawSlug = String(formData.get('entitySlug') || formData.get('slug') || '').trim();
     const rawSlot = String(formData.get('slot') || '').trim();
     const rawYear = String(formData.get('year') || '').trim();

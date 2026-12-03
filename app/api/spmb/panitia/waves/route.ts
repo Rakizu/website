@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { requireCommitteeSession } from '@/lib/spmb/auth';
@@ -128,6 +129,8 @@ export async function POST(request: NextRequest) {
       p_academic_year_id: targetYearId,
     });
 
+    revalidatePath('/');
+    revalidatePath('/spmb', 'layout');
     return NextResponse.json({ ok: true, wave: created, waves: summary || [] });
   } catch (err) {
     console.error('[spmb/panitia/waves] POST error:', err);
@@ -198,6 +201,8 @@ export async function PATCH(request: NextRequest) {
       p_academic_year_id: existing.academic_year_id,
     });
 
+    revalidatePath('/');
+    revalidatePath('/spmb', 'layout');
     return NextResponse.json({ ok: true, wave: updated, waves: summary || [] });
   } catch (err) {
     console.error('[spmb/panitia/waves] PATCH error:', err);

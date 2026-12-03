@@ -17,6 +17,7 @@ export default function AdminEkskulList() {
   const [ekskuls, setEkskuls] = useState<Ekskul[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [userRole, setUserRole] = useState('writer');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const router = useRouter();
 
   const fetchAuth = async () => {
@@ -31,12 +32,17 @@ export default function AdminEkskulList() {
 
   const fetchEkskuls = async () => {
     setIsLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch('/api/ekskul');
       const json = await res.json();
-      if (json.success) setEkskuls(json.data);
-    } catch (error) {
-      console.error(error);
+      if (json.success) {
+        setEkskuls(json.data);
+      } else {
+        setErrorMsg(json.message || 'Gagal memuat data ekstrakurikuler.');
+      }
+    } catch {
+      setErrorMsg('Terjadi kesalahan jaringan saat memuat data ekstrakurikuler.');
     } finally {
       setIsLoading(false);
     }
@@ -49,17 +55,18 @@ export default function AdminEkskulList() {
 
   const handleDelete = async (id: string, nama: string) => {
     if (!confirm(`Apakah Anda yakin ingin menghapus ekstrakurikuler "${nama}"?`)) return;
-    
+    setErrorMsg(null);
+
     try {
       const res = await fetch(`/api/ekskul/${id}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
         setEkskuls(ekskuls.filter(e => e.id !== id));
       } else {
-        alert('Gagal menghapus: ' + json.message);
+        setErrorMsg(json.message || 'Gagal menghapus ekstrakurikuler.');
       }
     } catch {
-      alert('Terjadi kesalahan jaringan.');
+      setErrorMsg('Terjadi kesalahan jaringan saat menghapus ekstrakurikuler.');
     }
   };
 
@@ -72,13 +79,30 @@ export default function AdminEkskulList() {
           <p className="text-sm text-slate-500 mt-1 font-medium">Kelola program kegiatan minat, bakat, dan karakter siswa.</p>
         </div>
         <button
+          type="button"
           onClick={() => router.push('/admin/ekskul/editor/new')}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm transition-all active:scale-[0.98]"
+          className="inline-flex items-center gap-2 min-h-11 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm transition-all active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           Tambah Baru
         </button>
       </div>
+
+      {errorMsg ? (
+        <div
+          role="alert"
+          className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+        >
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="min-h-11 px-3 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      ) : null}
 
       {/* Main Data Card */}
       <div className="bg-white border border-slate-200/80 rounded-xl shadow-xs overflow-hidden">
@@ -149,21 +173,25 @@ export default function AdminEkskulList() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="flex justify-end gap-2 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button 
+                      <div className="flex justify-end gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <button
+                          type="button"
                           onClick={() => router.push(`/admin/ekskul/editor/${e.id}`)}
-                          className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all border border-transparent hover:border-blue-100 shadow-sm"
+                          aria-label={`Edit ${e.nama}`}
+                          className="min-w-11 min-h-11 flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all border border-transparent hover:border-blue-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
                           title="Edit"
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                         </button>
                         {userRole === 'publisher' && (
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleDelete(e.id, e.nama)}
-                            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all border border-transparent hover:border-red-100 shadow-sm"
+                            aria-label={`Hapus ${e.nama}`}
+                            className="min-w-11 min-h-11 flex items-center justify-center text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-full transition-all border border-transparent hover:border-red-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-red-600"
                             title="Hapus"
                           >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                           </button>
                         )}
                       </div>

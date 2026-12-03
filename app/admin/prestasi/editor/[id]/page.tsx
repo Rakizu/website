@@ -89,9 +89,11 @@ export default function AdminPrestasiEditor() {
         body: data,
       });
       
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.url) {
         setFormData({ ...formData, image: json.url });
+      } else {
+        alert(json?.message || 'Gagal mengunggah gambar');
       }
     } catch (error) {
       console.error(error);

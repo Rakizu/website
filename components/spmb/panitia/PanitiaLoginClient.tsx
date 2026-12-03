@@ -8,8 +8,10 @@ import {
   SPMB_PRIMARY_BTN_CLASS,
   SpmbFieldShell,
 } from '@/components/spmb/SpmbUi';
+import { useSpmbPortalUrls } from '@/components/spmb/SpmbPortalShell';
 
 export function PanitiaLoginClient() {
+  const { spmbHref } = useSpmbPortalUrls();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,7 +44,7 @@ export function PanitiaLoginClient() {
         );
       }
 
-      window.location.assign('/spmb/panitia');
+      window.location.assign(spmbHref('/panitia'));
     } catch (err) {
       setErrorMsg((err as Error).message || 'Gagal masuk ke Portal Panitia.');
     } finally {

@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
+import type { SectionCopyCms } from '@/lib/validators/konten';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -69,7 +70,13 @@ const RealisticWaxSeal = () => (
 // ═══════════════════════════════════════════════════════
 // KOMPONEN UTAMA
 // ═══════════════════════════════════════════════════════
-export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => {
+export const HallOfFameCrown = ({
+  prestasi,
+  copy,
+}: {
+  prestasi: PrestasiSiswa[];
+  copy?: SectionCopyCms['prestasi'];
+}) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const bookContainerRef = useRef<HTMLDivElement>(null);
@@ -276,6 +283,8 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
     };
   }, { scope: sectionRef });
 
+  if (prestasi.length === 0) return null;
+
   return (
     <div id="hall-of-fame" ref={trackRef} style={{ height: `${100 + scrollLength}dvh` }} className="relative bg-[#0A0604]">
       <section ref={sectionRef} className="sticky top-0 h-[100dvh] bg-[#0A0604] overflow-clip [isolation:isolate] text-[#F8F7F2] font-sans">
@@ -331,12 +340,12 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                   
                   <GoldRule width="w-32" />
                   <p className="text-[36px] md:text-[46px] leading-[1.1] font-heading font-black tracking-[0.2em] uppercase mt-6 mb-3 bg-[linear-gradient(160deg,#D4AF37,#F5E6A3_45%,#D4AF37_55%,#B8860B)] bg-clip-text text-transparent drop-shadow-md">
-                    Hall of Fame
+                    {copy?.coverTitle || 'Hall of Fame'}
                   </p>
-                  <p className="text-[#D4AF37]/60 text-[14px] tracking-[0.8em] uppercase font-mono font-semibold">كتاب الشرف</p>
+                  <p className="text-[#D4AF37]/60 text-[14px] tracking-[0.8em] uppercase font-mono font-semibold">{copy?.arabicTitle || 'كتاب الشرف'}</p>
                   <GoldRule width="w-32" />
                   
-                  <p className="text-[#F8F7F2]/75 text-xs sm:text-sm tracking-[0.24em] uppercase mt-8 font-mono border-t border-b border-[#D4AF37]/25 py-2 px-6">Kitab Kehormatan</p>
+                  <p className="text-[#F8F7F2]/75 text-xs sm:text-sm tracking-[0.24em] uppercase mt-8 font-mono border-t border-b border-[#D4AF37]/25 py-2 px-6">{copy?.subtitle || 'Kitab Kehormatan'}</p>
                 </div>
               </div>
             </div>
@@ -354,8 +363,14 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                     <div className="absolute inset-4 border border-[#C8B48A]/40" />
                     <FourCorners size="w-8 h-8" />
                     <div className="absolute inset-6 overflow-hidden bg-[#1A120B] rounded-sm">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.image} alt={item.nama} className="absolute inset-0 w-full h-full object-cover opacity-95 contrast-[1.05] sepia-[0.1]" loading="eager" decoding="async" />
+                      {item.image ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={item.image} alt={item.nama} className="absolute inset-0 w-full h-full object-cover opacity-95 contrast-[1.05] sepia-[0.1]" loading="eager" decoding="async" />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center bg-[#2A1F14] text-[#D4AF37] font-heading text-4xl font-bold">
+                          {item.nama.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
                       
                       {/* Soft vintage vignette */}
                       <div className="absolute inset-0 shadow-[inset_0_0_40px_rgba(26,18,11,0.5)] pointer-events-none" />
@@ -414,10 +429,10 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
                 <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center text-[#F8F7F2]">
                   <GoldRule width="w-20" />
                   <blockquote className="text-[16px] md:text-[20px] font-heading font-normal tracking-tight leading-relaxed max-w-[260px] mt-3 mb-3 bg-[linear-gradient(160deg,#D4AF37,#F5E6A3_45%,#D4AF37_55%,#B8860B)] bg-clip-text text-transparent">
-                    &ldquo;Kejayaan Bukanlah Akhir, Melainkan Awal dari Sejarah Baru.&rdquo;
+                    &ldquo;{copy?.closingQuote || 'Setiap prestasi lahir dari latihan yang tekun.'}&rdquo;
                   </blockquote>
                   <GoldRule width="w-20" />
-                  <p className="text-[#F8F7F2]/65 text-xs tracking-[0.38em] uppercase font-mono mt-4">Teruslah Berkarya</p>
+                  <p className="text-[#F8F7F2]/65 text-xs tracking-[0.38em] uppercase font-mono mt-4">{copy?.closingSubtitle || 'Teruslah Berkarya'}</p>
                 </div>
               </div>
             </div>
@@ -465,8 +480,8 @@ export const HallOfFameCrown = ({ prestasi }: { prestasi: PrestasiSiswa[] }) => 
         </div>
         <h2 className="text-2xl md:text-4xl lg:text-5xl font-heading font-normal tracking-tight leading-snug max-w-3xl mb-6"
           style={{ background: 'linear-gradient(160deg, #D4AF37, #F5E6A3 45%, #D4AF37 55%, #B8860B)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}
-        >&ldquo;Kejayaan Bukanlah Akhir,<br />Melainkan Awal dari Sejarah Baru.&rdquo;</h2>
-        <span className="text-[#F8F7F2]/70 text-xs md:text-sm font-mono tracking-[0.4em] uppercase">Teruslah Berkarya</span>
+        >&ldquo;{copy?.closingQuote || 'Setiap prestasi lahir dari latihan yang tekun.'}&rdquo;</h2>
+        <span className="text-[#F8F7F2]/70 text-xs md:text-sm font-mono tracking-[0.4em] uppercase">{copy?.closingSubtitle || 'Teruslah Berkarya'}</span>
       </div>
       </section>
     </div>

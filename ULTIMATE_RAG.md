@@ -1,11 +1,12 @@
 # ULTIMATE RAG: SMP IT Thoriqul Jannah Website
 
-> **Versi:** 3.3 | **Diperbarui:** 2 Desember 2026
+> **Versi:** 3.5 | **Diperbarui:** 3 Desember 2026
 > **Dokumen ini adalah sumber kebenaran arsitektur tunggal (Single Source of Truth) bagi seluruh pengembang dan AI agent di repositori ini.**
 > Untuk kontrak baku **Jalur 1 (Portal SPMB)**, baca [SPMB_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/SPMB_CANONICAL_CONTRACT.md).
 > Untuk kontrak baku **Jalur 2 (Supabase CMS Web)** dan **Jalur 3 (Cloudinary Media CDN)**, baca [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/CMS_CLOUDINARY_CANONICAL_CONTRACT.md).
 > Untuk kontrak baku **Pengalaman Publik, Gate/Hero, Tirai Tersinkron, Ruang Baca Artikel & Antislop**, baca [PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md).
-> Untuk panduan pengoperasian non-teknis bagi operator/staf admin sekolah, baca [docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md](file:///Users/rakizu/Development/Project/school/web/docs/PANDUAN_PENGELOLAAN_KONTEN_CMS.md).
+> Untuk kontrak baku **Subdomain 1 Pintu (`spmb.`), SSO Cookie `.smpit-thoriquljannah.sch.id`, & Saklar Mode Persiapan**, baca [DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md).
+> Untuk panduan pengoperasian non-teknis bagi operator/staf admin CMS Web & panitia SPMB sekolah, baca [docs/PANDUAN_CMS_WEB_DAN_SPMB.md](file:///Users/rakizu/Development/Project/school/web/docs/PANDUAN_CMS_WEB_DAN_SPMB.md).
 
 ---
 
@@ -45,12 +46,13 @@
 ## 3. Arsitektur & Urutan Halaman Publik
 
 ### 3.1 Root & Halaman Artikel
-- [app/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/layout.tsx): Memuat Google Fonts (`Plus_Jakarta_Sans`, `Outfit`, `Lora`), menyuntik skrip prarender `<head>` (`hasPreloaded_v4` & `hasPreloaded_ts_v4` TTL 12 jam untuk memasang class `tj-gate-skip` sebelum cat pertama), serta memasang `CustomCursor`, `Navbar`, `SmoothScroll`, `children`, dan `Footer` dari `getIdentitasData()` serta `getKontenData()`.
-- [app/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/page.tsx): Server Component (`export const revalidate = 60`). Merender 11 section terstruktur dari Supabase CMS (`listCmsArticles({ publishedOnly: true })` dll.) dengan `GatePageV4` + `HeroCinematicV2` yang tersinkron terhadap `tj-gate-skip` / `getPreloadSnapshot()`.
-- [app/artikel/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/layout.tsx): Shared Server Layout (`revalidate = 60`) yang memuat daftar ringkas artikel terbit untuk [ArticleReaderShell.tsx](file:///Users/rakizu/Development/Project/school/web/components/artikel/ArticleReaderShell.tsx) (`IslamicPattern fixed`, *reading progress bar* zero-reflow, tombol balik mobile & desktop `Kembali ke Berita`, `ArticleExplore` persisten, serta panel `Sebelumnya`/`Selanjutnya`).
-- [app/artikel/[id]/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/artikel/%5Bid%5D/page.tsx): Server Component (`revalidate = 60`, `dynamicParams = true`) dengan `generateMetadata` dinamis, `getCmsArticleById(id)` ter-cache per request (`React.cache`), foto sampul lebar `max-w-[1400px]` (`data-curtain-hero`), serta lembaran kertas baca `#FDFCFA` berisi Server Component `ArticleContent`.
+- [app/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/layout.tsx): Memuat Google Fonts (`Plus_Jakarta_Sans`, `Outfit`, `Lora`), `globals.css`, metadata default, dan skrip prarender `<head>` (`hasPreloaded_v4` & `hasPreloaded_ts_v4` TTL 12 jam untuk memasang class `tj-gate-skip` sebelum cat pertama). Bebas shell editorial agar tidak bercampur dengan `/admin` atau `/spmb`.
+- [app/(publik)/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/(publik)/layout.tsx): Route group layout publik (`Static/ISR`) yang memasang `CustomCursor`, `Navbar`, `SmoothScroll`, `{children}`, dan `Footer` dari `getIdentitasData()`, `getKontenData()`, serta `getPublicSectionAvailability()`.
+- [app/(publik)/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/(publik)/page.tsx): Server Component (`export const revalidate = 60`). Merender section terstruktur dari Supabase CMS (`listCmsArticles({ publishedOnly: true })` dll.) dan `getPublicSpmbSummary()` dengan `GatePageV4` + `HeroCinematicV2` yang tersinkron terhadap `tj-gate-skip` / `getPreloadSnapshot()`.
+- [app/(publik)/artikel/layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/(publik)/artikel/layout.tsx): Shared Server Layout (`revalidate = 60`) yang memuat daftar ringkas artikel terbit untuk [ArticleReaderShell.tsx](file:///Users/rakizu/Development/Project/school/web/components/artikel/ArticleReaderShell.tsx) (`IslamicPattern fixed`, *reading progress bar* zero-reflow, tombol balik mobile & desktop `Kembali ke Berita`, `ArticleExplore` persisten, serta panel `Sebelumnya`/`Selanjutnya`).
+- [app/(publik)/artikel/[id]/page.tsx](file:///Users/rakizu/Development/Project/school/web/app/(publik)/artikel/%5Bid%5D/page.tsx): Server Component (`revalidate = 60`, `dynamicParams = true`) dengan `generateMetadata` dinamis, `getCmsArticleById(id)` ter-cache per request (`React.cache`), foto sampul lebar `max-w-[1400px]` (`data-curtain-hero`), serta lembaran kertas baca `#FDFCFA` berisi Server Component `ArticleContent`.
 
-### 3.2 Urutan Section Landing Page (`app/page.tsx`)
+### 3.2 Urutan Section Landing Page (`app/(publik)/page.tsx`)
 
 | # | Komponen | Anchor ID | Sumber Data | Tema |
 |---|---|---|---|---|
@@ -152,13 +154,13 @@ Dirender lewat satu ubin SVG *khatam* terenkode CSS `mask-image` berukuran `72px
 | `/api/spmb/panitia/*` | `ADMIN`, `PELAYANAN`, `BENDAHARA` | Sesuai matriks peran (verifikasi berkas/status, bendahara bayar, gelombang/tim/rollover `ADMIN`) |
 | `/api/cron/spmb-keepalive` | Header `Authorization: Bearer $CRON_SECRET` (`vercel.json` harian) | `-` |
 
-### 6.3 Rute Studio CMS (`/admin/*`) & Portal SPMB (`/spmb/*`)
-- **Studio CMS (Rute Login Rahasia `/admin/login`):** `AdminHeaderNav` menyaring navigasi per peran: `writer` hanya melihat `Artikel` (`/admin/artikel`) dan `Profil Saya` (`/admin/profil`); `publisher` melihat 7 tab CMS + `Tim & Akun` (`/admin/tim`) + `Profil Saya` (`/admin/profil`) + pintasan `Portal SPMB` (`/spmb/panitia`) bila memiliki `app_metadata.spmb_role`.
+### 6.3 Rute Studio CMS (`/admin/*`), Panduan & Portal SPMB (`/spmb/*`)
+- **Studio CMS (Rute Login Rahasia `/admin/login`):** `AdminHeaderNav` menyaring navigasi per peran: `writer` melihat `Artikel` (`/admin/artikel`), `Profil Saya` (`/admin/profil`), dan `Panduan` (`/admin/panduan`); `publisher` melihat seluruh modul CMS + `Tim & Akun` (`/admin/tim`) + `Profil Saya` + `Panduan` + pintasan `Portal SPMB` (`/spmb/panitia`) bila memiliki `app_metadata.spmb_role`. Seluruh rute terautentikasi di `/admin/*` memasang `AdminOnboarding` (`OnboardingTour.tsx`) pada peluncuran perdana.
 - **Portal SPMB (terisolasi dari `Navbar`, `SmoothScroll`, `CustomCursor`, dan editorial `Footer`):**
-  - `/spmb` (Wizard 6 langkah pendaftar baru + cetak PDF F4; zero link ke konsol panitia)
+  - `/spmb` (Wizard 6 langkah pendaftar baru + tur pengenalan orang tua 3 kartu + cetak PDF F4; zero link ke konsol panitia; membaca live summary lewat `lib/spmb/public-summary.ts`)
   - `/spmb/cek-status` (Cek status, unggah berkas susulan, revisi biodata ringan, ubah metode bayar)
   - `/spmb/verifikasi` (Verifikasi QR 3 tier privasi: `PUBLIC`, `PARENT`, `COMMITTEE`)
-  - `/spmb/panitia/login` & `/spmb/panitia` (Rute rahasia tidak ditautkan di halaman publik mana pun, `noindex, nofollow`; konsol 6 tab lintas tahun ajaran, ekspor 53 kolom `Siap_Dapodik` CSV & Cold Archive ZIP)
+  - `/spmb/panitia/login` & `/spmb/panitia` (Rute rahasia tidak ditautkan di halaman publik mana pun, `noindex, nofollow`; konsol 6 tab lintas tahun ajaran, tur pengenalan panitia per peran, ekspor 53 kolom `Siap_Dapodik` CSV & Cold Archive ZIP)
 
 ---
 

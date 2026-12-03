@@ -18,6 +18,7 @@ import {
   SpmbFieldShell,
   SpmbStatusBadge,
 } from '@/components/spmb/SpmbUi';
+import { useSpmbPortalUrls } from '@/components/spmb/SpmbPortalShell';
 
 interface PublicSummary {
   masked_name: string;
@@ -31,6 +32,7 @@ interface PublicSummary {
 }
 
 export function SpmbVerifyQrClient({ scanToken }: { scanToken: string }) {
+  const { spmbHref } = useSpmbPortalUrls();
   const [loading, setLoading] = useState(Boolean(scanToken));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [tier, setTier] = useState<'PUBLIC' | 'PARENT' | 'COMMITTEE' | null>(null);
@@ -127,7 +129,7 @@ export function SpmbVerifyQrClient({ scanToken }: { scanToken: string }) {
             Halaman ini dibuka langsung dari pemindaian kode QR di halaman kartu bukti pendaftaran.
             Untuk mengecek status memakai nomor pendaftaran, gunakan menu Cek Status.
           </p>
-          <Link href="/spmb/cek-status" className={SPMB_PRIMARY_BTN_CLASS}>
+          <Link href={spmbHref('/cek-status')} className={SPMB_PRIMARY_BTN_CLASS}>
             Buka Cek Status Pendaftaran
           </Link>
         </div>
@@ -139,7 +141,7 @@ export function SpmbVerifyQrClient({ scanToken }: { scanToken: string }) {
         <div role="alert" className="rounded-2xl border border-[#991B1B]/30 bg-[#FEF2F2] p-6 space-y-3 text-[#991B1B]">
           <h1 className="font-heading font-bold text-lg">Token QR Tidak Ditemukan</h1>
           <p className="text-sm">{errorMsg}</p>
-          <Link href="/spmb" className={SPMB_SECONDARY_BTN_CLASS}>
+          <Link href={spmbHref('/')} className={SPMB_SECONDARY_BTN_CLASS}>
             Kembali ke Portal SPMB
           </Link>
         </div>
@@ -193,13 +195,13 @@ export function SpmbVerifyQrClient({ scanToken }: { scanToken: string }) {
 
           <div className="flex flex-wrap gap-3">
             <Link
-              href={`/spmb/cek-status?no=${encodeURIComponent(bundle.registrant.registration_no)}`}
+              href={spmbHref(`/cek-status?no=${encodeURIComponent(bundle.registrant.registration_no)}`)}
               className={SPMB_PRIMARY_BTN_CLASS}
             >
               Kelola Berkas di Cek Status
             </Link>
             {tier === 'COMMITTEE' ? (
-              <Link href="/spmb/panitia" className={SPMB_SECONDARY_BTN_CLASS}>
+              <Link href={spmbHref('/panitia')} className={SPMB_SECONDARY_BTN_CLASS}>
                 Buka Konsol Panitia
               </Link>
             ) : null}

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { requireCommitteeSession } from '@/lib/spmb/auth';
@@ -68,6 +69,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, message: mapped.message }, { status: mapped.status });
     }
 
+    revalidatePath('/');
+    revalidatePath('/spmb', 'layout');
     return NextResponse.json({ ok: true, result: data });
   } catch (err) {
     console.error('[spmb/panitia/rollover] error:', err);

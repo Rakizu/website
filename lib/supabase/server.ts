@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { getSharedCookieDomain } from '@/lib/site-urls';
 
 export class SupabasePublicConfigError extends Error {
   constructor() {
@@ -24,9 +25,12 @@ export async function createSupabaseServerClient() {
     throw new SupabasePublicConfigError();
   }
 
-  const cookieStore = await cookies();
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
+  const host = headerStore.get('x-forwarded-host') || headerStore.get('host');
+  const cookieDomain = getSharedCookieDomain(host);
 
   return createServerClient(url, key, {
+    cookieOptions: cookieDomain ? { domain: cookieDomain } : undefined,
     cookies: {
       getAll() {
         return cookieStore.getAll();

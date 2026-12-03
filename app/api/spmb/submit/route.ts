@@ -2,10 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { spmbSubmitSchema } from '@/lib/spmb/schemas';
 import { computeRequestIpHash } from '@/lib/spmb/ip-hash';
-import { buildRegistrantBundle, mapRpcError } from '@/lib/spmb/bundle-server';
+import {
+  buildRegistrantBundle,
+  fetchActiveAcademicYear,
+  mapRpcError,
+} from '@/lib/spmb/bundle-server';
+import { getOptionalCommitteeSession } from '@/lib/spmb/auth';
 
 export async function POST(request: NextRequest) {
   try {
+    const admin = getSupabaseAdmin();
+    const activeYear = await fetchActiveAcademicYear(admin);
+    if (activeYear?.school_settings.mode_persiapan) {
+      const committee = await getOptionalCommitteeSession();
+      if (!committee) {
+        return NextResponse.json(
+          { ok: false, message: 'Portal pendaftaran online sedang dalam tahap persiapan oleh panitia.' },
+          { status: 503 }
+        );
+      }
+    }
+
     const body = await request.json().catch(() => null);
     const parsed = spmbSubmitSchema.safeParse(body);
 
@@ -21,7 +38,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const admin = getSupabaseAdmin();
     const ipHash = computeRequestIpHash(request);
 
     const { data, error } = await admin.rpc('spmb_rpc_create_registration', {

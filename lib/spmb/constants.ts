@@ -49,6 +49,8 @@ export interface SchoolSettings {
   nominal_pendaftaran?: number;
   izinkan_bayar_tunai_sekolah?: boolean;
   opsi_tunai_sekolah?: string[];
+  mode_persiapan?: boolean;
+  pesan_persiapan?: string;
 }
 
 export interface AcademicYearRow {
@@ -287,6 +289,9 @@ export interface SpmbRegistrantBundle {
   auditLogs?: SpmbAuditLogRow[];
 }
 
+export const DEFAULT_PREPARATION_MESSAGE =
+  'Portal pendaftaran online sedang dalam tahap persiapan akhir oleh panitia. Silakan hubungi tim pelayanan kami melalui WhatsApp untuk informasi jadwal pembukaan gelombang.';
+
 export const SPMB_DEFAULT_SETTINGS: SchoolSettings = {
   nama_yayasan: 'YAYASAN AT THORIQ AL JANNAH',
   nama_sekolah: 'SMP IT Thoriqul Jannah',
@@ -310,6 +315,8 @@ export const SPMB_DEFAULT_SETTINGS: SchoolSettings = {
     'Rencana bayar bertahap sesuai kesepakatan dengan Bendahara Sekolah',
     'Mengajukan program keringanan / beasiswa yayasan (lampirkan keterangan)',
   ],
+  mode_persiapan: false,
+  pesan_persiapan: DEFAULT_PREPARATION_MESSAGE,
 };
 
 export const SPMB_BERKAS_SPEC: ReadonlyArray<{
@@ -594,6 +601,11 @@ export function mergeSchoolSettings(raw: Partial<SchoolSettings> | null | undefi
       Array.isArray(s.opsi_tunai_sekolah) && s.opsi_tunai_sekolah.length > 0
         ? s.opsi_tunai_sekolah
         : SPMB_DEFAULT_SETTINGS.opsi_tunai_sekolah,
+    mode_persiapan: typeof s.mode_persiapan === 'boolean' ? s.mode_persiapan : false,
+    pesan_persiapan:
+      typeof s.pesan_persiapan === 'string' && s.pesan_persiapan.trim()
+        ? s.pesan_persiapan.trim()
+        : DEFAULT_PREPARATION_MESSAGE,
   };
 }
 

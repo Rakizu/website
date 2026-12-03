@@ -5,6 +5,8 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
+import { BookOpen } from 'lucide-react';
+import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -15,17 +17,10 @@ interface EkskulAkademikProps {
     deskripsi: string;
     mainImage?: string;
   }[];
+  copy?: SectionCopyCms['ekskulAkademik'];
 }
 
-const mockPhotos = [
-  'https://images.unsplash.com/photo-1564069114553-7215e1ff1890?q=80&w=1600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1501504905252-473c47e087f8?q=80&w=1600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=1600&auto=format&fit=crop',
-  'https://images.unsplash.com/photo-1542816417-0983c9c9ad53?q=80&w=1600&auto=format&fit=crop',
-];
-
-export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
+export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs, copy }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTextRef = useRef<HTMLDivElement>(null);
@@ -35,7 +30,7 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
 
   useGSAP(
     () => {
-      if (!trackRef.current) return;
+      if (programs.length === 0 || !trackRef.current) return;
 
       const isMobile = window.innerWidth < 768;
       const cards = cardRefs.current.filter(Boolean) as HTMLElement[];
@@ -112,6 +107,11 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
     { scope: sectionRef, dependencies: [programs.length] }
   );
 
+  if (programs.length === 0) return null;
+
+  const eyebrow = copy?.eyebrow || 'Minat & Bakat';
+  const judul = copy?.judul || 'Ekskul Akademik';
+
   return (
     <section
       id="ekskul-akademik"
@@ -125,12 +125,10 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
         className="sticky top-0 w-full h-[100dvh] flex flex-col items-center justify-center z-0 pointer-events-none px-6 text-center"
       >
         <h2 className="text-sm md:text-base font-heading font-bold uppercase tracking-[0.3em] text-royale mb-6">
-          Minat &amp; Bakat
+          {eyebrow}
         </h2>
         <h3 className="text-4xl md:text-6xl lg:text-7xl font-heading font-bold tracking-tighter leading-[1.1] text-ink">
-          Ekskul
-          <br />
-          Akademik
+          {judul}
         </h3>
       </div>
 
@@ -152,16 +150,22 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs }) => {
               <div className="group/card w-full max-w-[1400px] h-full rounded-[2rem] md:rounded-[2.5rem] p-[1px] bg-gradient-to-b from-white/10 via-transparent to-transparent hover:from-gold/40 hover:via-white/5 hover:to-transparent transition-colors duration-700 shadow-xl relative flex-1">
                 <div className="relative w-full h-full rounded-[calc(2rem-1px)] md:rounded-[calc(2.5rem-1px)] overflow-hidden group bg-dark-ink-2">
                   <div className="parallax-wrapper absolute inset-[-10%] w-[120%] h-[120%] scale-[1.01]">
-                    <Image
-                      src={p.mainImage || mockPhotos[i % mockPhotos.length]}
-                      alt={p.nama}
-                      fill
-                      quality={75}
-                      loading="eager"
-                      priority={i === 0}
-                      className="object-cover group-hover:scale-110 transition-transform duration-[2s] ease-fluid"
-                      sizes="(max-width: 1400px) 100vw, 1400px"
-                    />
+                    {p.mainImage ? (
+                      <Image
+                        src={p.mainImage}
+                        alt={p.nama}
+                        fill
+                        quality={75}
+                        loading="eager"
+                        priority={i === 0}
+                        className="object-cover group-hover:scale-110 transition-transform duration-[2s] ease-fluid"
+                        sizes="(max-width: 1400px) 100vw, 1400px"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-navy via-dark-ink-2 to-navy/80">
+                        <BookOpen className="w-20 h-20 text-gold-soft/30" aria-hidden="true" />
+                      </div>
+                    )}
                   </div>
 
                   {/* Gradient Scrims */}

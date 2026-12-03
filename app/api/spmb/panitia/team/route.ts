@@ -138,6 +138,12 @@ export async function PATCH(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (input.user_id === auth.userId && input.role && input.role !== auth.role) {
+      return NextResponse.json(
+        { ok: false, message: 'Anda tidak dapat mengubah peran akun sendiri.' },
+        { status: 400 }
+      );
+    }
 
     const admin = getSupabaseAdmin();
     if (input.role || input.new_password) {

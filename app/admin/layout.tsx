@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import React from 'react';
 import { getCmsSession } from '@/lib/auth/session';
 import { AdminHeaderNav } from '@/components/admin/AdminHeaderNav';
+import { AdminOnboarding } from '@/components/onboarding/AdminOnboarding';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
@@ -86,6 +87,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <main className="flex-1 flex flex-col relative w-full z-10 selection:bg-blue-100 selection:text-slate-900">
         {children}
       </main>
+
+      {session ? (
+        <AdminOnboarding
+          userId={session.userId}
+          role={session.role}
+          fullName={session.fullName}
+        />
+      ) : null}
     </div>
   );
 }

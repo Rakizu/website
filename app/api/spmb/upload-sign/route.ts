@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { requireCommitteeSession } from '@/lib/spmb/auth';
 import { resolveVerifiedParentRegistrant } from '@/lib/spmb/bundle-server';
 import {
   SPMB_BUCKET,
@@ -11,8 +11,6 @@ import {
   resolveAllowedMime,
   type SpmbUploadKind,
 } from '@/lib/spmb/storage';
-
-const ALLOWED_COMMITTEE_ROLES = new Set(['ADMIN', 'PELAYANAN', 'BENDAHARA']);
 
 const uploadSignSchema = z.object({
   registrant_id: z.string().uuid().optional(),
@@ -73,12 +71,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (!registrant && input.registrant_id) {
-      const serverClient = await createSupabaseServerClient();
-      const {
-        data: { user },
-      } = await serverClient.auth.getUser();
-      const role = user?.app_metadata?.spmb_role;
-      if (typeof role === 'string' && ALLOWED_COMMITTEE_ROLES.has(role)) {
+      const auth = await requireCommitteeSession(['ADMIN', 'PELAYANAN', 'BENDAHARA']);
+      if (auth.ok) {
         const { data } = await admin
           .from('spmb_registrants')
           .select('*')

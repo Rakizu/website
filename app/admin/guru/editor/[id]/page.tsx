@@ -87,9 +87,11 @@ export default function AdminGuruEditor() {
         body: data,
       });
       
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.url) {
         setFormData(prev => ({ ...prev, image: json.url }));
+      } else {
+        alert(json?.message || 'Gagal mengunggah foto');
       }
     } catch (error) {
       console.error(error);

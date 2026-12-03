@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { requireSessionRole } from '@/lib/auth/session';
+import { getCmsSession, requireSessionRole } from '@/lib/auth/session';
 import { deleteCmsArticle, getCmsArticleById, updateCmsArticle } from '@/lib/cms/repository';
+import { artikelUpdateSchema } from '@/lib/validators/collections';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -13,6 +14,13 @@ export async function GET(
 
     if (!article) {
       return NextResponse.json({ success: false, message: 'Artikel tidak ditemukan' }, { status: 404 });
+    }
+
+    if (article.status === 'Draft') {
+      const session = await getCmsSession(request);
+      if (!session) {
+        return NextResponse.json({ success: false, message: 'Artikel tidak ditemukan' }, { status: 404 });
+      }
     }
 
     return NextResponse.json({ success: true, data: article }, { status: 200 });
@@ -65,23 +73,31 @@ export async function PUT(
       }
     }
 
+    const parsed = artikelUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: parsed.error.issues[0]?.message || 'Validasi artikel gagal.',
+          issues: parsed.error.issues,
+        },
+        { status: 400 }
+      );
+    }
+
+    const input = parsed.data;
     const updated = await updateCmsArticle(id, {
-      judul: typeof body.judul === 'string' ? body.judul : undefined,
-      kategori: typeof body.kategori === 'string' ? body.kategori : undefined,
-      tanggal: typeof body.tanggal === 'string' ? body.tanggal : undefined,
-      excerpt: typeof body.excerpt === 'string' ? body.excerpt : undefined,
-      image: typeof body.image === 'string' ? body.image : undefined,
-      content: typeof body.content === 'string' ? body.content : undefined,
-      penulis: typeof body.penulis === 'string' ? body.penulis : undefined,
-      author_role: typeof body.author_role === 'string' ? body.author_role : undefined,
-      author_avatar: typeof body.author_avatar === 'string' ? body.author_avatar : undefined,
-      tags: Array.isArray(body.tags) ? body.tags.map(String) : undefined,
-      status:
-        auth.role === 'writer'
-          ? 'Draft'
-          : body.status === 'Draft' || body.status === 'Published'
-            ? body.status
-            : undefined,
+      judul: input.judul,
+      kategori: input.kategori,
+      tanggal: input.tanggal,
+      excerpt: input.excerpt,
+      image: input.image,
+      content: input.content,
+      penulis: input.penulis,
+      author_role: input.author_role,
+      author_avatar: input.author_avatar,
+      tags: input.tags,
+      status: auth.role === 'writer' ? 'Draft' : input.status,
     });
 
     if (!updated) {

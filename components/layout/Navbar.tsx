@@ -49,12 +49,37 @@ const navLinks = [
 export interface NavbarProps {
   logoSrc?: string;
   schoolName?: string;
+  hiddenAnchors?: string[];
 }
 
 export const Navbar = ({
-  logoSrc = '/uploads/school-logo.png',
+  logoSrc = '',
   schoolName = 'SMP IT Thoriqul Jannah',
+  hiddenAnchors = [],
 }: NavbarProps) => {
+  const hiddenSet = new Set(hiddenAnchors);
+  const visibleNavLinks = navLinks
+    .map((link) => {
+      if (!link.children) return link;
+      const filteredChildren = link.children.filter((child) => !hiddenSet.has(child.href));
+      return {
+        ...link,
+        href: !hiddenSet.has(link.href) ? link.href : (filteredChildren[0]?.href ?? link.href),
+        children: filteredChildren,
+      };
+    })
+    .filter((link) => {
+      if (link.children) {
+        return link.children.length > 0 || !hiddenSet.has(link.href);
+      }
+      return !hiddenSet.has(link.href);
+    });
+  const brandMonogram = schoolName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'TJ';
   const navRef = useRef<HTMLElement>(null);
   const leadPanelRef = useRef<HTMLDivElement>(null);
   const leadBottomCapRef = useRef<HTMLDivElement>(null);
@@ -547,7 +572,11 @@ export const Navbar = ({
             onClick={(e) => handleNav(e, '/')}
             className="pointer-events-auto relative flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-full bg-white border border-ink/12 shadow-[0_8px_24px_rgba(9,18,41,0.08)] p-1.5 transition-transform duration-300 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4 cursor-pointer"
           >
-            <img src={logoSrc} alt={`Logo ${schoolName}`} className="w-full h-full object-contain" />
+            {logoSrc ? (
+              <img src={logoSrc} alt={`Logo ${schoolName}`} className="w-full h-full object-contain" />
+            ) : (
+              <span className="font-heading font-bold text-xs tracking-wider text-navy">{brandMonogram}</span>
+            )}
           </Link>
         </div>
 
@@ -559,7 +588,7 @@ export const Navbar = ({
             onMouseLeave={() => setActiveDropdown(null)}
             className={`pointer-events-auto flex items-center gap-1 h-[46px] px-2 rounded-full transition-[background-color,box-shadow] duration-500 ${navCapsuleClass}`}
           >
-            {navLinks.map((link) => {
+            {visibleNavLinks.map((link) => {
               const hasChildren = Boolean(link.children?.length);
               const isDropdownOpen = hasChildren && activeDropdown === link.label;
 
@@ -735,7 +764,11 @@ export const Navbar = ({
           <div className="relative flex items-center justify-center">
             <div className="pulse-ring absolute w-48 h-48 rounded-full border border-gold/50 opacity-0" />
             <div className="logo-medallion relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(5,11,28,0.55)] p-6">
-              <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
+              {logoSrc ? (
+                <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
+              ) : (
+                <span className="relative z-10 font-heading font-bold text-4xl tracking-widest text-navy">{brandMonogram}</span>
+              )}
             </div>
           </div>
         </div>
@@ -750,7 +783,7 @@ export const Navbar = ({
       >
         <IslamicPattern color="var(--gold)" opacity={0.09} />
         <nav aria-label="Navigasi seluler" className="flex flex-col items-center gap-6 w-full px-8 relative z-10 overflow-y-auto max-h-[85dvh] pt-16 pb-10">
-          {navLinks.map((link, i) => (
+          {visibleNavLinks.map((link, i) => (
             <div 
               key={link.label} 
               className="flex flex-col items-center gap-3 w-full relative"

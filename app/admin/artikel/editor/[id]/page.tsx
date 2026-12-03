@@ -115,7 +115,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
   };
 
   const convertToHtml = useCallback((raw: string): string => {
-    if (!raw) return '<p style="text-align: justify"><br></p>';
+    if (!raw) return '<p><br></p>';
     if (/<(p|div|h[1-6]|blockquote|ul|ol|figure|table)/i.test(raw)) {
       return raw;
     }
@@ -164,7 +164,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
 
-      return `<p style="text-align: justify">${formatted}</p>`;
+      return `<p>${formatted}</p>`;
     }).filter(Boolean).join('\n\n');
   }, []);
 
@@ -175,14 +175,8 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
     }
   };
 
-  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || e.metaKey) {
-      if (e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        document.execCommand('justifyFull', false);
-        handleEditorInput();
-      }
-    }
+  const handleEditorKeyDown = (_e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Reserved for future editor keyboard shortcuts.
   };
 
   const fetchAuth = useCallback(async () => {
@@ -243,6 +237,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
 
   useEffect(() => {
     let active = true;
+    isEditorInitialized.current = false;
     (async () => {
       if (!active) return;
       await fetchAuth();
@@ -250,11 +245,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
       if (!isNew) {
         await fetchArticle();
       } else if (contentEditableRef.current && !isEditorInitialized.current) {
-        if (!formData.content) {
-          contentEditableRef.current.innerHTML = '<p style="text-align: justify"><br></p>';
-        } else {
-          contentEditableRef.current.innerHTML = convertToHtml(formData.content);
-        }
+        contentEditableRef.current.innerHTML = '<p><br></p>';
         isEditorInitialized.current = true;
       }
     })();
@@ -262,7 +253,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
     return () => {
       active = false;
     };
-  }, [isNew, fetchAuth, fetchArticle, convertToHtml, formData.content]);
+  }, [id, isNew, fetchAuth, fetchArticle]);
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -483,8 +474,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
                 onInput={handleEditorInput}
                 onKeyDown={handleEditorKeyDown}
                 data-placeholder="Mulai menulis cerita Anda dengan tenang..."
-                className="w-full min-h-[600px] outline-none text-slate-800 text-lg sm:text-xl leading-[2] font-sans prose prose-slate max-w-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:pointer-events-none focus:outline-none"
-                style={{ textAlign: 'justify' }}
+                className="w-full min-h-[600px] outline-none text-slate-800 text-lg sm:text-xl leading-[2] font-sans prose prose-slate max-w-none text-left empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:pointer-events-none focus:outline-none"
               />
             ) : (
               <textarea
@@ -713,9 +703,8 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
                     suppressContentEditableWarning
                     onInput={handleEditorInput}
                     onKeyDown={handleEditorKeyDown}
-                    data-placeholder="Mulai menulis cerita Anda di sini... (Klik tombol Justify untuk rata kanan-kiri, Tebal, Miring, atau Sisipkan Foto)"
-                    className="w-full min-h-[550px] outline-none text-slate-800 text-base sm:text-lg leading-[1.85] font-sans prose prose-slate max-w-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:pointer-events-none focus:outline-none"
-                    style={{ textAlign: 'justify' }}
+                    data-placeholder="Mulai menulis cerita Anda di sini... (Tebal, Miring, Sub-Judul, atau Sisipkan Foto)"
+                    className="w-full min-h-[550px] outline-none text-slate-800 text-base sm:text-lg leading-[1.85] font-sans prose prose-slate max-w-none text-left empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:pointer-events-none focus:outline-none"
                   />
                 ) : (
                   <textarea
@@ -780,8 +769,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
                       onInput={handleEditorInput}
                       onKeyDown={handleEditorKeyDown}
                       data-placeholder="Tulis konten artikel di sini..."
-                      className="w-full min-h-[450px] outline-none text-slate-800 text-base leading-[1.8] font-sans prose prose-slate max-w-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:pointer-events-none focus:outline-none"
-                      style={{ textAlign: 'justify' }}
+                      className="w-full min-h-[450px] outline-none text-slate-800 text-base leading-[1.8] font-sans prose prose-slate max-w-none text-left empty:before:content-[attr(data-placeholder)] empty:before:text-slate-300 empty:before:pointer-events-none focus:outline-none"
                     />
                   ) : (
                     <textarea

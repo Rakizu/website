@@ -16,3 +16,6 @@ For all work touching `/admin`, `/api/artikel`, `/api/guru`, `/api/ekskul`, `/ap
 
 ## Public & Editorial Frontend Canonical Contract
 For all work touching `/`, `/artikel/*`, `app/layout.tsx`, `app/globals.css`, `components/layout/`, `components/sections/`, `components/artikel/`, or `components/ui/`, read [PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md](PUBLIC_EDITORIAL_CANONICAL_CONTRACT.md) first and enforce the Gate/Hero hydration contract, two-phase image-synced wave curtain, single-paper modular article shell, 60fps guardrails, and zero-orphan antislop standards.
+
+## Domain, Subdomain 1 Pintu, & SSO Cookie Canonical Contract
+For all work touching host routing (`proxy.ts`), `lib/site-urls.ts`, `lib/supabase/server.ts`, `lib/supabase/browser.ts`, `app/(publik)/layout.tsx`, `spmb.smpit-thoriquljannah.sch.id`, cross-subdomain cookies, or the SPMB Mode Persiapan release toggle, read [DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md](DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md) first and preserve the single-project SSO and route group isolation contracts.

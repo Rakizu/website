@@ -21,7 +21,8 @@ export async function PUT(request: Request) {
   try {
     const auth = await requireSessionRole(
       ['publisher'],
-      'Hanya akun Publisher (Admin) yang dapat mengubah Visi & Misi, Kurikulum, dan Kontak SPMB.'
+      'Hanya akun Publisher (Admin) yang dapat mengubah Visi & Misi, Kurikulum, dan Kontak SPMB.',
+      request
     );
     if (!auth.ok) return auth.response;
 
@@ -49,6 +50,7 @@ export async function PUT(request: Request) {
     const updated = await updateKontenData(parsed.data, auth.userId);
     revalidatePath('/');
     revalidatePath('/', 'layout');
+    revalidatePath('/artikel', 'layout');
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
   } catch (error) {

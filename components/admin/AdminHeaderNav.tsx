@@ -21,17 +21,28 @@ export function AdminHeaderNav({
     >
       {navItems.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const navClass = `shrink-0 min-h-[44px] inline-flex items-center px-3.5 md:px-4 rounded-full text-xs font-bold tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 ${
+          isActive
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+        }`;
+
+        // Use top-level navigation for Portal SPMB so cross-subdomain redirects avoid RSC CORS fetches.
+        if (item.href === '/spmb/panitia') {
+          return (
+            <a key={item.href} href={item.href} className={navClass}>
+              {item.label}
+            </a>
+          );
+        }
+
         return (
           <Link
             key={item.href}
             href={item.href}
             prefetch={false}
             aria-current={isActive ? 'page' : undefined}
-            className={`shrink-0 min-h-[44px] inline-flex items-center px-3.5 md:px-4 rounded-full text-xs font-bold tracking-wide transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 ${
-              isActive
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-            }`}
+            className={navClass}
           >
             {item.label}
           </Link>

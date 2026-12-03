@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { safeImageSrcSchema } from '@/lib/validators/identitas';
+import { optionalImageSrcSchema } from '@/lib/validators/identitas';
 
 export const visiMisiSchema = z.object({
   eyebrow: z
@@ -21,11 +21,10 @@ export const visiMisiSchema = z.object({
     .trim()
     .min(10, 'Deskripsi Visi & Misi minimal 10 karakter')
     .max(600, 'Deskripsi maksimal 600 karakter'),
-  image: safeImageSrcSchema,
+  image: optionalImageSrcSchema,
   imageAlt: z
     .string()
     .trim()
-    .min(4, 'Teks alternatif gambar minimal 4 karakter')
     .max(180, 'Teks alternatif maksimal 180 karakter'),
 });
 
@@ -53,7 +52,10 @@ export const spmbConfigSchema = z.object({
   whatsapp: z
     .string()
     .trim()
-    .regex(/^\d{9,15}$/, 'Nomor WhatsApp harus berupa 9 sampai 15 digit angka (mis. 62853...)'),
+    .refine(
+      (v) => v === '' || /^\d{9,15}$/.test(v),
+      'Nomor WhatsApp harus kosong atau 9 sampai 15 digit angka (mis. 62853...)'
+    ),
   emailKontak: z
     .string()
     .trim()
@@ -61,14 +63,88 @@ export const spmbConfigSchema = z.object({
     .max(120),
 });
 
+export const sectionCopySchema = z.object({
+  guru: z.object({
+    eyebrow: z.string().trim().min(2, 'Eyebrow pendidik minimal 2 karakter').max(40),
+    judul: z.string().trim().min(2, 'Judul pendidik minimal 2 karakter').max(100),
+  }),
+  fasilitas: z.object({
+    judul: z.string().trim().min(2, 'Judul fasilitas minimal 2 karakter').max(80),
+    deskripsi: z.string().trim().min(5, 'Deskripsi fasilitas minimal 5 karakter').max(200),
+  }),
+  ekskulAkademik: z.object({
+    eyebrow: z.string().trim().min(2, 'Eyebrow ekskul akademik minimal 2 karakter').max(40),
+    judul: z.string().trim().min(2, 'Judul ekskul akademik minimal 2 karakter').max(80),
+  }),
+  ekskulNonAkademik: z.object({
+    eyebrow: z.string().trim().min(2, 'Eyebrow ekskul non-akademik minimal 2 karakter').max(50),
+    watermark: z.string().trim().min(2, 'Watermark minimal 2 karakter').max(40),
+    buttonLabel: z.string().trim().min(2, 'Label tombol minimal 2 karakter').max(40),
+    gallerySubtitle: z.string().trim().min(2, 'Subjudul galeri minimal 2 karakter').max(120),
+  }),
+  prestasi: z.object({
+    coverTitle: z.string().trim().min(2, 'Judul sampul minimal 2 karakter').max(60),
+    arabicTitle: z.string().trim().min(2, 'Judul Arab minimal 2 karakter').max(60),
+    subtitle: z.string().trim().min(2, 'Subjudul prestasi minimal 2 karakter').max(80),
+    closingQuote: z.string().trim().min(2, 'Kutipan penutup minimal 2 karakter').max(200),
+    closingSubtitle: z.string().trim().min(2, 'Subjudul penutup minimal 2 karakter').max(80),
+  }),
+  artikel: z.object({
+    judul: z.string().trim().min(2, 'Judul artikel minimal 2 karakter').max(80),
+    ctaLabel: z.string().trim().min(2, 'Label tombol artikel minimal 2 karakter').max(50),
+  }),
+});
+
+const optionalHttpsUrlSchema = z
+  .string()
+  .trim()
+  .max(240, 'URL terlalu panjang')
+  .refine(
+    (val) => {
+      if (!val) return true;
+      try {
+        const u = new URL(val);
+        return u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'URL media sosial harus diawali https://' }
+  )
+  .default('');
+
+export const footerConfigSchema = z.object({
+  bigHeadline: z.string().trim().min(2, 'Tajuk besar footer minimal 2 karakter').max(40),
+  taglineSuffix: z.string().trim().max(160).default(''),
+  whatsapp: z
+    .string()
+    .trim()
+    .refine((val) => !val || /^\d{9,15}$/.test(val), {
+      message: 'Nomor WhatsApp footer harus 9 sampai 15 digit angka atau dikosongkan',
+    })
+    .default(''),
+  instagramUrl: optionalHttpsUrlSchema,
+  youtubeUrl: optionalHttpsUrlSchema,
+  facebookUrl: optionalHttpsUrlSchema,
+  tiktokUrl: optionalHttpsUrlSchema,
+  copyrightText: z.string().trim().max(120).default(''),
+});
+
 export const kontenPayloadSchema = z.object({
   visiMisi: visiMisiSchema,
   kurikulum: kurikulumConfigSchema,
   spmbConfig: spmbConfigSchema,
+  sectionCopy: sectionCopySchema.optional(),
+  footerConfig: footerConfigSchema.optional(),
 });
 
 export type VisiMisiCms = z.infer<typeof visiMisiSchema>;
 export type KurikulumSesiCms = z.infer<typeof kurikulumSesiSchema>;
 export type KurikulumConfigCms = z.infer<typeof kurikulumConfigSchema>;
 export type SpmbConfigCms = z.infer<typeof spmbConfigSchema>;
-export type KontenPayload = z.infer<typeof kontenPayloadSchema>;
+export type SectionCopyCms = z.infer<typeof sectionCopySchema>;
+export type FooterConfigCms = z.infer<typeof footerConfigSchema>;
+export type KontenPayload = z.infer<typeof kontenPayloadSchema> & {
+  sectionCopy: SectionCopyCms;
+  footerConfig: FooterConfigCms;
+};

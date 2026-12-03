@@ -1,14 +1,27 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut, RefreshCw } from 'lucide-react';
+import {
+  Archive,
+  CalendarClock,
+  ClipboardCheck,
+  FileSpreadsheet,
+  HelpCircle,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { OnboardingTour, type OnboardingSlide } from '@/components/onboarding/OnboardingTour';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { ROLE_LABELS } from '@/lib/spmb/constants';
 import {
   SPMB_SECONDARY_BTN_CLASS,
   SPMB_SELECT_CLASS,
 } from '@/components/spmb/SpmbUi';
+import { useSpmbPortalUrls } from '@/components/spmb/SpmbPortalShell';
 import type {
   PanitiaActor,
   PanitiaListItem,
@@ -41,6 +54,7 @@ const TABS: Array<{ key: PanitiaTabKey; label: string; roles: Array<PanitiaActor
 
 export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaActor }) {
   const router = useRouter();
+  const { spmbHref } = useSpmbPortalUrls();
   const [activeTab, setActiveTab] = useState<PanitiaTabKey>(
     initialActor.role === 'BENDAHARA' ? 'treasurer' : 'registrants'
   );
@@ -54,6 +68,127 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<PanitiaListResponse | null>(null);
   const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
+  const [tourSignal, setTourSignal] = useState(0);
+
+  const panitiaSlides: OnboardingSlide[] = useMemo(() => {
+    if (initialActor.role === 'BENDAHARA') {
+      return [
+        {
+          id: 'bendahara-welcome',
+          eyebrow: 'Loket Bendahara SPMB',
+          title: `Selamat Datang, ${initialActor.profile.full_name}`,
+          description:
+            'Panel ini membantu Anda memeriksa bukti transfer maupun pelunasan tunai calon siswa secara akurat dan tercatat di log audit.',
+          illustration: <Wallet className="w-9 h-9 text-[#0B1E4D]" />,
+        },
+        {
+          id: 'bendahara-verify',
+          eyebrow: 'Verifikasi Pembayaran',
+          title: 'Cocokkan Nominal & Bukti Bayar',
+          description:
+            'Gunakan tab Loket Bendahara untuk memeriksa foto bukti transfer, nominal unik, atau catatan penerimaan tunai sebelum mengesahkan status Lunas.',
+          illustration: <ClipboardCheck className="w-9 h-9 text-[#065F46]" />,
+        },
+        {
+          id: 'bendahara-audit',
+          eyebrow: 'Rekap & Jejak Audit',
+          title: 'Pantau Riwayat Pengesahan',
+          description:
+            'Setiap perubahan status pembayaran otomatis terekam di menu Dapodik, Tim & Audit. Tekan tombol Tur Panduan kapan saja untuk mengulang pengenalan ini.',
+          illustration: <ShieldCheck className="w-9 h-9 text-[#8c6419]" />,
+        },
+      ];
+    }
+
+    if (initialActor.role === 'PELAYANAN') {
+      return [
+        {
+          id: 'pelayanan-welcome',
+          eyebrow: 'Loket Pelayanan SPMB',
+          title: `Selamat Datang, ${initialActor.profile.full_name}`,
+          description:
+            'Kelola pemeriksaan berkas pendaftar, pembaruan status verifikasi, dan bantuan bagi orang tua dari satu konsol terpadu.',
+          illustration: <Users className="w-9 h-9 text-[#0B1E4D]" />,
+        },
+        {
+          id: 'pelayanan-list',
+          eyebrow: 'Pencarian & Filter Cepat',
+          title: 'Temukan Pendaftar Berdasarkan Gelombang',
+          description:
+            'Saring daftar peserta berdasarkan nomor pendaftaran, nama siswa, gelombang, status berkas, atau status pembayaran dari tab Pendaftar & Berkas.',
+          illustration: <ClipboardCheck className="w-9 h-9 text-[#065F46]" />,
+        },
+        {
+          id: 'pelayanan-notes',
+          eyebrow: 'Pemeriksaan Berkas',
+          title: 'Catat Revisi dengan Jelas',
+          description:
+            'Buka detail pendaftar untuk mengecek KK, Akta, NISN, dan foto. Tambahkan catatan panitia bila wali siswa perlu melengkapi dokumen lewat Cek Status.',
+          illustration: <HelpCircle className="w-9 h-9 text-[#8c6419]" />,
+        },
+        {
+          id: 'pelayanan-schools',
+          eyebrow: 'Sekolah Asal & Ekspor',
+          title: 'Kelola Referensi SD/MI dan Data Dapodik',
+          description:
+            'Perbarui daftar sekolah asal di tab Referensi Sekolah Asal dan unduh data peserta dari tab Dapodik, Tim & Audit.',
+          illustration: <FileSpreadsheet className="w-9 h-9 text-[#0B1E4D]" />,
+        },
+      ];
+    }
+
+    return [
+      {
+        id: 'admin-welcome',
+        eyebrow: 'Admin Utama SPMB',
+        title: `Selamat Datang, ${initialActor.profile.full_name}`,
+        description:
+          'Konsol ini menjadi pusat kendali penerimaan siswa baru, terhubung langsung ke panel pendaftaran beranda publik.',
+        illustration: <ShieldCheck className="w-9 h-9 text-[#0B1E4D]" />,
+      },
+      {
+        id: 'admin-files',
+        eyebrow: 'Loket Pendaftar & Berkas',
+        title: 'Verifikasi Berkas & Status Penerimaan',
+        description:
+          'Tinjau kelengkapan data calon siswa, sahkan kelulusan administrasi, atau beri catatan perbaikan berkas pada setiap pendaftar.',
+        illustration: <ClipboardCheck className="w-9 h-9 text-[#065F46]" />,
+      },
+      {
+        id: 'admin-treasurer',
+        eyebrow: 'Loket Bendahara',
+        title: 'Validasi Transfer & Pembayaran Tunai',
+        description:
+          'Cocokkan bukti transfer yang diunggah orang tua atau konfirmasi pelunasan tunai di sekretariat dari tab Loket Bendahara.',
+        illustration: <Wallet className="w-9 h-9 text-[#8c6419]" />,
+      },
+      {
+        id: 'admin-waves',
+        eyebrow: 'Gelombang & Pengaturan',
+        title: 'Buka Gelombang Langsung Terbaca di Beranda',
+        description:
+          'Atur gelombang aktif, kuota, dan nomor WhatsApp pelayanan di tab Gelombang & Pengaturan. Perubahan otomatis tampil pada kartu pendaftaran di halaman utama.',
+        illustration: <CalendarClock className="w-9 h-9 text-[#0B1E4D]" />,
+      },
+      {
+        id: 'admin-export-rollover',
+        eyebrow: 'Dapodik, Tim & Tutup Buku',
+        title: 'Kelola Panitia, Ekspor, dan Arsip Tahunan',
+        description:
+          'Ekspor data peserta untuk Dapodik, kelola akses staf panitia, pantau log audit, atau tutup buku tahun ajaran saat periode penerimaan berakhir.',
+        illustration: <Archive className="w-9 h-9 text-[#0B1E4D]" />,
+      },
+    ];
+  }, [initialActor.role, initialActor.profile.full_name]);
+
+  const handleReplayTour = () => {
+    try {
+      window.localStorage.removeItem(`tj_onboarding_v1:spmb:${initialActor.userId}`);
+    } catch {
+      // Abaikan jika localStorage dibatasi.
+    }
+    setTourSignal((prev) => prev + 1);
+  };
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -69,7 +204,7 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
 
       const res = await fetch(`/api/spmb/panitia/list?${qs.toString()}`);
       if (res.status === 401 || res.status === 403) {
-        router.replace('/spmb/panitia/login');
+        router.replace(spmbHref('/panitia/login'));
         return;
       }
       const json = (await res.json()) as PanitiaListResponse & { message?: string };
@@ -85,7 +220,7 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
     } finally {
       setLoading(false);
     }
-  }, [yearId, waveFilter, regFilter, payFilter, searchTerm, activeTab, router]);
+  }, [yearId, waveFilter, regFilter, payFilter, searchTerm, activeTab, router, spmbHref]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -97,7 +232,7 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
   const handleLogout = async () => {
     const supabase = getSupabaseBrowserClient();
     await supabase.auth.signOut();
-    router.replace('/spmb/panitia/login');
+    router.replace(spmbHref('/panitia/login'));
     router.refresh();
   };
 
@@ -131,6 +266,11 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
           <h1 className="font-heading font-bold text-2xl text-[#0B1E4D]">
             Konsol Tata Kelola SPMB ({initialActor.profile.full_name})
           </h1>
+          {data?.selectedYear?.school_settings.mode_persiapan ? (
+            <div className="inline-flex items-center px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#78350F]/25 text-xs font-heading font-bold text-[#78350F] mt-1">
+              Mode Persiapan Aktif: Portal Terkunci bagi Publik
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -148,6 +288,16 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
               ))}
             </select>
           ) : null}
+
+          <button
+            type="button"
+            onClick={handleReplayTour}
+            className={SPMB_SECONDARY_BTN_CLASS}
+            aria-label="Putar ulang panduan panitia"
+          >
+            <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Tur Panduan</span>
+          </button>
 
           <button
             type="button"
@@ -311,6 +461,14 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
           onUpdated={loadList}
         />
       ) : null}
+
+      <OnboardingTour
+        storageKey={`tj_onboarding_v1:spmb:${initialActor.userId}`}
+        slides={panitiaSlides}
+        theme="spmb"
+        finishLabel="Mulai Kelola"
+        openSignal={tourSignal}
+      />
     </div>
   );
 }

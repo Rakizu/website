@@ -11,6 +11,7 @@ export default function AdminEkskulEditor() {
   const isNew = id === 'new';
 
   const [isLoading, setIsLoading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     nama: '',
     kategori: 'Non-Akademik',
@@ -20,6 +21,7 @@ export default function AdminEkskulEditor() {
   });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mainFileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchEkskul = useCallback(async () => {
     setIsLoading(true);
@@ -75,47 +77,84 @@ export default function AdminEkskulEditor() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
     setIsLoading(true);
-    
+    setUploadError(null);
+
     try {
       const files = Array.from(e.target.files);
       const newUrls: string[] = [];
 
-      // Loop through selected files
       for (const file of files) {
         const data = new FormData();
         data.append('file', file);
         data.append('domain', 'ekskul');
         data.append('entitySlug', formData.nama || id || 'ekskul');
-        
+
         const res = await fetch('/api/upload', {
           method: 'POST',
           body: data,
         });
-        
-        const json = await res.json();
-        if (json.success) {
+
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && json.url) {
           newUrls.push(json.url);
+        } else {
+          setUploadError(json?.message || `Gagal mengunggah ${file.name}`);
         }
       }
 
-      setFormData(prev => {
-        const updatedGallery = [...prev.galleryImages, ...newUrls];
-        // If there's no main image yet, set the first uploaded one as main automatically
-        const newMain = prev.mainImage === '' && updatedGallery.length > 0 ? updatedGallery[0] : prev.mainImage;
-        return {
-          ...prev,
-          galleryImages: updatedGallery,
-          mainImage: newMain
-        };
-      });
+      if (newUrls.length > 0) {
+        setFormData(prev => {
+          const updatedGallery = [...prev.galleryImages, ...newUrls];
+          const newMain = prev.mainImage === '' && updatedGallery.length > 0 ? updatedGallery[0] : prev.mainImage;
+          return {
+            ...prev,
+            galleryImages: updatedGallery,
+            mainImage: newMain
+          };
+        });
+      }
 
     } catch (error) {
       console.error(error);
-      alert('Gagal mengunggah gambar');
+      setUploadError('Gagal mengunggah gambar.');
     } finally {
       setIsLoading(false);
-      // Reset input
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleMainFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    setIsLoading(true);
+    setUploadError(null);
+    try {
+      const file = e.target.files[0];
+      const data = new FormData();
+      data.append('file', file);
+      data.append('domain', 'ekskul');
+      data.append('entitySlug', formData.nama || id || 'ekskul');
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: data,
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.url) {
+        setFormData(prev => ({
+          ...prev,
+          mainImage: json.url,
+          galleryImages: prev.galleryImages.includes(json.url)
+            ? prev.galleryImages
+            : [json.url, ...prev.galleryImages],
+        }));
+      } else {
+        setUploadError(json?.message || 'Gagal mengunggah foto sampul.');
+      }
+    } catch {
+      setUploadError('Gagal mengunggah foto sampul.');
+    } finally {
+      setIsLoading(false);
+      if (mainFileInputRef.current) mainFileInputRef.current.value = '';
     }
   };
 
@@ -239,6 +278,53 @@ export default function AdminEkskulEditor() {
                 type="file" multiple accept="image/*" className="hidden"
                 ref={fileInputRef} onChange={handleFileUpload}
               />
+            </div>
+
+            {uploadError && (
+              <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">
+                {uploadError}
+              </div>
+            )}
+
+            <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">Foto Sampul Utama</h3>
+                  <p className="text-xs text-slate-500">Ditampilkan pada kartu utama di halaman beranda.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => mainFileInputRef.current?.click()}
+                    className="min-h-[40px] px-4 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    {formData.mainImage ? 'Ganti Sampul' : 'Upload Sampul'}
+                  </button>
+                  {formData.mainImage && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, mainImage: '' }))}
+                      className="min-h-[40px] px-3 py-1.5 rounded-full bg-white border border-red-200 text-xs font-bold text-red-700 hover:bg-red-50 cursor-pointer"
+                    >
+                      Hapus Sampul
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  ref={mainFileInputRef}
+                  onChange={handleMainFileUpload}
+                />
+              </div>
+              {formData.mainImage ? (
+                <div className="relative h-44 w-full sm:w-80 rounded-xl overflow-hidden border border-slate-200 bg-white">
+                  <Image src={formData.mainImage} alt={formData.nama || 'Sampul ekskul'} fill className="object-cover" />
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">Belum ada foto sampul yang dipilih.</p>
+              )}
             </div>
 
             {formData.galleryImages.length === 0 ? (

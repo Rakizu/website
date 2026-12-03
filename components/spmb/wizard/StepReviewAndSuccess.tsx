@@ -28,6 +28,7 @@ import {
   triggerBlobDownload,
 } from '@/components/spmb/SpmbUi';
 import { SpmbQrSvg } from '@/components/spmb/SpmbQrSvg';
+import { useSpmbPortalUrls } from '@/components/spmb/SpmbPortalShell';
 import type { SpmbWizardFormState } from '@/components/spmb/wizard/types';
 
 export function StepReviewAndDeclaration({
@@ -210,6 +211,7 @@ export function SpmbSubmissionSuccessCard({
   }) => Promise<void>;
   onRegisterAnother: () => void;
 }) {
+  const { spmbHref } = useSpmbPortalUrls();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfFeedback, setPdfFeedback] = useState<string | null>(null);
   const [retryingKind, setRetryingKind] = useState<string | null>(null);
@@ -217,10 +219,9 @@ export function SpmbSubmissionSuccessCard({
   const r = bundle.registrant;
   const regBadge = getRegistrationStatusMeta(r.registration_status);
   const payBadge = getPaymentStatusMeta(r.payment_status);
+  const verifyPath = spmbHref(`/verifikasi?scan=${encodeURIComponent(r.qr_verify_token)}`);
   const qrUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/spmb/verifikasi?scan=${encodeURIComponent(r.qr_verify_token)}`
-      : `/spmb/verifikasi?scan=${encodeURIComponent(r.qr_verify_token)}`;
+    typeof window !== 'undefined' ? `${window.location.origin}${verifyPath}` : verifyPath;
 
   const handleDownloadPdf = async () => {
     setDownloadingPdf(true);
@@ -323,7 +324,7 @@ export function SpmbSubmissionSuccessCard({
           </button>
 
           <Link
-            href={`/spmb/cek-status?no=${encodeURIComponent(r.registration_no)}`}
+            href={spmbHref(`/cek-status?no=${encodeURIComponent(r.registration_no)}`)}
             className={SPMB_GOLD_BTN_CLASS}
           >
             <span>Lanjutkan Upload Berkas &amp; Cek Status</span>

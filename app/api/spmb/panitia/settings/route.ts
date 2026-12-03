@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { requireCommitteeSession } from '@/lib/spmb/auth';
@@ -25,6 +26,8 @@ const settingsPatchSchema = z.object({
     nominal_pendaftaran: z.coerce.number().int().min(0).max(100_000_000).optional(),
     izinkan_bayar_tunai_sekolah: z.boolean().optional(),
     opsi_tunai_sekolah: z.array(z.string().trim().min(3).max(200)).optional(),
+    mode_persiapan: z.boolean().optional(),
+    pesan_persiapan: z.string().trim().max(400).optional(),
     wa_pelayanan: z
       .array(
         z.object({
@@ -121,6 +124,8 @@ export async function PATCH(request: NextRequest) {
       ip_hash: computeRequestIpHash(request),
     });
 
+    revalidatePath('/');
+    revalidatePath('/spmb', 'layout');
     return NextResponse.json({ ok: true, school_settings: merged });
   } catch (err) {
     console.error('[spmb/panitia/settings] PATCH error:', err);

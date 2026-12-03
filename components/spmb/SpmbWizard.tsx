@@ -2,7 +2,17 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, MessageCircle, Send } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  HelpCircle,
+  MessageCircle,
+  Send,
+} from 'lucide-react';
+import { OnboardingTour, type OnboardingSlide } from '@/components/onboarding/OnboardingTour';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import type { SpmbBootstrapData, SpmbRegistrantBundle } from '@/lib/spmb/constants';
 import type { SpmbDocKey } from '@/lib/spmb/storage';
@@ -11,6 +21,7 @@ import {
   SPMB_SECONDARY_BTN_CLASS,
   executeSignedSpmbUpload,
 } from '@/components/spmb/SpmbUi';
+import { useSpmbPortalUrls } from '@/components/spmb/SpmbPortalShell';
 import {
   buildCombinedCashNote,
   createInitialWizardState,
@@ -44,6 +55,7 @@ export function SpmbWizard({
   prefill: { nama?: string; ortu?: string; wa?: string };
 }) {
   const formTopRef = useRef<HTMLDivElement>(null);
+  const { spmbHref } = useSpmbPortalUrls();
   const { activeYear, waves, initialSchools } = initialBootstrap;
   const settings = activeYear.school_settings;
   const openWaves = useMemo(() => waves.filter((w) => w.status === 'BUKA'), [waves]);
@@ -74,6 +86,46 @@ export function SpmbWizard({
   const [failedUploads, setFailedUploads] = useState<
     Array<{ label: string; kind: 'BUKTI_TRANSFER' | SpmbDocKey; file: File; error: string }>
   >([]);
+  const [tourSignal, setTourSignal] = useState(0);
+
+  const parentSlides: OnboardingSlide[] = useMemo(
+    () => [
+      {
+        id: 'parent-prep',
+        eyebrow: 'Langkah Awal Orang Tua',
+        title: 'Siapkan Data Diri & Berkas Utama',
+        description:
+          'Siapkan data calon siswa, data orang tua atau wali, serta nama sekolah asal. Foto Kartu Keluarga, Akta, atau bukti bayar bisa langsung diunggah atau disusulkan nanti.',
+        illustration: <FileText className="w-9 h-9 text-[#0B1E4D]" />,
+      },
+      {
+        id: 'parent-steps',
+        eyebrow: 'Formulir 6 Langkah',
+        title: 'Isi Bertahap & Pilih Cara Bayar',
+        description:
+          'Pilih gelombang aktif, lengkapi setiap tahap formulir dengan tenang, lalu pilih pembayaran transfer atau tunai di sekretariat sekolah.',
+        illustration: <ClipboardList className="w-9 h-9 text-[#8c6419]" />,
+      },
+      {
+        id: 'parent-status',
+        eyebrow: 'Pantau Verifikasi',
+        title: 'Simpan Nomor Pendaftaran Resmi',
+        description:
+          'Setelah formulir terkirim, simpan nomor pendaftaran Anda untuk memantau hasil pemeriksaan berkas dan pengesahan pembayaran di halaman Cek Status.',
+        illustration: <CheckCircle2 className="w-9 h-9 text-[#065F46]" />,
+      },
+    ],
+    []
+  );
+
+  const handleReplayParentTour = () => {
+    try {
+      window.localStorage.removeItem('tj_onboarding_v1:spmb-parent');
+    } catch {
+      // Abaikan jika localStorage dibatasi.
+    }
+    setTourSignal((prev) => prev + 1);
+  };
 
   const scrollToFormTop = () => {
     formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -366,12 +418,24 @@ export function SpmbWizard({
               berkas dapat disusulkan lewat Cek Status.
             </p>
           </div>
-          <Link
-            href="/spmb/cek-status"
-            className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-[#e3c179]"
-          >
-            Cek Status &amp; Unggah Berkas
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {!submittedBundle ? (
+              <button
+                type="button"
+                onClick={handleReplayParentTour}
+                className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#e3c179]"
+              >
+                <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Panduan Singkat</span>
+              </button>
+            ) : null}
+            <Link
+              href={spmbHref('/cek-status')}
+              className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center shrink-0 focus-visible:outline-2 focus-visible:outline-[#e3c179]"
+            >
+              Cek Status &amp; Unggah Berkas
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -400,7 +464,7 @@ export function SpmbWizard({
                   <span>Hubungi {wa.nama}</span>
                 </a>
               ))}
-              <Link href="/spmb/cek-status" className={SPMB_SECONDARY_BTN_CLASS}>
+              <Link href={spmbHref('/cek-status')} className={SPMB_SECONDARY_BTN_CLASS}>
                 Buka Cek Status
               </Link>
             </div>
@@ -584,6 +648,16 @@ export function SpmbWizard({
           </div>
         )}
       </div>
+
+      {!submittedBundle ? (
+        <OnboardingTour
+          storageKey="tj_onboarding_v1:spmb-parent"
+          slides={parentSlides}
+          theme="spmb"
+          finishLabel="Mulai Daftar"
+          openSignal={tourSignal}
+        />
+      ) : null}
     </div>
   );
 }

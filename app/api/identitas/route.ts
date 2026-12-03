@@ -21,7 +21,8 @@ export async function PUT(request: Request) {
   try {
     const auth = await requireSessionRole(
       ['publisher'],
-      'Hanya akun Publisher (Admin) yang dapat mengubah identitas dan visual halaman utama.'
+      'Hanya akun Publisher (Admin) yang dapat mengubah identitas dan visual halaman utama.',
+      request
     );
     if (!auth.ok) return auth.response;
 
@@ -49,6 +50,7 @@ export async function PUT(request: Request) {
     const updated = await updateIdentitasData(parsed.data, auth.userId);
     revalidatePath('/');
     revalidatePath('/', 'layout');
+    revalidatePath('/artikel', 'layout');
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
   } catch (error) {

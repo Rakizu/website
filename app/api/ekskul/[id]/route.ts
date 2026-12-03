@@ -6,6 +6,7 @@ import {
   getCmsExtracurricularById,
   updateCmsExtracurricular,
 } from '@/lib/cms/repository';
+import { ekskulUpdateSchema } from '@/lib/validators/collections';
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -15,31 +16,35 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       return NextResponse.json({ success: false, message: 'Data tidak ditemukan' }, { status: 404 });
     }
     return NextResponse.json({ success: true, data: item }, { status: 200 });
-  } catch {
-    return NextResponse.json({ success: false, message: 'Gagal mengambil data' }, { status: 500 });
+  } catch (error) {
+    console.error('Error reading ekskul detail:', error);
+    return NextResponse.json({ success: false, message: 'Gagal mengambil data ekskul' }, { status: 500 });
   }
 }
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireSessionRole(['publisher']);
+    const auth = await requireSessionRole(
+      ['publisher'],
+      'Hanya akun Publisher (Admin) yang dapat mengubah program ekstrakurikuler.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
     const { id } = await context.params;
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body) {
-      return NextResponse.json({ success: false, message: 'Payload tidak valid' }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    const parsed = ekskulUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: parsed.error.issues[0]?.message || 'Payload tidak valid.' },
+        { status: 400 }
+      );
     }
 
+    const patch = parsed.data;
     const updated = await updateCmsExtracurricular(id, {
-      nama: typeof body.nama === 'string' ? body.nama.trim() : undefined,
-      deskripsi: typeof body.deskripsi === 'string' ? body.deskripsi.trim() : undefined,
-      kategori:
-        body.kategori === 'Akademik' || body.kategori === 'Non-Akademik'
-          ? body.kategori
-          : undefined,
-      mainImage: typeof body.mainImage === 'string' ? body.mainImage.trim() : undefined,
-      galleryImages: Array.isArray(body.galleryImages) ? body.galleryImages.map(String) : undefined,
+      ...patch,
+      galleryImages: patch.galleryImages ? patch.galleryImages.filter(Boolean) : undefined,
     });
 
     if (!updated) {
@@ -47,15 +52,24 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     }
 
     revalidatePath('/');
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
-  } catch {
-    return NextResponse.json({ success: false, message: 'Gagal update data' }, { status: 500 });
+  } catch (error) {
+    console.error('Error updating ekskul:', error);
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal memperbarui data' },
+      { status: 500 }
+    );
   }
 }
 
-export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireSessionRole(['publisher']);
+    const auth = await requireSessionRole(
+      ['publisher'],
+      'Hanya akun Publisher (Admin) yang dapat menghapus program ekstrakurikuler.',
+      request
+    );
     if (!auth.ok) return auth.response;
 
     const { id } = await context.params;
@@ -65,8 +79,13 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     }
 
     revalidatePath('/');
+    revalidatePath('/', 'layout');
     return NextResponse.json({ success: true, message: 'Data berhasil dihapus' }, { status: 200 });
-  } catch {
-    return NextResponse.json({ success: false, message: 'Gagal menghapus data' }, { status: 500 });
+  } catch (error) {
+    console.error('Error deleting ekskul:', error);
+    return NextResponse.json(
+      { success: false, message: error instanceof Error ? error.message : 'Gagal menghapus data' },
+      { status: 500 }
+    );
   }
 }

@@ -26,6 +26,8 @@ export const safeImageSrcSchema = z
     { message: 'Gunakan gambar unggahan Cloudinary/CMS (/uploads/...) atau URL https yang valid' }
   );
 
+export const optionalImageSrcSchema = safeImageSrcSchema.or(z.literal(''));
+
 export const targetLulusanItemSchema = z.object({
   id: z.enum(PILLAR_IDS),
   judul: z.string().trim().min(2, 'Judul pilar minimal 2 karakter').max(40, 'Judul pilar maksimal 40 karakter'),

@@ -2,6 +2,12 @@
 
 import type { SpmbDocKey } from '@/lib/spmb/storage';
 import {
+  getRootDomain,
+  isCanonicalMainHost,
+  isSpmbHost,
+  isSubdomainRoutingEnabled,
+} from '@/lib/site-urls';
+import {
   SPMB_DAPODIK_REFS,
   type SpmbRegistrantBundle,
 } from '@/lib/spmb/constants';
@@ -60,7 +66,21 @@ export async function generateSpmbF4Pdf(
   const resolvedOrigin =
     originUrl ||
     (typeof window !== 'undefined' ? window.location.origin : `https://${s.website || 'smpit-thoriquljannah.sch.id'}`);
-  const qrVerifyUrl = `${resolvedOrigin}/spmb/verifikasi?scan=${encodeURIComponent(r.qr_verify_token)}`;
+
+  let qrBaseUrl: string;
+  try {
+    const parsedOrigin = new URL(resolvedOrigin);
+    if (isSpmbHost(parsedOrigin.host)) {
+      qrBaseUrl = `${parsedOrigin.origin}/verifikasi`;
+    } else if (isCanonicalMainHost(parsedOrigin.host) && isSubdomainRoutingEnabled()) {
+      qrBaseUrl = `https://spmb.${getRootDomain()}/verifikasi`;
+    } else {
+      qrBaseUrl = `${parsedOrigin.origin}/spmb/verifikasi`;
+    }
+  } catch {
+    qrBaseUrl = `${resolvedOrigin}/spmb/verifikasi`;
+  }
+  const qrVerifyUrl = `${qrBaseUrl}?scan=${encodeURIComponent(r.qr_verify_token)}`;
 
   const doc = new jsPDF({
     orientation: 'portrait',
