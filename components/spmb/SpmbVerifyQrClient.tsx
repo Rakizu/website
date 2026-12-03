@@ -162,7 +162,7 @@ export function SpmbVerifyQrClient({ scanToken }: { scanToken: string }) {
             </h1>
             <p className="text-lg font-bold text-[#141D33]">{bundle.registrant.full_name}</p>
             <p className="text-sm text-[#4D5B7C]">
-              {bundle.registrant.birth_place}, {bundle.registrant.birth_date} · {bundle.wave.name}{' '}
+              {[bundle.registrant.birth_place, bundle.registrant.birth_date].filter(Boolean).join(', ') || 'TTL menyusul'} · {bundle.wave.name}{' '}
               ({bundle.academicYear.code})
             </p>
           </div>

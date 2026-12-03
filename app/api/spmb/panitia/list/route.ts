@@ -4,6 +4,7 @@ import { requireCommitteeSession } from '@/lib/spmb/auth';
 import { fetchNormalizedWavesForYear } from '@/lib/spmb/bundle-server';
 import {
   mergeSchoolSettings,
+  resolvePrimaryParentName,
   type AcademicYearRow,
   type SpmbAuditLogRow,
   type SpmbPaymentRow,
@@ -23,6 +24,9 @@ export async function GET(request: NextRequest) {
     const regStatus = (searchParams.get('regStatus') || '').trim();
     const payStatus = (searchParams.get('payStatus') || '').trim();
     const payMethod = (searchParams.get('payMethod') || '').trim();
+    const printFilter = (searchParams.get('printFilter') || '').trim().toUpperCase();
+    const sortParam = (searchParams.get('sort') || 'seq_desc').trim().toLowerCase();
+    const sortAsc = sortParam === 'seq_asc';
     const q = (searchParams.get('q') || '').trim().toLowerCase();
     const includeAudit = searchParams.get('includeAudit') === '1';
 
@@ -62,6 +66,8 @@ export async function GET(request: NextRequest) {
           lunas: 0,
           tunaiBelumLunas: 0,
           transferMenungguCek: 0,
+          belumDicetak: 0,
+          latestSequenceNo: 0,
         },
         items: [],
         auditLogs: [],
@@ -79,7 +85,7 @@ export async function GET(request: NextRequest) {
           .from('spmb_registrants')
           .select('*')
           .eq('academic_year_id', selectedYear.id)
-          .order('created_at', { ascending: false }),
+          .order('sequence_no', { ascending: sortAsc }),
         admin.from('spmb_payments').select('*').eq('academic_year_id', selectedYear.id),
         includeAudit
           ? admin
@@ -105,6 +111,11 @@ export async function GET(request: NextRequest) {
       lunas: allRegistrants.filter((r) => r.payment_status === 'LUNAS').length,
       tunaiBelumLunas: allRegistrants.filter((r) => r.payment_status === 'BAYAR_TUNAI_BELUM_LUNAS').length,
       transferMenungguCek: allRegistrants.filter((r) => r.payment_status === 'MENUNGGU_VERIFIKASI_BAYAR').length,
+      belumDicetak: allRegistrants.filter((r) => Number(r.printed_count ?? 0) === 0).length,
+      latestSequenceNo: allRegistrants.reduce(
+        (maxSeq, r) => (r.sequence_no > maxSeq ? r.sequence_no : maxSeq),
+        0
+      ),
     };
 
     const items = allRegistrants
@@ -114,11 +125,13 @@ export async function GET(request: NextRequest) {
         return {
           id: r.id,
           registration_no: r.registration_no,
+          sequence_no: r.sequence_no,
           registered_at: r.registered_at,
           wave_id: r.wave_id,
           wave_code: w?.code || '-',
           wave_name: w?.name || '-',
           full_name: r.full_name,
+          parent_name_display: resolvePrimaryParentName(r),
           gender: r.gender,
           nisn: r.nisn,
           student_nik: r.student_nik,
@@ -137,6 +150,9 @@ export async function GET(request: NextRequest) {
           qr_verify_token: r.qr_verify_token,
           verifier_name: r.verifier_name,
           committee_notes: r.committee_notes,
+          printed_at: r.printed_at ?? null,
+          printed_count: Number(r.printed_count ?? 0),
+          printed_by: r.printed_by ?? '',
         };
       })
       .filter((row) => {
@@ -144,10 +160,13 @@ export async function GET(request: NextRequest) {
         if (regStatus && regStatus !== 'ALL' && row.registration_status !== regStatus) return false;
         if (payStatus && payStatus !== 'ALL' && row.payment_status !== payStatus) return false;
         if (payMethod && payMethod !== 'ALL' && row.payment_method !== payMethod) return false;
+        if (printFilter === 'UNPRINTED' && row.printed_count > 0) return false;
+        if (printFilter === 'PRINTED' && row.printed_count === 0) return false;
         if (q) {
           const hay = [
             row.registration_no,
             row.full_name,
+            row.parent_name_display,
             row.student_nik,
             row.nisn,
             row.parent_wa_phone,

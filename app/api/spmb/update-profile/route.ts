@@ -72,6 +72,7 @@ export async function PATCH(request: NextRequest) {
       patchData.has_guardian = Boolean(effectiveGuardianName.trim() || effectiveLiving === 'Wali');
     }
 
+    if (updates.birth_date === '') patchData.birth_date = null;
     if (updates.father_birth_date === '') patchData.father_birth_date = null;
     if (updates.mother_birth_date === '') patchData.mother_birth_date = null;
 

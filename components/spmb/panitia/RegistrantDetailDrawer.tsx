@@ -355,7 +355,7 @@ export function RegistrantDetailDrawer({
             <div className="rounded-2xl border border-[#7B89A6]/50 bg-[#FDFCFA] p-5 space-y-3 text-sm">
               <h3 className="font-heading font-bold text-base text-[#0B1E4D]">Ringkasan Biodata A sampai D</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><strong>TTL / Gender:</strong> {bundle.registrant.birth_place}, {bundle.registrant.birth_date} ({bundle.registrant.gender})</div>
+                <div><strong>TTL / Gender:</strong> {[bundle.registrant.birth_place, bundle.registrant.birth_date].filter(Boolean).join(', ') || 'Menyusul'} ({bundle.registrant.gender})</div>
                 <div><strong>NIK / NISN / KK:</strong> {bundle.registrant.student_nik || '-'} / {bundle.registrant.nisn || '-'} / {bundle.registrant.family_card_no || '-'}</div>
                 <div><strong>Sekolah Asal:</strong> {bundle.registrant.prev_school_name || '-'} ({bundle.registrant.prev_school_npsn || 'NPSN belum ada'})</div>
                 <div><strong>Alamat:</strong> {[bundle.registrant.address_street, bundle.registrant.address_village, bundle.registrant.address_district, bundle.registrant.address_regency].filter(Boolean).join(', ') || '-'}</div>

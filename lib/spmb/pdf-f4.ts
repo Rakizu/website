@@ -867,8 +867,11 @@ function appendFourSheetF4Bundle(
     M_L + 52,
     y + 23
   );
+  const ttlDisplay = isBlank
+    ? '.'.repeat(50)
+    : [r.birth_place, r.birth_date].filter(Boolean).join(', ') || '-';
   doc.text(
-    `Tempat, Tgl Lahir : ${isBlank ? '.'.repeat(50) : `${r.birth_place || '-'}, ${r.birth_date || '-'}`}`,
+    `Tempat, Tgl Lahir : ${ttlDisplay}`,
     M_L + 52,
     y + 29.5
   );

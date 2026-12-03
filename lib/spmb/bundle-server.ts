@@ -50,15 +50,15 @@ const RPC_ERROR_MAP: Record<string, { status: number; message: string }> = {
   },
   JENIS_KELAMIN_WAJIB: {
     status: 400,
-    message: 'Jenis kelamin anak wajib dipilih.',
+    message: 'Jenis kelamin calon murid wajib dipilih.',
   },
-  TEMPAT_LAHIR_ANAK_WAJIB: {
+  NAMA_ORTU_WAJIB: {
     status: 400,
-    message: 'Tempat lahir anak wajib diisi.',
+    message: 'Nama orang tua (Ayah/Ibu/Wali) wajib diisi minimal 2 karakter.',
   },
-  TANGGAL_LAHIR_ANAK_WAJIB: {
+  ASAL_SEKOLAH_WAJIB: {
     status: 400,
-    message: 'Tanggal lahir anak wajib valid (YYYY-MM-DD).',
+    message: 'Asal sekolah (SD/MI) wajib diisi minimal 2 karakter.',
   },
   NOMOR_WA_AKTIF_WAJIB: {
     status: 400,

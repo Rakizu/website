@@ -28,11 +28,15 @@ export const spmbSubmitSchema = z
       nik: optionalDigitString(16, 'NIK Calon Murid').optional().default(''),
       noKk: optionalDigitString(16, 'Nomor Kartu Keluarga').optional().default(''),
       noAktaLahir: z.string().trim().max(80).optional().default(''),
-      tempatLahir: z.string().trim().min(2, 'Tempat lahir anak wajib diisi.').max(120),
+      tempatLahir: z.string().trim().max(120).optional().default(''),
       tanggalLahir: z
         .string()
         .trim()
-        .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal lahir anak wajib berformat YYYY-MM-DD.'),
+        .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), {
+          message: 'Tanggal lahir anak jika diisi wajib berformat YYYY-MM-DD.',
+        })
+        .optional()
+        .default(''),
       agama: z.string().trim().max(60).optional().default('Islam'),
       anakKe: z.string().trim().max(5).optional().default(''),
       jumlahSaudara: z.string().trim().max(5).optional().default(''),
@@ -61,26 +65,15 @@ export const spmbSubmitSchema = z
         .default(''),
       bantuanSosial: z.string().trim().max(100).optional().default('Tidak Ada'),
     }),
-    sekolahAsal: z
-      .object({
-        nama: z.string().trim().max(160).optional().default(''),
-        status: z.string().trim().max(40).optional().default(''),
-        npsn: optionalDigitString(8, 'NPSN Sekolah Asal').optional().default(''),
-        alamat: z.string().trim().max(240).optional().default(''),
-        jenjang: z.string().trim().max(40).optional().default('SD'),
-        tahunLulus: z.string().trim().max(10).optional().default('2027'),
-        noSeriIjazah: z.string().trim().max(80).optional().default(''),
-      })
-      .optional()
-      .default({
-        nama: '',
-        status: '',
-        npsn: '',
-        alamat: '',
-        jenjang: 'SD',
-        tahunLulus: '2027',
-        noSeriIjazah: '',
-      }),
+    sekolahAsal: z.object({
+      nama: z.string().trim().min(2, 'Asal sekolah (SD/MI) wajib diisi minimal 2 karakter.').max(160),
+      status: z.string().trim().max(40).optional().default(''),
+      npsn: optionalDigitString(8, 'NPSN Sekolah Asal').optional().default(''),
+      alamat: z.string().trim().max(240).optional().default(''),
+      jenjang: z.string().trim().max(40).optional().default('SD'),
+      tahunLulus: z.string().trim().max(10).optional().default('2027'),
+      noSeriIjazah: z.string().trim().max(80).optional().default(''),
+    }),
     kesehatan: z
       .object({
         tinggiBadan: z.string().trim().max(10).optional().default(''),
@@ -195,6 +188,16 @@ export const spmbSubmitSchema = z
     }),
   })
   .superRefine((data, ctx) => {
+    const parentName =
+      data.ayah?.nama?.trim() || data.ibu?.nama?.trim() || data.wali?.nama?.trim() || '';
+    if (parentName.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ayah', 'nama'],
+        message: 'Nama orang tua (Ayah/Ibu/Wali) wajib diisi minimal 2 karakter.',
+      });
+    }
+
     const rawPhone =
       data.siswa.noHpWa ||
       data.ayah?.noHp ||
@@ -210,15 +213,8 @@ export const spmbSubmitSchema = z
       });
     }
 
-    if (data.pembayaran.metode === 'BAYAR_TUNAI_SEKOLAH') {
-      const note = (data.pembayaran.keteranganTunai || '').trim();
-      if (note.length < 5) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['pembayaran', 'keteranganTunai'],
-          message: 'Keterangan rencana bayar tunai di sekolah wajib diisi minimal 5 karakter.',
-        });
-      }
+    if (data.pembayaran.metode === 'BAYAR_TUNAI_SEKOLAH' && !data.pembayaran.keteranganTunai.trim()) {
+      data.pembayaran.keteranganTunai = 'Akan dibayar tunai di Kantor TU Sekolah';
     }
   });
 
@@ -230,6 +226,16 @@ export const spmbUpdateProfileSchema = z.object({
   qr_verify_token: z.string().trim().optional().default(''),
   updates: z.object({
     nickname: z.string().trim().max(80).optional(),
+    gender: z.enum(['Laki-laki', 'Perempuan']).optional(),
+    birth_place: z.string().trim().max(120).optional(),
+    birth_date: z
+      .string()
+      .trim()
+      .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), {
+        message: 'Format tanggal lahir wajib YYYY-MM-DD.',
+      })
+      .nullable()
+      .optional(),
     nisn: optionalDigitString(10, 'NISN').optional(),
     student_nik: optionalDigitString(16, 'NIK Calon Murid').optional(),
     family_card_no: optionalDigitString(16, 'Nomor KK').optional(),

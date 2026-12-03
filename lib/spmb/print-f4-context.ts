@@ -1,11 +1,6 @@
 import {
-  getRootDomain,
-  isCanonicalMainHost,
-  isSpmbHost,
-  isSubdomainRoutingEnabled,
-} from '@/lib/site-urls';
-import {
   SPMB_DEFAULT_SETTINGS,
+  resolveSpmbVerifyPageBaseUrl,
   type SchoolSettings,
   type SpmbPaymentRow,
   type SpmbRegistrantBundle,
@@ -369,23 +364,7 @@ function extractOtherNote(valStr: string | null | undefined, standardLabels: str
 }
 
 export function resolveQrBaseUrl(originUrl?: string, fallbackWebsite?: string): string {
-  const resolvedOrigin =
-    originUrl ||
-    (typeof window !== 'undefined'
-      ? window.location.origin
-      : `https://${fallbackWebsite || 'smpit-thoriquljannah.sch.id'}`);
-  try {
-    const parsedOrigin = new URL(resolvedOrigin);
-    if (isSpmbHost(parsedOrigin.host)) {
-      return `${parsedOrigin.origin}/verifikasi`;
-    }
-    if (isCanonicalMainHost(parsedOrigin.host) && isSubdomainRoutingEnabled()) {
-      return `https://spmb.${getRootDomain()}/verifikasi`;
-    }
-    return `${parsedOrigin.origin}/spmb/verifikasi`;
-  } catch {
-    return `${resolvedOrigin}/spmb/verifikasi`;
-  }
+  return resolveSpmbVerifyPageBaseUrl(originUrl, fallbackWebsite);
 }
 
 export function buildBlankPrintBundle(
@@ -416,7 +395,7 @@ export function buildBlankPrintBundle(
       family_card_no: '',
       birth_cert_no: '',
       birth_place: '',
-      birth_date: '',
+      birth_date: null,
       religion: 'Islam',
       child_order: null,
       siblings_count: null,

@@ -4,11 +4,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
+  BellRing,
   CalendarClock,
   ClipboardCheck,
   FileSpreadsheet,
   HelpCircle,
   LogOut,
+  QrCode,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -16,8 +18,10 @@ import {
 } from 'lucide-react';
 import { OnboardingTour, type OnboardingSlide } from '@/components/onboarding/OnboardingTour';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
-import { ROLE_LABELS } from '@/lib/spmb/constants';
+import { ROLE_LABELS, type SpmbRegistrantBundle } from '@/lib/spmb/constants';
+import { openBatchSpmbF4PrintWindow } from '@/lib/spmb/print-f4-html';
 import {
+  SPMB_PRIMARY_BTN_CLASS,
   SPMB_SECONDARY_BTN_CLASS,
   SPMB_SELECT_CLASS,
 } from '@/components/spmb/SpmbUi';
@@ -26,6 +30,8 @@ import type {
   PanitiaActor,
   PanitiaListItem,
   PanitiaListResponse,
+  PanitiaPrintFilter,
+  PanitiaSortOrder,
 } from '@/components/spmb/panitia/types';
 import { RegistrantDetailDrawer } from '@/components/spmb/panitia/RegistrantDetailDrawer';
 import {
@@ -63,12 +69,17 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
   const [waveFilter, setWaveFilter] = useState('ALL');
   const [regFilter, setRegFilter] = useState('ALL');
   const [payFilter, setPayFilter] = useState('ALL');
+  const [printFilter, setPrintFilter] = useState<PanitiaPrintFilter>('ALL');
+  const [sortOrder, setSortOrder] = useState<PanitiaSortOrder>('seq_desc');
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<PanitiaListResponse | null>(null);
   const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
   const [tourSignal, setTourSignal] = useState(0);
+  const [liveSyncEnabled, setLiveSyncEnabled] = useState(true);
+  const [lastSyncedLabel, setLastSyncedLabel] = useState('');
+  const [acknowledgedSeq, setAcknowledgedSeq] = useState<number | null>(null);
 
   const panitiaSlides: OnboardingSlide[] = useMemo(() => {
     if (initialActor.role === 'BENDAHARA') {
@@ -190,44 +201,159 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
     setTourSignal((prev) => prev + 1);
   };
 
-  const loadList = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const qs = new URLSearchParams();
-      if (yearId) qs.set('yearId', yearId);
-      if (waveFilter !== 'ALL') qs.set('waveId', waveFilter);
-      if (regFilter !== 'ALL') qs.set('regStatus', regFilter);
-      if (payFilter !== 'ALL') qs.set('payStatus', payFilter);
-      if (searchTerm.trim()) qs.set('q', searchTerm.trim());
-      if (activeTab === 'export' || activeTab === 'rollover') qs.set('includeAudit', '1');
+  const loadList = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setErrorMsg(null);
+      }
+      try {
+        const qs = new URLSearchParams();
+        if (yearId) qs.set('yearId', yearId);
+        if (waveFilter !== 'ALL') qs.set('waveId', waveFilter);
+        if (regFilter !== 'ALL') qs.set('regStatus', regFilter);
+        if (payFilter !== 'ALL') qs.set('payStatus', payFilter);
+        if (printFilter !== 'ALL') qs.set('printFilter', printFilter);
+        qs.set('sort', sortOrder);
+        if (searchTerm.trim()) qs.set('q', searchTerm.trim());
+        if (activeTab === 'export' || activeTab === 'rollover') qs.set('includeAudit', '1');
 
-      const res = await fetch(`/api/spmb/panitia/list?${qs.toString()}`);
-      if (res.status === 401 || res.status === 403) {
-        router.replace(spmbHref('/panitia/login'));
-        return;
+        const res = await fetch(`/api/spmb/panitia/list?${qs.toString()}`);
+        if (res.status === 401 || res.status === 403) {
+          router.replace(spmbHref('/panitia/login'));
+          return;
+        }
+        const json = (await res.json()) as PanitiaListResponse & { message?: string };
+        if (!res.ok || !json.ok) {
+          throw new Error(json.message || 'Gagal memuat data konsol panitia.');
+        }
+        setData(json);
+        if (!yearId && json.selectedYear) {
+          setYearId(json.selectedYear.id);
+        }
+
+        const latestSeq = json.stats?.latestSequenceNo ?? 0;
+        const ackStorageKey = `tj_spmb_ack_seq_v1:${json.selectedYear?.id || yearId || 'active'}`;
+        try {
+          const savedRaw = window.localStorage.getItem(ackStorageKey);
+          if (savedRaw === null) {
+            window.localStorage.setItem(ackStorageKey, String(latestSeq));
+            setAcknowledgedSeq(latestSeq);
+          } else {
+            const parsedAck = Number(savedRaw);
+            setAcknowledgedSeq(Number.isFinite(parsedAck) ? parsedAck : latestSeq);
+          }
+        } catch {
+          setAcknowledgedSeq((prev) => (prev === null ? latestSeq : prev));
+        }
+
+        try {
+          setLastSyncedLabel(
+            new Intl.DateTimeFormat('id-ID', {
+              timeZone: 'Asia/Makassar',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: false,
+            }).format(new Date())
+          );
+        } catch {
+          setLastSyncedLabel(new Date().toTimeString().slice(0, 8));
+        }
+      } catch (err) {
+        if (!silent) {
+          setErrorMsg((err as Error).message);
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-      const json = (await res.json()) as PanitiaListResponse & { message?: string };
-      if (!res.ok || !json.ok) {
-        throw new Error(json.message || 'Gagal memuat data konsol panitia.');
-      }
-      setData(json);
-      if (!yearId && json.selectedYear) {
-        setYearId(json.selectedYear.id);
-      }
-    } catch (err) {
-      setErrorMsg((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [yearId, waveFilter, regFilter, payFilter, searchTerm, activeTab, router, spmbHref]);
+    },
+    [yearId, waveFilter, regFilter, payFilter, printFilter, sortOrder, searchTerm, activeTab, router, spmbHref]
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadList();
+      void loadList(false);
     }, 180);
     return () => window.clearTimeout(timer);
   }, [loadList]);
+
+  useEffect(() => {
+    if (!liveSyncEnabled) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !selectedDetailId) {
+        void loadList(true);
+      }
+    }, 20000);
+    return () => window.clearInterval(interval);
+  }, [liveSyncEnabled, selectedDetailId, loadList]);
+
+  const handleAcknowledgeNew = (showLatest = false) => {
+    const latestSeq = data?.stats?.latestSequenceNo ?? 0;
+    const ackStorageKey = `tj_spmb_ack_seq_v1:${data?.selectedYear?.id || yearId || 'active'}`;
+    try {
+      window.localStorage.setItem(ackStorageKey, String(latestSeq));
+    } catch {
+      // Ignore storage error
+    }
+    setAcknowledgedSeq(latestSeq);
+    if (showLatest) {
+      setSortOrder('seq_desc');
+      setPrintFilter('ALL');
+      setActiveTab('registrants');
+    }
+  };
+
+  const handlePrintRegistrants = async (
+    registrantIds: string[],
+    requestedSort: PanitiaSortOrder = sortOrder
+  ) => {
+    if (registrantIds.length === 0) return;
+    setErrorMsg(null);
+    const printWin =
+      typeof window !== 'undefined' ? window.open('', '_blank', 'width=940,height=1080') : null;
+    if (printWin) {
+      printWin.document.write(
+        `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Menyiapkan Cetak F4...</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0B1E4D;">Menyiapkan ${registrantIds.length} formulir F4...</body></html>`
+      );
+      printWin.document.close();
+    }
+
+    try {
+      const res = await fetch('/api/spmb/panitia/print-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          registrant_ids: registrantIds.slice(0, 50),
+          sort: requestedSort,
+          mark_printed: true,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        bundles?: SpmbRegistrantBundle[];
+      };
+      if (!res.ok || !json.ok || !json.bundles || json.bundles.length === 0) {
+        if (printWin) printWin.close();
+        throw new Error(json.message || 'Gagal menyiapkan data cetak F4.');
+      }
+      const opened = await openBatchSpmbF4PrintWindow(
+        json.bundles,
+        window.location.origin,
+        printWin
+      );
+      if (!opened) {
+        setErrorMsg('Izinkan popup pada peramban untuk membuka jendela cetak F4.');
+      }
+      await loadList(true);
+    } catch (err) {
+      if (printWin && !printWin.closed) printWin.close();
+      setErrorMsg((err as Error).message || 'Gagal mencetak formulir F4.');
+    }
+  };
 
   const handleLogout = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -255,6 +381,10 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
 
   const visibleTabs = TABS.filter((t) => t.roles.includes(initialActor.role));
   const stats = data?.stats;
+  const newArrivalsCount =
+    stats && acknowledgedSeq !== null && stats.latestSequenceNo > acknowledgedSeq
+      ? stats.latestSequenceNo - acknowledgedSeq
+      : 0;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -266,20 +396,44 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
           <h1 className="font-heading font-bold text-2xl text-[#0B1E4D]">
             Konsol Tata Kelola SPMB ({initialActor.profile.full_name})
           </h1>
-          {data?.selectedYear?.school_settings.mode_persiapan ? (
-            <div className="inline-flex items-center px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#78350F]/25 text-xs font-heading font-bold text-[#78350F] mt-1">
-              Mode Persiapan Aktif: Portal Terkunci bagi Publik
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2 mt-1">
+            {data?.selectedYear?.school_settings.mode_persiapan ? (
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FEF3C7] border border-[#78350F]/25 text-xs font-heading font-bold text-[#78350F]">
+                Mode Persiapan Aktif: Portal Terkunci bagi Publik
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setLiveSyncEnabled((v) => !v)}
+              className={`min-h-11 px-3.5 py-1.5 rounded-full border text-xs font-heading font-semibold inline-flex items-center gap-1.5 ${
+                liveSyncEnabled
+                  ? 'bg-[#ECFDF5] border-[#065F46]/25 text-[#065F46]'
+                  : 'bg-[#E6EAF2] border-[#7B89A6]/40 text-[#4D5B7C]'
+              }`}
+              title="Sinkronisasi otomatis setiap 20 detik"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  liveSyncEnabled ? 'bg-[#065F46]' : 'bg-[#4D5B7C]'
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                {liveSyncEnabled
+                  ? `Live Sync Aktif${lastSyncedLabel ? ` (${lastSyncedLabel} WITA)` : ''}`
+                  : 'Live Sync Dijeda'}
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {data?.years && data.years.length > 0 ? (
             <select
               aria-label="Pilih Tahun Ajaran"
               value={yearId || data.selectedYear?.id || ''}
               onChange={(e) => setYearId(e.target.value)}
-              className={`${SPMB_SELECT_CLASS} w-auto min-w-[190px]`}
+              className={`${SPMB_SELECT_CLASS} w-auto min-w-[180px]`}
             >
               {data.years.map((y) => (
                 <option key={y.id} value={y.id}>
@@ -288,6 +442,16 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
               ))}
             </select>
           ) : null}
+
+          <a
+            href={spmbHref('/qr')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={SPMB_SECONDARY_BTN_CLASS}
+          >
+            <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>QR Link SPMB</span>
+          </a>
 
           <button
             type="button"
@@ -301,7 +465,7 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
 
           <button
             type="button"
-            onClick={() => void loadList()}
+            onClick={() => void loadList(false)}
             className={SPMB_SECONDARY_BTN_CLASS}
             aria-label="Segarkan data konsol"
           >
@@ -320,6 +484,36 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
         </div>
       </div>
 
+      {newArrivalsCount > 0 ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-[#c79a45]/60 bg-[#FEF3C7] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 text-sm font-semibold text-[#78350F]">
+            <BellRing className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              Ada {newArrivalsCount} pendaftar baru masuk sejak pemeriksaan terakhir Anda.
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleAcknowledgeNew(true)}
+              className={`${SPMB_PRIMARY_BTN_CLASS} min-h-11 px-4 py-2 text-xs`}
+            >
+              Lihat Pendaftar Terbaru
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAcknowledgeNew(false)}
+              className={`${SPMB_SECONDARY_BTN_CLASS} min-h-11 px-3 py-2 text-xs`}
+            >
+              Tandai Dilihat
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {stats ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="rounded-xl border border-[#7B89A6]/50 bg-[#FDFCFA] p-4">
@@ -329,9 +523,9 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
             </div>
           </div>
           <div className="rounded-xl border border-[#7B89A6]/50 bg-[#FDFCFA] p-4">
-            <div className="text-xs font-semibold text-[#78350F]">Menunggu Cek</div>
+            <div className="text-xs font-semibold text-[#78350F]">Belum Dicetak F4</div>
             <div className="font-heading font-bold text-2xl text-[#78350F] tabular-nums mt-1">
-              {stats.menungguVerifikasi}
+              {stats.belumDicetak}
             </div>
           </div>
           <div className="rounded-xl border border-[#7B89A6]/50 bg-[#FDFCFA] p-4">
@@ -399,10 +593,16 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
               waveFilter={waveFilter}
               regFilter={regFilter}
               payFilter={payFilter}
+              printFilter={printFilter}
+              sortOrder={sortOrder}
+              unprintedTotal={stats?.belumDicetak ?? 0}
               onChangeSearch={setSearchTerm}
               onChangeWave={setWaveFilter}
               onChangeRegFilter={setRegFilter}
               onChangePayFilter={setPayFilter}
+              onChangePrintFilter={setPrintFilter}
+              onChangeSortOrder={setSortOrder}
+              onPrintRegistrants={handlePrintRegistrants}
               onOpenDetail={(id) => setSelectedDetailId(id)}
             />
           ) : null}

@@ -1,12 +1,12 @@
 # SPMB Canonical Contract (`SMP IT Thoriqul Jannah`)
 
-Dokumen ini merupakan satu-satunya sumber kebenaran (*Single Source of Truth*) untuk pengembangan UI/UX, integrasi backend Next.js + Pure Supabase, konvensi penamaan folder dan berkas, audit keamanan, serta pemeliharaan lintas tahun **Jalur 1 (Portal SPMB)** pada [web](file:///Users/rakizu/Development/Project/school/web/). Untuk **Jalur 2 (Supabase CMS Website)** dan **Jalur 3 (Cloudinary Media CDN)**, baca [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/CMS_CLOUDINARY_CANONICAL_CONTRACT.md). Untuk topologi subdomain `spmb.smpit-thoriquljannah.sch.id`, SSO cookie, dan **Saklar Mode Persiapan**, baca [DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md).
+Dokumen ini merupakan satu-satunya sumber kebenaran (*Single Source of Truth*) untuk pengembangan UI/UX, integrasi backend Next.js + Pure Supabase, konvensi penamaan folder dan berkas, audit keamanan, serta pemeliharaan lintas tahun **Jalur 1 (Portal SPMB)** pada [web](file:///Users/rakizu/Development/Project/school/web/). Untuk kontrak lanjutan **Formulir Ringkas 1 Halaman, Pengarahan WA Panitia, Halaman QR `/spmb/qr`, & Cetak Massal Urutan Realtime**, baca [SPMB_EXPRESS_QR_PRINT_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/SPMB_EXPRESS_QR_PRINT_CANONICAL_CONTRACT.md). Untuk **Jalur 2 (Supabase CMS Website)** dan **Jalur 3 (Cloudinary Media CDN)**, baca [CMS_CLOUDINARY_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/CMS_CLOUDINARY_CANONICAL_CONTRACT.md). Untuk topologi subdomain `spmb.smpit-thoriquljannah.sch.id`, SSO cookie, dan **Saklar Mode Persiapan**, baca [DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md](file:///Users/rakizu/Development/Project/school/web/DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md).
 
 ---
 
 ## 1. Identitas Sistem, Kontak Resmi & Isolasi Proyek Lama
 
-- **Rute Aplikasi:** `/spmb`, `/spmb/cek-status`, `/spmb/verifikasi`, `/spmb/panitia`, `/spmb/panitia/login`
+- **Rute Aplikasi:** `/spmb`, `/spmb/qr`, `/spmb/cek-status`, `/spmb/verifikasi`, `/spmb/panitia`, `/spmb/panitia/login`
 - **Judul Resmi:** `SPMB - SMP IT Thoriqul Jannah <TAHUN_AJARAN>` (aktif awal: `SPMB - SMP IT Thoriqul Jannah 2027/2028`)
 - **Profil Lembaga Resmi (`spmb_academic_years.school_settings`):**
   - `nama_yayasan`: `YAYASAN AT THORIQ AL JANNAH`
@@ -48,13 +48,13 @@ flowchart TD
 ```
 
 ### 2.1 Ringkasan Alur Langkah per Tahap
-0. **Pra-Syarat Admin:** Tabel `spmb_admission_waves` awal sengaja bersih tanpa gelombang mock. Admin membuat minimal 1 gelombang berstatus `BUKA` dari `/spmb/panitia` sebelum pendaftaran dibuka. Jika belum ada gelombang `BUKA`, `/spmb` menampilkan info resmi agar menghubungi WA Pelayanan.
-1. **Inisialisasi (`/spmb`):** Memanggil `/api/spmb/bootstrap` (`spmb_academic_years` aktif + `spmb_rpc_waves_summary` + kontak WA pelayanan).
-2. **Pengisian Wizard 6 Langkah:** Orang tua cukup mengisi **Kartu Pokok 2 Menit** pada Langkah 1, memilih metode bayar pada Langkah 5, dan mencentang pernyataan pada Langkah 6; seluruh data pelengkap lain dan foto berkas boleh menyusul lewat `/spmb/cek-status`.
+0. **Pra-Syarat Admin & Persiapan Offline:** Admin membuat gelombang berstatus `BUKA` dari `/spmb/panitia`, dapat mencetak **Blangko F4 Kosong** untuk pendaftar tatap muka, serta mengunduh poster/QR berlogo dari `/spmb/qr`. Jika belum ada gelombang `BUKA`, `/spmb` menampilkan info resmi agar menghubungi WA Pelayanan.
+1. **Inisialisasi (`/spmb`):** Memanggil data tahun ajaran aktif, gelombang `BUKA` WITA, referensi sekolah asal, dan rekening resmi sekolah.
+2. **Pengisian Formulir Ringkas 1 Halaman:** Orang tua cukup mengisi **5 Data Pokok Wajib** (Nama Anak, Jenis Kelamin, Nama Orang Tua/Wali, No. WhatsApp Aktif, Asal Sekolah SD/MI) serta memilih metode pembayaran dan mengunggah foto bukti transfer opsional bila sudah transfer; seluruh data pelengkap lain ditulis tangan pada formulir cetak F4 atau disusulkan lewat `/spmb/cek-status`.
 3. **Transaksi Backend (`/api/spmb/submit`):** Validasi Zod, hitung `ip_hash` (HMAC satu arah), lalu panggil `public.spmb_rpc_create_registration` (`idempotency_key` UUID sesi form mencegah penomoran ganda saat jaringan lambat).
 4. **Unggah Privat Langsung (`/api/spmb/upload-sign` -> `uploadToSignedUrl` -> `/api/spmb/upload-commit`):** File dikompresi di browser menjadi biner + dihitung `SHA-256`, diunggah memakai *Signed Upload URL* ke `spmb-private`, lalu diverifikasi keberadaannya di storage oleh server sebelum dikomit ke Postgres (`spmb_rpc_record_file_upload` atau `spmb_rpc_record_payment_upload`).
-5. **Pasca Daftar:** Orang tua dapat mengunduh PDF F4 (`215x330mm`), melengkapi berkas/revisi/metode bayar (`spmb_rpc_switch_payment_method`) di `/spmb/cek-status` dengan verifikasi 4 digit akhir WA/NIK, atau memindai QR di `/spmb/verifikasi`.
-6. **Verifikasi Panitia & Tutup Buku:** Pelayanan mengesahkan berkas dan status pendaftar; Bendahara mengesahkan transfer/tunai; Admin mengekspor `Siap_Dapodik` serta menjalankan `spmb_rpc_rollover_academic_year` + *Cold Backup* tahunan.
+5. **Pengarahan WA Panitia & Pasca Daftar:** Layar sukses langsung mengarahkan orang tua mengirim pesan konfirmasi otomatis ke WhatsApp Panitia Pelayanan (`buildParentWaConfirmationUrl`), menampilkan tombol Cetak/Unduh F4 (`215x330mm`), melengkapi berkas/biodata di `/spmb/cek-status`, atau memindai QR di `/spmb/verifikasi`.
+6. **Cetak Realtime Panitia, Verifikasi & Tutup Buku:** Panitia memantau Live Sync di `/spmb/panitia`, mencetak 1 atau banyak formulir F4 sekaligus sesuai urutan nomor daftar (`/api/spmb/panitia/print-batch`), mengesahkan berkas dan pembayaran, lalu mengekspor `Siap_Dapodik` serta menjalankan `spmb_rpc_rollover_academic_year` + *Cold Backup* tahunan.
 
 ---
 
@@ -99,12 +99,13 @@ Hanya field berikut yang boleh memblokir pengiriman formulir awal:
 1. Gelombang aktif pada tahun ajaran berjalan (berstatus `BUKA`)
 2. Nama Lengkap Anak (`>= 2` karakter)
 3. Jenis Kelamin (`Laki-laki` | `Perempuan`)
-4. Tempat Lahir (`>= 2` karakter) & Tanggal Lahir Anak (`YYYY-MM-DD`)
+4. Nama Orang Tua / Wali (`ayah.nama` / `ibu.nama` / `wali.nama` >= `2` karakter)
 5. Nomor HP/WA Aktif Orang Tua/Wali (dinormalisasi ke `08...`, minimal `8` digit)
-6. Metode Pembayaran (`TRANSFER_BANK` atau `BAYAR_TUNAI_SEKOLAH`; jika `BAYAR_TUNAI_SEKOLAH`, keterangan tunai `cash_payment_note` minimal `5` karakter wajib diisi)
-7. Persetujuan Pernyataan Keabsahan Data (`declaration_agreed = true`)
+6. Asal Sekolah SD/MI (`sekolahAsal.nama >= 2` karakter)
+7. Metode Pembayaran (`TRANSFER_BANK` atau `BAYAR_TUNAI_SEKOLAH`)
+8. Persetujuan Pernyataan Keabsahan Data (`declaration_agreed = true`)
 
-Seluruh field pelengkap Bagian A (NIK, NISN, No. KK, No. Akta, alamat lengkap, koordinat), Bagian B (Sekolah Asal), Bagian C (Kesehatan, Periodik & Tahfidz), Bagian D (Data Ayah, Ibu, Wali), serta unggahan foto/PDF **diizinkan menyusul** dan diperbarui lewat `/spmb/cek-status`.
+Seluruh field pelengkap Bagian A (TTL, NIK, NISN, No. KK, No. Akta, alamat lengkap, koordinat), Bagian B lanjutan (NPSN, nomor seri ijazah), Bagian C (Kesehatan, Periodik & Tahfidz), Bagian D lanjutan, serta unggahan foto/PDF **diizinkan menyusul** (ditulis tangan pada cetakan formulir F4 atau diperbarui lewat `/spmb/cek-status`).
 
 ### 4.2 Keunikan Lintas Tahun
 - `student_nik`: unik per `academic_year_id` apabila tidak kosong (`spmb_registrants_year_nik_uidx`), sehingga alumni pendaftar tahun lalu dapat mendaftar ulang pada tahun ajaran berbeda.
@@ -148,7 +149,7 @@ Seluruh fungsi transaksi berada di schema privat `spmb_internal`, dipanggil oleh
 
 ### 5.3 Kode Error Domain dari Postgres
 Kode exception yang harus dipetakan ke pesan ramah pengguna oleh Route Handler `/api/spmb/*`:
-- Pendaftaran: `IDEMPOTENCY_KEY_TIDAK_VALID`, `IDEMPOTENCY_KEY_WAJIB`, `TAHUN_AJARAN_AKTIF_TIDAK_DITEMUKAN`, `GELOMBANG_WAJIB_DIPILIH`, `GELOMBANG_TIDAK_AKTIF_ATAU_DITUTUP`, `GELOMBANG_BELUM_DIBUKA`, `GELOMBANG_SUDAH_BERAKHIR`, `KUOTA_TAHUNAN_PENUH`, `KUOTA_GELOMBANG_PENUH`, `NAMA_LENGKAP_ANAK_WAJIB`, `JENIS_KELAMIN_WAJIB`, `TEMPAT_LAHIR_ANAK_WAJIB`, `TANGGAL_LAHIR_ANAK_WAJIB`, `NOMOR_WA_AKTIF_WAJIB`, `NIK_SUDAH_TERDAFTAR_TAHUN_INI`, `PERNYATAAN_WAJIB_DISETUJUI`, `METODE_PEMBAYARAN_TIDAK_VALID`, `OPSI_BAYAR_TUNAI_DINONAKTIFKAN`, `KETERANGAN_BAYAR_TUNAI_WAJIB`
+- Pendaftaran: `IDEMPOTENCY_KEY_TIDAK_VALID`, `IDEMPOTENCY_KEY_WAJIB`, `TAHUN_AJARAN_AKTIF_TIDAK_DITEMUKAN`, `GELOMBANG_WAJIB_DIPILIH`, `GELOMBANG_TIDAK_AKTIF_ATAU_DITUTUP`, `GELOMBANG_BELUM_DIBUKA`, `GELOMBANG_SUDAH_BERAKHIR`, `KUOTA_TAHUNAN_PENUH`, `KUOTA_GELOMBANG_PENUH`, `NAMA_LENGKAP_ANAK_WAJIB`, `JENIS_KELAMIN_WAJIB`, `NAMA_ORTU_WAJIB`, `NOMOR_WA_AKTIF_WAJIB`, `ASAL_SEKOLAH_WAJIB`, `NIK_SUDAH_TERDAFTAR_TAHUN_INI`, `PERNYATAAN_WAJIB_DISETUJUI`, `METODE_PEMBAYARAN_TIDAK_VALID`, `OPSI_BAYAR_TUNAI_DINONAKTIFKAN`
 - Berkas & Bayar: `JENIS_BERKAS_TIDAK_DITEMUKAN`, `DATA_PEMBAYARAN_TIDAK_DITEMUKAN`, `SHA256_BUKTI_TRANSFER_WAJIB`, `BUKTI_TRANSFER_DUPLIKAT`, `PEMBAYARAN_SUDAH_LUNAS`
 - Panitia & Rollover: `STATUS_PENDAFTARAN_TIDAK_VALID`, `PENDAFTAR_TIDAK_DITEMUKAN`, `STATUS_REVISI_TIDAK_VALID`, `BERKAS_TIDAK_DITEMUKAN`, `STATUS_VERIFIKASI_BAYAR_TIDAK_VALID`, `FORMAT_TAHUN_AJARAN_TIDAK_VALID`, `TAHUN_AJARAN_SUDAH_ADA`, `forbidden`
 

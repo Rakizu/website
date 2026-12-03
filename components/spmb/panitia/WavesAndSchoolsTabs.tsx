@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Eye, Pencil, Plus, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { Eye, Pencil, Plus, QrCode, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import {
   DEFAULT_PREPARATION_MESSAGE,
   evaluateWaveRealtime,
@@ -402,6 +402,16 @@ export function WavesSettingsTab({
               <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Pratinjau Formulir</span>
             </a>
+
+            <a
+              href={spmbHref('/qr')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={SPMB_SECONDARY_BTN_CLASS}
+            >
+              <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Halaman QR Link SPMB</span>
+            </a>
           </div>
         </div>
       ) : null}
@@ -732,9 +742,14 @@ export function WavesSettingsTab({
           onSubmit={handleSaveSettings}
           className="rounded-2xl border border-[#7B89A6]/60 bg-[#FDFCFA] p-5 sm:p-6 space-y-5"
         >
-          <h2 className="font-heading font-bold text-xl text-[#0B1E4D]">
-            Pengaturan Rekening Bank, Sekolah &amp; Kontak WA ({selectedYear?.code})
-          </h2>
+          <div className="space-y-1">
+            <h2 className="font-heading font-bold text-xl text-[#0B1E4D]">
+              Pengaturan Rekening Bank, Sekolah &amp; Kontak WA ({selectedYear?.code})
+            </h2>
+            <p className="text-xs text-[#4D5B7C]">
+              Nomor pertama pada Kontak WA Pelayanan otomatis menjadi tujuan chat konfirmasi orang tua setelah mengirim formulir pendaftaran.
+            </p>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <SpmbFieldShell id="set-bank-nama" label="Nama Bank Resmi">

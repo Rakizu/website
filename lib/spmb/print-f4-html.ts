@@ -43,11 +43,51 @@ function buildQrSvgFromMatrix(
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${pxSize}" height="${pxSize}" viewBox="0 0 ${pxSize} ${pxSize}" role="img" aria-label="QR Verifikasi Pendaftaran"><rect width="${pxSize}" height="${pxSize}" fill="#FFFFFF"/>${rects}</svg>`;
 }
 
-export function buildSpmbF4HtmlDocument(
+const F4_PRINT_STYLES =
+  '@page{size:215mm 330mm;margin:11mm 15mm;}' +
+  '*{box-sizing:border-box;}' +
+  'body{margin:0;padding:0;background:#E2E8F0;color:#1A1A1A;font-family:\'Carlito\',\'Calibri\',Arial,sans-serif;font-size:9pt;text-align:left;}' +
+  '.f4-sheet{width:215mm;min-height:330mm;margin:6mm auto;padding:11mm 15mm;background:#FFFFFF;box-shadow:0 6px 24px rgba(15,23,42,0.14);}' +
+  '.formulir-wrap .docx-sec{background:#1E3A5F;color:#FFFFFF;font-weight:bold;font-size:9.2pt;padding:0.9mm 2.1mm;margin:0 0 0.7mm 0;}' +
+  '.docx-tbl{width:185mm;table-layout:fixed;border-collapse:collapse;border:none;font-size:8.4pt;line-height:1.2;}' +
+  '.docx-tbl td{border:none;text-align:left;}' +
+  '.sp-wrap{font-family:\'Times New Roman\',Times,serif;font-size:10.5pt;color:#111111;line-height:1.34;}' +
+  '.sp-tbl{border-collapse:collapse;border:none;}' +
+  '.sp-tbl td{border:none;text-align:left;}' +
+  '.sp-li{display:flex;gap:1.5mm;margin-bottom:1.1mm;text-align:left;}' +
+  '.sp-num{font-weight:bold;min-width:4.5mm;}' +
+  '.sp-sub{display:flex;gap:1.5mm;padding-left:5mm;margin-bottom:0.8mm;text-align:left;}' +
+  '.sp-sub span:first-child{min-width:4.5mm;}' +
+  '.print-toolbar{position:sticky;top:0;z-index:20;padding:10px 16px;background:#0B1E4D;color:#FFFFFF;border-bottom:2px solid #c79a45;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:Arial,sans-serif;}' +
+  '.print-btn{padding:9px 16px;font-weight:bold;font-size:13px;background:#c79a45;color:#141D33;border:none;border-radius:8px;cursor:pointer;}' +
+  '@media print{body{background:#FFFFFF;}.f4-sheet{width:185mm;min-height:auto;margin:0 auto;padding:0;box-shadow:none;}.f4-sheet-break{page-break-before:always;break-before:page;}-webkit-print-color-adjust:exact;print-color-adjust:exact;.no-print{display:none!important;}}';
+
+function wrapSpmbF4HtmlShell(
+  documentTitle: string,
+  toolbarRightLabel: string,
+  sheetsBodyHtml: string
+): string {
+  return (
+    `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${escapeHtml(documentTitle)}</title>` +
+    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap">' +
+    `<style>${F4_PRINT_STYLES}</style></head><body>` +
+    '<div class="no-print print-toolbar">' +
+    '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+    '<button type="button" onclick="window.print()" class="print-btn">Cetak / Simpan PDF Ukuran F4 (215mm x 330mm)</button>' +
+    '<span style="font-size:12px;color:#E2E8F0;">Pilih kertas <strong>F4 / Folio (215 x 330 mm)</strong>, Margin <strong>Default / None</strong>, dan Scale <strong>100%</strong>.</span>' +
+    '</div>' +
+    `<span style="font-size:12px;color:#e3c179;font-weight:bold;">${escapeHtml(toolbarRightLabel)}</span>` +
+    '</div>' +
+    sheetsBodyHtml +
+    '</body></html>'
+  );
+}
+
+export function buildSpmbF4SheetsFragment(
   ctx: F4PrintContext,
   qrModules: { size: number; get: (row: number, col: number) => number | boolean },
   assetOriginUrl?: string,
-  documentTitle = 'Formulir SPMB F4'
+  pageBreakFirstSheet = false
 ): string {
   const r = ctx.bundle.registrant;
   const s = ctx.settings;
@@ -168,7 +208,7 @@ export function buildSpmbF4HtmlDocument(
   };
 
   const formPage1Html =
-    '<section class="f4-sheet formulir-wrap">' +
+    `<section class="f4-sheet${pageBreakFirstSheet ? ' f4-sheet-break' : ''} formulir-wrap">` +
     kopFormulirHtml +
     `<div style="text-align:center;font-size:11pt;font-weight:bold;color:#1E3A5F;line-height:1.15;">FORMULIR PENDAFTARAN SISTEM PENERIMAAN MURID BARU (SPMB) TAHUN AJARAN ${escapeHtml(ctx.academicYearCode.replace('/', ' / '))}</div>` +
     '<div style="text-align:center;font-size:7.8pt;font-style:italic;color:#2B547E;margin:0.5mm 0 2.0mm 0;">Petunjuk Pengisian: Isilah dengan HURUF KAPITAL menggunakan pulpen hitam (1 huruf/angka per kotak, beri 1 kotak kosong antar kata).</div>' +
@@ -389,7 +429,7 @@ export function buildSpmbF4HtmlDocument(
     `<div><strong>NO. PENDAFTARAN :</strong> ${escapeHtml(r.registration_no || '-')}</div>` +
     `<div><strong>WAKTU KELUAR :</strong> ${escapeHtml(ctx.qrCaption[1])}</div>` +
     `<div><strong>NAMA CALON MURID :</strong> ${escapeHtml(isBlank ? '.'.repeat(50) : r.full_name || '-')}</div>` +
-    `<div><strong>TEMPAT, TGL LAHIR :</strong> ${escapeHtml(isBlank ? '.'.repeat(50) : `${r.birth_place || '-'}, ${r.birth_date || '-'}`)}</div>` +
+    `<div><strong>TEMPAT, TGL LAHIR :</strong> ${escapeHtml(isBlank ? '.'.repeat(50) : [r.birth_place, r.birth_date].filter(Boolean).join(', ') || '-')}</div>` +
     `<div><strong>GELOMBANG :</strong> ${escapeHtml(ctx.waveName || '-')}</div>` +
     `<div><strong>STATUS :</strong> ${escapeHtml(r.registration_status || '-')}</div>` +
     `<div><strong>PAS FOTO 3x4 :</strong> ${escapeHtml(!isBlank && hasUploadedDoc(ctx.files, 'PAS_FOTO_3X4') ? 'SUDAH DIUNGGAH' : 'MENYUSUL / DIBAWA SAAT VERIFIKASI')}</div>` +
@@ -485,42 +525,17 @@ export function buildSpmbF4HtmlDocument(
     '</tr></table>' +
     '</section>';
 
-  const css =
-    '@page{size:215mm 330mm;margin:11mm 15mm;}' +
-    '*{box-sizing:border-box;}' +
-    'body{margin:0;padding:0;background:#E2E8F0;color:#1A1A1A;font-family:\'Carlito\',\'Calibri\',Arial,sans-serif;font-size:9pt;text-align:left;}' +
-    '.f4-sheet{width:215mm;min-height:330mm;margin:6mm auto;padding:11mm 15mm;background:#FFFFFF;box-shadow:0 6px 24px rgba(15,23,42,0.14);}' +
-    '.formulir-wrap .docx-sec{background:#1E3A5F;color:#FFFFFF;font-weight:bold;font-size:9.2pt;padding:0.9mm 2.1mm;margin:0 0 0.7mm 0;}' +
-    '.docx-tbl{width:185mm;table-layout:fixed;border-collapse:collapse;border:none;font-size:8.4pt;line-height:1.2;}' +
-    '.docx-tbl td{border:none;text-align:left;}' +
-    '.sp-wrap{font-family:\'Times New Roman\',Times,serif;font-size:10.5pt;color:#111111;line-height:1.34;}' +
-    '.sp-tbl{border-collapse:collapse;border:none;}' +
-    '.sp-tbl td{border:none;text-align:left;}' +
-    '.sp-li{display:flex;gap:1.5mm;margin-bottom:1.1mm;text-align:left;}' +
-    '.sp-num{font-weight:bold;min-width:4.5mm;}' +
-    '.sp-sub{display:flex;gap:1.5mm;padding-left:5mm;margin-bottom:0.8mm;text-align:left;}' +
-    '.sp-sub span:first-child{min-width:4.5mm;}' +
-    '.print-toolbar{position:sticky;top:0;z-index:20;padding:10px 16px;background:#0B1E4D;color:#FFFFFF;border-bottom:2px solid #c79a45;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:Arial,sans-serif;}' +
-    '.print-btn{padding:9px 16px;font-weight:bold;font-size:13px;background:#c79a45;color:#141D33;border:none;border-radius:8px;cursor:pointer;}' +
-    '@media print{body{background:#FFFFFF;}.f4-sheet{width:185mm;min-height:auto;margin:0 auto;padding:0;box-shadow:none;}.f4-sheet-break{page-break-before:always;break-before:page;}-webkit-print-color-adjust:exact;print-color-adjust:exact;.no-print{display:none!important;}}';
+  return formPage1Html + formPage2Html + cardPageHtml + spPageHtml;
+}
 
-  return (
-    `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${escapeHtml(documentTitle)}</title>` +
-    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap">' +
-    `<style>${css}</style></head><body>` +
-    '<div class="no-print print-toolbar">' +
-    '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
-    '<button type="button" onclick="window.print()" class="print-btn">Cetak / Simpan PDF Ukuran F4 (215mm x 330mm)</button>' +
-    '<span style="font-size:12px;color:#E2E8F0;">Pilih kertas <strong>F4 / Folio (215 x 330 mm)</strong>, Margin <strong>Default / None</strong>, dan Scale <strong>100%</strong>.</span>' +
-    '</div>' +
-    '<span style="font-size:12px;color:#e3c179;font-weight:bold;">4 Lembar Resmi F4</span>' +
-    '</div>' +
-    formPage1Html +
-    formPage2Html +
-    cardPageHtml +
-    spPageHtml +
-    '</body></html>'
-  );
+export function buildSpmbF4HtmlDocument(
+  ctx: F4PrintContext,
+  qrModules: { size: number; get: (row: number, col: number) => number | boolean },
+  assetOriginUrl?: string,
+  documentTitle = 'Formulir SPMB F4'
+): string {
+  const sheetsHtml = buildSpmbF4SheetsFragment(ctx, qrModules, assetOriginUrl, false);
+  return wrapSpmbF4HtmlShell(documentTitle, '4 Lembar Resmi F4', sheetsHtml);
 }
 
 /**
@@ -528,16 +543,19 @@ export function buildSpmbF4HtmlDocument(
  */
 export async function openSpmbF4PrintWindow(
   bundle: SpmbRegistrantBundle,
-  originUrl?: string
+  originUrl?: string,
+  existingWindow?: Window | null
 ): Promise<boolean> {
   if (typeof window === 'undefined') return false;
-  const win = window.open('', '_blank', 'width=940,height=1080');
+  const win = existingWindow || window.open('', '_blank', 'width=940,height=1080');
   if (!win) return false;
 
-  win.document.write(
-    '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Menyiapkan Cetak F4...</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0B1E4D;">Menyiapkan dokumen cetak F4 resmi 4 lembar...</body></html>'
-  );
-  win.document.close();
+  if (!existingWindow) {
+    win.document.write(
+      '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Menyiapkan Cetak F4...</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0B1E4D;">Menyiapkan dokumen cetak F4 resmi 4 lembar...</body></html>'
+    );
+    win.document.close();
+  }
 
   const QRCodeMod = await import('qrcode');
   const resolvedOrigin = originUrl || window.location.origin;
@@ -545,6 +563,50 @@ export async function openSpmbF4PrintWindow(
   const qr = QRCodeMod.create(ctx.qrUrl, { errorCorrectionLevel: 'M' });
   const title = `Formulir F4 - ${bundle.registrant.registration_no || bundle.registrant.full_name || 'SPMB'}`;
   const html = buildSpmbF4HtmlDocument(ctx, qr.modules, resolvedOrigin, title);
+
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  return true;
+}
+
+/**
+ * Opens a single standalone F4 print window containing 4 sheets per registrant in the exact order provided.
+ */
+export async function openBatchSpmbF4PrintWindow(
+  bundles: SpmbRegistrantBundle[],
+  originUrl?: string,
+  existingWindow?: Window | null
+): Promise<boolean> {
+  if (typeof window === 'undefined' || bundles.length === 0) return false;
+  if (bundles.length === 1) {
+    return openSpmbF4PrintWindow(bundles[0], originUrl, existingWindow);
+  }
+
+  const win = existingWindow || window.open('', '_blank', 'width=940,height=1080');
+  if (!win) return false;
+
+  if (!existingWindow) {
+    win.document.write(
+      `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Menyiapkan Cetak Massal F4...</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0B1E4D;">Menyiapkan cetak massal ${bundles.length} formulir F4 (${bundles.length * 4} lembar)...</body></html>`
+    );
+    win.document.close();
+  }
+
+  const QRCodeMod = await import('qrcode');
+  const resolvedOrigin = originUrl || window.location.origin;
+
+  const fragments = bundles.map((bundle, idx) => {
+    const ctx = buildF4PrintContext(bundle, resolvedOrigin, 'filled');
+    const qr = QRCodeMod.create(ctx.qrUrl, { errorCorrectionLevel: 'M' });
+    return buildSpmbF4SheetsFragment(ctx, qr.modules, resolvedOrigin, idx > 0);
+  });
+
+  const firstNo = bundles[0]?.registrant.registration_no || '';
+  const lastNo = bundles[bundles.length - 1]?.registrant.registration_no || '';
+  const title = `Cetak Massal F4 (${firstNo} s.d. ${lastNo})`;
+  const rightLabel = `${bundles.length} Pendaftar (${bundles.length * 4} Lembar F4)`;
+  const html = wrapSpmbF4HtmlShell(title, rightLabel, fragments.join(''));
 
   win.document.open();
   win.document.write(html);

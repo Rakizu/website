@@ -15,14 +15,19 @@ export interface PanitiaActor {
   profile: CommitteeProfile;
 }
 
+export type PanitiaSortOrder = 'seq_desc' | 'seq_asc';
+export type PanitiaPrintFilter = 'ALL' | 'UNPRINTED' | 'PRINTED';
+
 export interface PanitiaListItem {
   id: string;
   registration_no: string;
+  sequence_no: number;
   registered_at: string;
   wave_id: string;
   wave_code: string;
   wave_name: string;
   full_name: string;
+  parent_name_display: string;
   gender: 'Laki-laki' | 'Perempuan';
   nisn: string;
   student_nik: string;
@@ -41,6 +46,9 @@ export interface PanitiaListItem {
   qr_verify_token: string;
   verifier_name: string;
   committee_notes: string;
+  printed_at: string | null;
+  printed_count: number;
+  printed_by: string;
 }
 
 export interface PanitiaStats {
@@ -51,6 +59,8 @@ export interface PanitiaStats {
   lunas: number;
   tunaiBelumLunas: number;
   transferMenungguCek: number;
+  belumDicetak: number;
+  latestSequenceNo: number;
 }
 
 export interface PanitiaListResponse {

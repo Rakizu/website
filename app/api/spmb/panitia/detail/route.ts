@@ -43,6 +43,7 @@ const committeePatchSchema = z.object({
 const ALLOWED_COMMITTEE_EDIT_FIELDS = new Set([
   'full_name',
   'nickname',
+  'gender',
   'nisn',
   'student_nik',
   'family_card_no',

@@ -19,3 +19,6 @@ For all work touching `/`, `/artikel/*`, `app/layout.tsx`, `app/globals.css`, `c
 
 ## Domain, Subdomain 1 Pintu, & SSO Cookie Canonical Contract
 For all work touching host routing (`proxy.ts`), `lib/site-urls.ts`, `lib/supabase/server.ts`, `lib/supabase/browser.ts`, `app/(publik)/layout.tsx`, `spmb.smpit-thoriquljannah.sch.id`, cross-subdomain cookies, or the SPMB Mode Persiapan release toggle, read [DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md](DOMAIN_SUBDOMAIN_SSO_CANONICAL_CONTRACT.md) first and preserve the single-project SSO and route group isolation contracts.
+
+## SPMB Express 1-Page Form, WhatsApp Redirect, Branded QR & Realtime Print Contract
+For all work touching the express 1-page SPMB form (`components/spmb/SpmbWizard.tsx`), parent WhatsApp Pelayanan confirmation redirect (`buildParentWaConfirmationUrl`), dedicated `/spmb/qr` (`spmb.domain/qr`) school-logo QR generator (`lib/spmb/qr-branded.ts`), or committee realtime print ordering, batch F4 printing, and offline blank F4 kits (`app/api/spmb/panitia/print-batch/route.ts`), read [SPMB_EXPRESS_QR_PRINT_CANONICAL_CONTRACT.md](SPMB_EXPRESS_QR_PRINT_CANONICAL_CONTRACT.md) first.

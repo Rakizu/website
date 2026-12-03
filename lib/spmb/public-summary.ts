@@ -28,7 +28,9 @@ export interface PublicSpmbSummary {
   maintenanceMode: boolean;
   maintenanceMessage: string;
   schoolSettings: {
+    nama_yayasan: string;
     nama_sekolah: string;
+    npsn: string;
     email: string;
     wa_pelayanan: WaPelayananItem[];
   };
@@ -46,7 +48,9 @@ const EMPTY_SPMB_SUMMARY: PublicSpmbSummary = {
   maintenanceMode: false,
   maintenanceMessage: '',
   schoolSettings: {
+    nama_yayasan: '',
     nama_sekolah: '',
+    npsn: '',
     email: '',
     wa_pelayanan: [],
   },
@@ -116,7 +120,9 @@ export const getPublicSpmbSummary = cache(async (): Promise<PublicSpmbSummary> =
       maintenanceMessage:
         activeYear.school_settings.pesan_persiapan || DEFAULT_PREPARATION_MESSAGE,
       schoolSettings: {
+        nama_yayasan: activeYear.school_settings.nama_yayasan,
         nama_sekolah: activeYear.school_settings.nama_sekolah,
+        npsn: activeYear.school_settings.npsn,
         email: activeYear.school_settings.email,
         wa_pelayanan: activeYear.school_settings.wa_pelayanan,
       },

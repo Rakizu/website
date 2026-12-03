@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  MessageCircle,
   Printer,
   Search,
   Upload,
@@ -12,6 +13,7 @@ import {
 import {
   SPMB_BERKAS_SPEC,
   SPMB_DAPODIK_REFS,
+  buildParentPaymentProofWaUrl,
   getFileStatusMeta,
   getPaymentStatusMeta,
   getRegistrationStatusMeta,
@@ -59,6 +61,8 @@ export function SpmbCheckStatusClient({ initialRegNo = '' }: { initialRegNo?: st
   const hydrateDraftFromBundle = (b: SpmbRegistrantBundle) => {
     const r = b.registrant;
     setProfileDraft({
+      birth_place: r.birth_place || '',
+      birth_date: r.birth_date || '',
       nisn: r.nisn || '',
       student_nik: r.student_nik || '',
       family_card_no: r.family_card_no || '',
@@ -456,7 +460,7 @@ export function SpmbCheckStatusClient({ initialRegNo = '' }: { initialRegNo?: st
                     </div>
                   ) : null}
                   {bundle.payment.signedUrl ? (
-                    <div className="pt-1">
+                    <div className="pt-1 flex flex-wrap items-center gap-3">
                       <a
                         href={bundle.payment.signedUrl}
                         target="_blank"
@@ -466,6 +470,22 @@ export function SpmbCheckStatusClient({ initialRegNo = '' }: { initialRegNo?: st
                         <span>Lihat Bukti Transfer Terunggah ({bundle.payment.file_name})</span>
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
+                      {bundle.payment.verification_status !== 'TERVERIFIKASI_LUNAS' ? (
+                        <a
+                          href={
+                            buildParentPaymentProofWaUrl(
+                              bundle,
+                              typeof window !== 'undefined' ? window.location.origin : ''
+                            ).url
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-11 px-3.5 py-2 rounded-xl bg-[#065F46] text-white text-xs font-heading font-semibold inline-flex items-center gap-1.5 hover:bg-[#054d39]"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Kabari WA Panitia</span>
+                        </a>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -626,6 +646,31 @@ export function SpmbCheckStatusClient({ initialRegNo = '' }: { initialRegNo?: st
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <SpmbFieldShell id="upd-tempat-lahir" label="Tempat Lahir Anak">
+                <input
+                  id="upd-tempat-lahir"
+                  type="text"
+                  value={profileDraft.birth_place || ''}
+                  onChange={(e) =>
+                    setProfileDraft((p) => ({ ...p, birth_place: e.target.value }))
+                  }
+                  placeholder="Contoh: Sinjai"
+                  className={SPMB_INPUT_CLASS}
+                />
+              </SpmbFieldShell>
+
+              <SpmbFieldShell id="upd-tgl-lahir" label="Tanggal Lahir Anak">
+                <input
+                  id="upd-tgl-lahir"
+                  type="date"
+                  value={profileDraft.birth_date || ''}
+                  onChange={(e) =>
+                    setProfileDraft((p) => ({ ...p, birth_date: e.target.value }))
+                  }
+                  className={SPMB_INPUT_CLASS}
+                />
+              </SpmbFieldShell>
+
               <SpmbFieldShell id="upd-nisn" label="NISN (10 Digit)">
                 <input
                   id="upd-nisn"

@@ -1,5 +1,11 @@
 import type { SpmbDocKey } from '@/lib/spmb/storage';
 import type { SpmbRole } from '@/lib/spmb/auth';
+import {
+  getRootDomain,
+  isCanonicalMainHost,
+  isSpmbHost,
+  isSubdomainRoutingEnabled,
+} from '@/lib/site-urls';
 
 export type AcademicYearStatus = 'active' | 'upcoming' | 'archived';
 export type WaveStatus = 'BUKA' | 'TUTUP' | 'PENUH';
@@ -120,7 +126,7 @@ export interface SpmbRegistrantRow {
   family_card_no: string;
   birth_cert_no: string;
   birth_place: string;
-  birth_date: string;
+  birth_date: string | null;
   religion: string;
   child_order: number | null;
   siblings_count: number | null;
@@ -196,6 +202,9 @@ export interface SpmbRegistrantRow {
   verified_by: string | null;
   committee_notes: string;
   verified_at: string | null;
+  printed_at?: string | null;
+  printed_count?: number;
+  printed_by?: string;
   created_at: string;
   updated_at: string;
 }
@@ -778,3 +787,146 @@ export const ROLE_LABELS: Record<SpmbRole, string> = {
   PELAYANAN: 'Panitia Pelayanan',
   BENDAHARA: 'Bendahara',
 };
+
+export function resolvePrimaryParentName(
+  registrant: Pick<SpmbRegistrantRow, 'father_name' | 'mother_name' | 'guardian_name'>
+): string {
+  return (
+    String(registrant.father_name || '').trim() ||
+    String(registrant.mother_name || '').trim() ||
+    String(registrant.guardian_name || '').trim() ||
+    ''
+  );
+}
+
+export function resolveSpmbVerifyPageBaseUrl(originUrl?: string, fallbackWebsite?: string): string {
+  const resolvedOrigin =
+    originUrl ||
+    (typeof window !== 'undefined'
+      ? window.location.origin
+      : `https://${fallbackWebsite || getRootDomain()}`);
+  try {
+    const parsedOrigin = new URL(resolvedOrigin);
+    if (isSpmbHost(parsedOrigin.host)) {
+      return `${parsedOrigin.origin}/verifikasi`;
+    }
+    if (isCanonicalMainHost(parsedOrigin.host) && isSubdomainRoutingEnabled()) {
+      return `https://spmb.${getRootDomain()}/verifikasi`;
+    }
+    return `${parsedOrigin.origin}/spmb/verifikasi`;
+  } catch {
+    return `${resolvedOrigin}/spmb/verifikasi`;
+  }
+}
+
+export function resolveSpmbVerifyLink(
+  registrationNo: string,
+  qrVerifyToken: string,
+  originUrl?: string,
+  fallbackWebsite?: string
+): string {
+  const base = resolveSpmbVerifyPageBaseUrl(originUrl, fallbackWebsite);
+  const qs = new URLSearchParams();
+  if (registrationNo) qs.set('no', registrationNo);
+  if (qrVerifyToken) qs.set('scan', qrVerifyToken);
+  return `${base}?${qs.toString()}`;
+}
+
+function pickWaPelayananContact(
+  settings: SchoolSettings,
+  contactIndex = 0
+): WaPelayananItem {
+  const list =
+    Array.isArray(settings.wa_pelayanan) && settings.wa_pelayanan.length > 0
+      ? settings.wa_pelayanan
+      : SPMB_DEFAULT_SETTINGS.wa_pelayanan;
+  const rawContact = list[contactIndex] || list[0];
+  const nomor = rawContact.nomor || '085326999906';
+  return {
+    nama: rawContact.nama || 'Panitia SPMB',
+    nomor,
+    wa_intl: rawContact.wa_intl || toIntlWaPhone(nomor),
+  };
+}
+
+export function buildParentWaConfirmationUrl(
+  bundle: SpmbRegistrantBundle,
+  originUrl?: string,
+  contactIndex = 0
+): { url: string; contact: WaPelayananItem; message: string } {
+  const settings = bundle.academicYear?.school_settings || SPMB_DEFAULT_SETTINGS;
+  const contact = pickWaPelayananContact(settings, contactIndex);
+
+  const r = bundle.registrant;
+  const parentName = resolvePrimaryParentName(r) || '-';
+  const verifyUrl = resolveSpmbVerifyLink(
+    r.registration_no,
+    r.qr_verify_token,
+    originUrl,
+    settings.website
+  );
+
+  let payLine = 'Transfer Bank (Bukti transfer menyusul)';
+  if (bundle.payment?.method === 'BAYAR_TUNAI_SEKOLAH') {
+    payLine = 'Bayar Tunai di Sekolah (Kantor TU)';
+  } else if (bundle.payment?.object_path || r.payment_status === 'MENUNGGU_VERIFIKASI_BAYAR') {
+    payLine = 'Transfer Bank (Bukti transfer sudah diunggah)';
+  } else if (r.payment_status === 'LUNAS') {
+    payLine = 'Lunas Terverifikasi';
+  }
+
+  const lines = [
+    `Assalamu'alaikum ${contact.nama},`,
+    `Saya telah mendaftarkan calon murid baru ${settings.nama_sekolah || 'SMP IT Thoriqul Jannah'} TA ${bundle.academicYear?.code || '2027/2028'}:`,
+    '',
+    `No. Pendaftaran : ${r.registration_no}`,
+    `Gelombang       : ${bundle.wave?.name || '-'}`,
+    `Nama Anak       : ${r.full_name}`,
+    `Jenis Kelamin   : ${r.gender}`,
+    `Nama Orang Tua  : ${parentName}`,
+    `No. WhatsApp    : ${r.parent_wa_phone}`,
+    `Asal Sekolah    : ${r.prev_school_name || '-'}`,
+    `Pembayaran      : ${payLine}`,
+    '',
+    `Cek Data Panitia: ${verifyUrl}`,
+    'Mohon konfirmasi dan tindak lanjut berkas. Terima kasih.',
+  ];
+  const message = lines.join('\n');
+  return {
+    url: `https://wa.me/${contact.wa_intl}?text=${encodeURIComponent(message)}`,
+    contact,
+    message,
+  };
+}
+
+export function buildParentPaymentProofWaUrl(
+  bundle: SpmbRegistrantBundle,
+  originUrl?: string,
+  contactIndex = 0
+): { url: string; contact: WaPelayananItem; message: string } {
+  const settings = bundle.academicYear?.school_settings || SPMB_DEFAULT_SETTINGS;
+  const contact = pickWaPelayananContact(settings, contactIndex);
+  const r = bundle.registrant;
+  const verifyUrl = resolveSpmbVerifyLink(
+    r.registration_no,
+    r.qr_verify_token,
+    originUrl,
+    settings.website
+  );
+
+  const lines = [
+    `Assalamu'alaikum ${contact.nama},`,
+    `Saya telah mengunggah bukti transfer pendaftaran SPMB untuk:`,
+    `No. Pendaftaran : ${r.registration_no}`,
+    `Nama Anak       : ${r.full_name}`,
+    `Nama Orang Tua  : ${resolvePrimaryParentName(r) || '-'}`,
+    `Cek Verifikasi  : ${verifyUrl}`,
+    'Mohon bantuan verifikasi pembayaran. Terima kasih.',
+  ];
+  const message = lines.join('\n');
+  return {
+    url: `https://wa.me/${contact.wa_intl}?text=${encodeURIComponent(message)}`,
+    contact,
+    message,
+  };
+}
