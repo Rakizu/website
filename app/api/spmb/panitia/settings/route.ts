@@ -28,6 +28,9 @@ const settingsPatchSchema = z.object({
     opsi_tunai_sekolah: z.array(z.string().trim().min(3).max(200)).optional(),
     mode_persiapan: z.boolean().optional(),
     pesan_persiapan: z.string().trim().max(400).optional(),
+    kuota_total_spmb: z.coerce.number().int().min(0).max(5000).optional(),
+    spp_bulanan_rp: z.coerce.number().int().min(0).max(100_000_000).optional(),
+    ekskul_bulanan_rp: z.coerce.number().int().min(0).max(100_000_000).optional(),
     wa_pelayanan: z
       .array(
         z.object({

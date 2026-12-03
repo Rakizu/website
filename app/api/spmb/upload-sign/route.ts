@@ -25,6 +25,8 @@ const uploadSignSchema = z.object({
     'SKL_IJAZAH',
     'SERTIFIKAT_PRESTASI',
     'BUKTI_TRANSFER',
+    'TTD_ORTU',
+    'TTD_SISWA',
     'FORMULIR_F4',
   ]),
   mime_type: z.string().trim().min(1),
@@ -58,6 +60,16 @@ export async function POST(request: NextRequest) {
     if (input.upload_kind === 'FORMULIR_F4' && allowedMime !== 'application/pdf') {
       return NextResponse.json(
         { ok: false, message: 'Arsip formulir F4 harus berformat PDF.' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      (input.upload_kind === 'TTD_ORTU' || input.upload_kind === 'TTD_SISWA') &&
+      (allowedMime !== 'image/png' || input.size_bytes > 524_288)
+    ) {
+      return NextResponse.json(
+        { ok: false, message: 'Tanda tangan digital harus berformat PNG maksimal 512 KB.' },
         { status: 400 }
       );
     }
@@ -121,7 +133,14 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
       nextVersion = (payRow?.version || 0) + 1;
     } else if (input.upload_kind === 'FORMULIR_F4') {
-      nextVersion = registrant.pdf_formulir_object_path ? 2 : 1;
+      const m = /__v(\d+)\./.exec(registrant.pdf_formulir_object_path || '');
+      nextVersion = m ? Number(m[1]) + 1 : registrant.pdf_formulir_object_path ? 2 : 1;
+    } else if (input.upload_kind === 'TTD_ORTU') {
+      const m = /__v(\d+)\./.exec(registrant.ttd_ortu_object_path || '');
+      nextVersion = m ? Number(m[1]) + 1 : registrant.ttd_ortu_object_path ? 2 : 1;
+    } else if (input.upload_kind === 'TTD_SISWA') {
+      const m = /__v(\d+)\./.exec(registrant.ttd_siswa_object_path || '');
+      nextVersion = m ? Number(m[1]) + 1 : registrant.ttd_siswa_object_path ? 2 : 1;
     } else {
       const { data: fileRow } = await admin
         .from('spmb_registrant_files')

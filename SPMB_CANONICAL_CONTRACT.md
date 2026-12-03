@@ -81,6 +81,8 @@ flowchart TD
 | `SKL_IJAZAH` | `05_SKL_IJAZAH` | `05_SKL_IJAZAH__v{N}.{ext}` |
 | `SERTIFIKAT_PRESTASI` | `06_SERTIFIKAT_PRESTASI` | `06_SERTIFIKAT_PRESTASI__v{N}.{ext}` |
 | Bukti Transfer Bank (`spmb_payments`) | `07_BUKTI_TRANSFER` | `07_BUKTI_TRANSFER__v{N}.{ext}` |
+| Tanda Tangan Orang Tua (Opsional PNG) | `08_TTD_ORTU` | `08_TTD_ORTU__v{N}.png` |
+| Tanda Tangan Calon Murid (Opsional PNG) | `09_TTD_SISWA` | `09_TTD_SISWA__v{N}.png` |
 | Formulir Cetak F4 | `99_FORMULIR_F4` | `99_FORMULIR_F4__v{N}.pdf` |
 
 ### 3.3 Larangan Base64 & Kompresi Biner
@@ -123,7 +125,7 @@ Urutan dan nama kolom ekspor CSV/Excel `Siap_Dapodik`:
 
 ### 5.1 Daftar Status Baku
 - `academic_year.status`: `active`, `upcoming`, `archived`
-- `wave.status`: `BUKA`, `TUTUP`, `PENUH`
+- `wave.status` (database): `BUKA`, `TUTUP`, `PENUH` (evaluasi real-time WITA juga mengembalikan `BELUM_BUKA` bila tanggal berjalan `< start_date`, serta otomatis menjadi `TUTUP` melewati `end_date` atau `PENUH` bila kuota tahunan `kuota_total_spmb` terpenuhi)
 - `registration_status`: `MENUNGGU_VERIFIKASI`, `PERLU_REVISI`, `TERVERIFIKASI`, `DITERIMA`, `DITOLAK`, `MENGUNDURKAN_DIRI`
 - `payment_status`: `MENUNGGU_PEMBAYARAN`, `BAYAR_TUNAI_BELUM_LUNAS`, `MENUNGGU_VERIFIKASI_BAYAR`, `LUNAS`, `DITOLAK`
 - `payment.method`: `TRANSFER_BANK`, `BAYAR_TUNAI_SEKOLAH`
@@ -146,7 +148,7 @@ Seluruh fungsi transaksi berada di schema privat `spmb_internal`, dipanggil oleh
 
 ### 5.3 Kode Error Domain dari Postgres
 Kode exception yang harus dipetakan ke pesan ramah pengguna oleh Route Handler `/api/spmb/*`:
-- Pendaftaran: `IDEMPOTENCY_KEY_TIDAK_VALID`, `IDEMPOTENCY_KEY_WAJIB`, `TAHUN_AJARAN_AKTIF_TIDAK_DITEMUKAN`, `GELOMBANG_WAJIB_DIPILIH`, `GELOMBANG_TIDAK_AKTIF_ATAU_DITUTUP`, `KUOTA_GELOMBANG_PENUH`, `NAMA_LENGKAP_ANAK_WAJIB`, `JENIS_KELAMIN_WAJIB`, `TEMPAT_LAHIR_ANAK_WAJIB`, `TANGGAL_LAHIR_ANAK_WAJIB`, `NOMOR_WA_AKTIF_WAJIB`, `NIK_SUDAH_TERDAFTAR_TAHUN_INI`, `PERNYATAAN_WAJIB_DISETUJUI`, `METODE_PEMBAYARAN_TIDAK_VALID`, `OPSI_BAYAR_TUNAI_DINONAKTIFKAN`, `KETERANGAN_BAYAR_TUNAI_WAJIB`
+- Pendaftaran: `IDEMPOTENCY_KEY_TIDAK_VALID`, `IDEMPOTENCY_KEY_WAJIB`, `TAHUN_AJARAN_AKTIF_TIDAK_DITEMUKAN`, `GELOMBANG_WAJIB_DIPILIH`, `GELOMBANG_TIDAK_AKTIF_ATAU_DITUTUP`, `GELOMBANG_BELUM_DIBUKA`, `GELOMBANG_SUDAH_BERAKHIR`, `KUOTA_TAHUNAN_PENUH`, `KUOTA_GELOMBANG_PENUH`, `NAMA_LENGKAP_ANAK_WAJIB`, `JENIS_KELAMIN_WAJIB`, `TEMPAT_LAHIR_ANAK_WAJIB`, `TANGGAL_LAHIR_ANAK_WAJIB`, `NOMOR_WA_AKTIF_WAJIB`, `NIK_SUDAH_TERDAFTAR_TAHUN_INI`, `PERNYATAAN_WAJIB_DISETUJUI`, `METODE_PEMBAYARAN_TIDAK_VALID`, `OPSI_BAYAR_TUNAI_DINONAKTIFKAN`, `KETERANGAN_BAYAR_TUNAI_WAJIB`
 - Berkas & Bayar: `JENIS_BERKAS_TIDAK_DITEMUKAN`, `DATA_PEMBAYARAN_TIDAK_DITEMUKAN`, `SHA256_BUKTI_TRANSFER_WAJIB`, `BUKTI_TRANSFER_DUPLIKAT`, `PEMBAYARAN_SUDAH_LUNAS`
 - Panitia & Rollover: `STATUS_PENDAFTARAN_TIDAK_VALID`, `PENDAFTAR_TIDAK_DITEMUKAN`, `STATUS_REVISI_TIDAK_VALID`, `BERKAS_TIDAK_DITEMUKAN`, `STATUS_VERIFIKASI_BAYAR_TIDAK_VALID`, `FORMAT_TAHUN_AJARAN_TIDAK_VALID`, `TAHUN_AJARAN_SUDAH_ADA`, `forbidden`
 
@@ -171,7 +173,7 @@ Kode exception yang harus dipetakan ke pesan ramah pengguna oleh Route Handler `
 - **Tipografi & Motif Identitas:** Memakai `Plus Jakarta Sans`, `Outfit`, dan `Lora` italic dari [layout.tsx](file:///Users/rakizu/Development/Project/school/web/app/layout.tsx), plus motif [IslamicPattern.tsx](file:///Users/rakizu/Development/Project/school/web/components/ui/IslamicPattern.tsx) (`opacity <= 0.08`) hanya pada pita tajuk Navy `#0B1E4D`.
 - **Ergonomi & Kualitas Antislop:** Minimal *touch target* `48px` (`min-h-12`), input minimal `16px` (`text-base`), label visible pada setiap field, state `Loading`/`Empty`/`Error` yang jujur tanpa data fiktif, navigasi keyboard lengkap (`Tab`/`Enter`/`Escape` dengan `:focus-visible` 3px), tanpa em-dash, dan tanpa animasi berat yang mengabaikan `prefers-reduced-motion`.
 - **Isolasi Layout `web/`:** [Navbar.tsx](file:///Users/rakizu/Development/Project/school/web/components/layout/Navbar.tsx), [SmoothScroll.tsx](file:///Users/rakizu/Development/Project/school/web/components/layout/SmoothScroll.tsx), [CustomCursor.tsx](file:///Users/rakizu/Development/Project/school/web/components/ui/CustomCursor.tsx), dan footer editorial nonaktif ketika `pathname?.startsWith('/spmb')`.
-- **Cetak F4 Dinamis:** `jspdf` dan `qrcode` wajib dimuat lewat *dynamic `import()`* saat user mengunduh Formulir F4 (`215mm x 330mm`, dua logo resmi `/uploads/school-logo.png` dan `yayasan-logo.png`).
+- **Cetak F4 Dinamis 4 Lembar (1:1 GAS `PrintSpmbF4.html`):** `jspdf` dan `qrcode` wajib dimuat lewat *dynamic `import()`* saat user mengunduh PDF ([lib/spmb/pdf-f4.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/pdf-f4.ts)) atau membuka cetak browser langsung ([lib/spmb/print-f4-html.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/print-f4-html.ts)) dengan pemetaan terpusat di [lib/spmb/print-f4-context.ts](file:///Users/rakizu/Development/Project/school/web/lib/spmb/print-f4-context.ts). Ukuran kertas `215mm x 330mm` (margin `11mm x 15mm`), berisi **4 lembar**: (1) Kop Yayasan kiri `/uploads/yayasan-logo.png` & Sekolah kanan `/uploads/school-logo.png`, kotak 1-huruf-per-kotak Bagian A-C + QR stamp `15mm`; (2) Bagian D-F + 3 kolom TTD; (3) Kartu Bukti Pendaftaran, Verifikasi QR `38mm` & Pembayaran; dan (4) Surat Pernyataan Peserta Didik Baru ber-kop hijau `#14452F` + tabel kewajiban bulanan dinamis (`spp_bulanan_rp`, `ekskul_bulanan_rp`). Tersedia pula fitur unduh/cetak Blangko F4 kosong di konsol panitia.
 
 ---
 

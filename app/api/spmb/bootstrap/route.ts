@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { SPMB_BERKAS_SPEC, type WaveSummary } from '@/lib/spmb/constants';
+import { SPMB_BERKAS_SPEC, normalizeWavesWithWita, type WaveSummary } from '@/lib/spmb/constants';
 import { fetchActiveAcademicYear } from '@/lib/spmb/bundle-server';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +33,11 @@ export async function GET() {
       console.error('[spmb/bootstrap] waves error:', wavesErr);
     }
 
+    const normalizedWaves = normalizeWavesWithWita(
+      ((wavesData || []) as WaveSummary[]).filter(Boolean),
+      activeYear.school_settings.kuota_total_spmb || 0
+    );
+
     return NextResponse.json({
       ok: true,
       activeYear: {
@@ -42,7 +47,7 @@ export async function GET() {
         label: activeYear.label,
         school_settings: activeYear.school_settings,
       },
-      waves: ((wavesData || []) as WaveSummary[]).filter(Boolean),
+      waves: normalizedWaves,
       initialSchools: schoolsData || [],
       berkasSpec: SPMB_BERKAS_SPEC,
     });

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, Info, XCircle } from 'lucide-react';
 import {
   BADGE_TONE_CLASSES,
@@ -111,7 +111,11 @@ export interface SignedUploadInput {
  * uploads directly to `spmb-private` (`upsert: false`), and commits metadata through Postgres RPC.
  */
 export async function executeSignedSpmbUpload(input: SignedUploadInput) {
-  const prepared = await prepareFileForSignedUpload(input.file);
+  const isSignaturePng = input.uploadKind === 'TTD_ORTU' || input.uploadKind === 'TTD_SISWA';
+  const prepared = await prepareFileForSignedUpload(input.file, {
+    preservePng: isSignaturePng,
+    maxBytes: isSignaturePng ? 524_288 : undefined,
+  });
 
   const signRes = await fetch('/api/spmb/upload-sign', {
     method: 'POST',
@@ -209,4 +213,46 @@ export function triggerBlobDownload(blob: Blob, fileName: string) {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/**
+ * Renders a square thumbnail preview for selected image files before upload.
+ */
+export function SpmbFileThumbnail({
+  file,
+  alt,
+  sizeClass = 'w-14 h-14',
+}: {
+  file: File;
+  alt: string;
+  sizeClass?: string;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file.type.startsWith('image/')) return;
+    let active = true;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (active && typeof reader.result === 'string') {
+        setSrc(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    return () => {
+      active = false;
+    };
+  }, [file]);
+
+  if (!src) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      width={64}
+      height={64}
+      className={`${sizeClass} object-cover rounded-lg border border-[#0B1E4D]/20 shrink-0 bg-white`}
+    />
+  );
 }

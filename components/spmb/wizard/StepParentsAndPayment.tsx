@@ -1,16 +1,18 @@
 'use client';
 
-import React from 'react';
-import { Banknote, Building2, CheckCircle2, Upload } from 'lucide-react';
+import React, { useState } from 'react';
+import { Banknote, Building2, Check, CheckCircle2, Copy, Upload } from 'lucide-react';
 import {
   SPMB_DAPODIK_REFS,
   type SchoolSettings,
 } from '@/lib/spmb/constants';
 import {
   SPMB_INPUT_CLASS,
+  SPMB_SECONDARY_BTN_CLASS,
   SPMB_SELECT_CLASS,
   SPMB_TEXTAREA_CLASS,
   SpmbFieldShell,
+  SpmbFileThumbnail,
 } from '@/components/spmb/SpmbUi';
 import type { SpmbWizardFormState } from '@/components/spmb/wizard/types';
 
@@ -263,11 +265,23 @@ export function StepPayment({
   onSelectProofFile: (file: File | null) => void;
 }) {
   const p = form.pembayaran;
+  const [copiedRek, setCopiedRek] = useState(false);
   const allowCash = settings.izinkan_bayar_tunai_sekolah !== false;
   const opsiList =
     settings.opsi_tunai_sekolah && settings.opsi_tunai_sekolah.length > 0
       ? settings.opsi_tunai_sekolah
       : SPMB_DAPODIK_REFS.bankPopuler;
+
+  const handleCopyRekening = async () => {
+    if (!settings.bank_rekening || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(settings.bank_rekening);
+      setCopiedRek(true);
+      window.setTimeout(() => setCopiedRek(false), 2500);
+    } catch {
+      // Clipboard blocked in restricted browser contexts
+    }
+  };
 
   const nominalFormatted =
     settings.nominal_pendaftaran && settings.nominal_pendaftaran > 0
@@ -341,20 +355,39 @@ export function StepPayment({
               Rekening Resmi Sekolah
             </div>
             {settings.bank_rekening ? (
-              <div className="space-y-1 text-sm text-[#141D33]">
-                <div>
-                  Bank: <strong className="text-[#0B1E4D]">{settings.bank_nama || '-'}</strong>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1 text-sm text-[#141D33]">
+                  <div>
+                    Bank: <strong className="text-[#0B1E4D]">{settings.bank_nama || '-'}</strong>
+                  </div>
+                  <div>
+                    No. Rekening:{' '}
+                    <strong className="text-[#0B1E4D] text-base tabular-nums">{settings.bank_rekening}</strong>
+                  </div>
+                  <div>
+                    Atas Nama: <strong>{settings.bank_atas_nama}</strong>
+                  </div>
+                  <div>
+                    Nominal: <strong>{nominalFormatted}</strong>
+                  </div>
                 </div>
-                <div>
-                  No. Rekening:{' '}
-                  <strong className="text-[#0B1E4D] text-base">{settings.bank_rekening}</strong>
-                </div>
-                <div>
-                  Atas Nama: <strong>{settings.bank_atas_nama}</strong>
-                </div>
-                <div>
-                  Nominal: <strong>{nominalFormatted}</strong>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyRekening()}
+                  className={`${SPMB_SECONDARY_BTN_CLASS} text-xs sm:text-sm shrink-0`}
+                >
+                  {copiedRek ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#065F46] shrink-0" aria-hidden="true" />
+                      <span>Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Salin Rekening</span>
+                    </>
+                  )}
+                </button>
               </div>
             ) : (
               <p className="text-sm text-[#78350F] bg-[#FEF3C7] border border-[#78350F]/20 rounded-lg p-3">
@@ -424,13 +457,19 @@ export function StepPayment({
               </label>
 
               {paymentProofFile ? (
-                <div className="flex items-center gap-2 text-xs font-medium text-[#065F46] bg-[#ECFDF5] border border-[#065F46]/25 rounded-lg px-3 py-2">
+                <div className="flex items-center gap-3 text-xs font-medium text-[#065F46] bg-[#ECFDF5] border border-[#065F46]/25 rounded-lg px-3 py-2">
+                  <SpmbFileThumbnail
+                    key={`${paymentProofFile.name}-${paymentProofFile.size}-${paymentProofFile.lastModified}`}
+                    file={paymentProofFile}
+                    alt="Pratinjau bukti transfer"
+                    sizeClass="w-12 h-12"
+                  />
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-[240px]">{paymentProofFile.name}</span>
+                  <span className="truncate max-w-[200px]">{paymentProofFile.name}</span>
                   <button
                     type="button"
                     onClick={() => onSelectProofFile(null)}
-                    className="underline text-[#991B1B] font-semibold ml-1"
+                    className="underline text-[#991B1B] font-semibold ml-1 cursor-pointer"
                   >
                     Hapus
                   </button>

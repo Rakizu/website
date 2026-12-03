@@ -54,14 +54,32 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob>
  * Prepares a binary file for signed Storage upload: compresses images to ~200-350 KB JPEG
  * via Canvas (preventing Base64 storage) while passing valid PDF files through under 4 MB.
  */
-export async function prepareFileForSignedUpload(file: File): Promise<PreparedUploadBinary> {
+export async function prepareFileForSignedUpload(
+  file: File,
+  options?: { preservePng?: boolean; maxBytes?: number }
+): Promise<PreparedUploadBinary> {
   const allowedMime = resolveAllowedMime(file.type);
   if (!allowedMime) {
     throw new Error('Format file harus berupa JPG, PNG, WebP, atau PDF.');
   }
 
+  const maxBytes = options?.maxBytes || SPMB_MAX_FILE_BYTES;
+  if (allowedMime === 'image/png' && options?.preservePng) {
+    if (file.size > maxBytes) {
+      throw new Error('Ukuran gambar PNG melebihi batas maksimal yang diizinkan.');
+    }
+    const sha256Hex = await computeBlobSha256(file);
+    return {
+      blob: file,
+      mimeType: 'image/png',
+      fileName: file.name || 'tanda-tangan.png',
+      sizeBytes: file.size,
+      sha256Hex,
+    };
+  }
+
   if (allowedMime === 'application/pdf') {
-    if (file.size > SPMB_MAX_FILE_BYTES) {
+    if (file.size > maxBytes) {
       throw new Error('Ukuran berkas PDF melebihi batas maksimal 4 MB.');
     }
     const sha256Hex = await computeBlobSha256(file);

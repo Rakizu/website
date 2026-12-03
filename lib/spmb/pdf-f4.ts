@@ -1,31 +1,23 @@
 'use client';
 
-import type { SpmbDocKey } from '@/lib/spmb/storage';
+import type { jsPDF } from 'jspdf';
+import type { SpmbRegistrantBundle } from '@/lib/spmb/constants';
 import {
-  getRootDomain,
-  isCanonicalMainHost,
-  isSpmbHost,
-  isSubdomainRoutingEnabled,
-} from '@/lib/site-urls';
-import {
-  SPMB_DAPODIK_REFS,
-  type SpmbRegistrantBundle,
-} from '@/lib/spmb/constants';
+  buildBlankPrintBundle,
+  buildF4PrintContext,
+  formatPaymentSummaryText,
+  formatRupiahId,
+  hasUploadedDoc,
+  isMatchOption,
+  splitTextIntoBoxRows,
+  textToCharBoxes,
+  type F4PrintAcademicMeta,
+} from '@/lib/spmb/print-f4-context';
 
-function valueOrDots(val: string | number | null | undefined, dotsCount = 28): string {
-  const clean = val === null || val === undefined ? '' : String(val).trim();
-  return clean || '.'.repeat(dotsCount);
-}
-
-function isMatchOption(actual: string | null | undefined, target: string): boolean {
-  return String(actual || '')
-    .toLowerCase()
-    .includes(String(target || '').toLowerCase());
-}
-
-async function fetchPublicImageDataUrl(path: string): Promise<string | null> {
+async function fetchImageDataUrl(url: string | null | undefined): Promise<string | null> {
+  if (!url) return null;
   try {
-    const res = await fetch(path);
+    const res = await fetch(url);
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise((resolve) => {
@@ -42,238 +34,197 @@ async function fetchPublicImageDataUrl(path: string): Promise<string | null> {
 export interface GeneratedF4Pdf {
   blob: Blob;
   fileName: string;
+  pageCount: number;
 }
 
-/**
- * Generates an official F4 Folio (215mm x 330mm) SPMB registration form + QR verification card
- * using dynamic imports so `jspdf` and `qrcode` stay out of the main bundle.
- */
-export async function generateSpmbF4Pdf(
-  bundle: SpmbRegistrantBundle,
-  originUrl?: string
-): Promise<GeneratedF4Pdf> {
-  const [{ jsPDF }, QRCodeMod, schoolLogoData, yayasanLogoData] = await Promise.all([
-    import('jspdf'),
-    import('qrcode'),
-    fetchPublicImageDataUrl('/uploads/school-logo.png'),
-    fetchPublicImageDataUrl('/uploads/yayasan-logo.png'),
-  ]);
+interface PdfImageAssets {
+  yayasanLogo: string | null;
+  schoolLogo: string | null;
+  sigOrtu: string | null;
+  sigSiswa: string | null;
+  sigVerifikator: string | null;
+}
 
-  const r = bundle.registrant;
-  const s = bundle.academicYear.school_settings;
-  const files = bundle.files || [];
-  const pay = bundle.payment;
-  const resolvedOrigin =
-    originUrl ||
-    (typeof window !== 'undefined' ? window.location.origin : `https://${s.website || 'smpit-thoriquljannah.sch.id'}`);
-
-  let qrBaseUrl: string;
+function addPngSafe(
+  doc: jsPDF,
+  dataUrl: string | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  if (!dataUrl || !dataUrl.startsWith('data:image/')) return;
   try {
-    const parsedOrigin = new URL(resolvedOrigin);
-    if (isSpmbHost(parsedOrigin.host)) {
-      qrBaseUrl = `${parsedOrigin.origin}/verifikasi`;
-    } else if (isCanonicalMainHost(parsedOrigin.host) && isSubdomainRoutingEnabled()) {
-      qrBaseUrl = `https://spmb.${getRootDomain()}/verifikasi`;
-    } else {
-      qrBaseUrl = `${parsedOrigin.origin}/spmb/verifikasi`;
-    }
+    const fmt = dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg') ? 'JPEG' : 'PNG';
+    doc.addImage(dataUrl, fmt, x, y, w, h);
   } catch {
-    qrBaseUrl = `${resolvedOrigin}/spmb/verifikasi`;
+    // Skip non-decodable embedded image fallback
   }
-  const qrVerifyUrl = `${qrBaseUrl}?scan=${encodeURIComponent(r.qr_verify_token)}`;
+}
 
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: [215, 330],
-  });
+function appendFourSheetF4Bundle(
+  doc: jsPDF,
+  bundle: SpmbRegistrantBundle,
+  QRCodeMod: typeof import('qrcode'),
+  assets: PdfImageAssets,
+  originUrl?: string,
+  mode: 'filled' | 'blank' = 'filled',
+  startWithNewPage = false
+) {
+  if (startWithNewPage) {
+    doc.addPage([215, 330], 'portrait');
+  }
 
+  const ctx = buildF4PrintContext(bundle, originUrl, mode);
+  const r = bundle.registrant;
+  const s = ctx.settings;
+  const isBlank = ctx.isBlank;
+  const sp = ctx.sp;
+
+  // F4 Folio canonical layout: 215mm x 330mm, margins 11mm x 15mm -> 185mm content width
   const M_L = 15;
   const M_R = 15;
   const M_T = 11;
-  const M_B = 11;
   const PAGE_W = 215;
-  const PAGE_H = 330;
-  const CONTENT_W = PAGE_W - M_L - M_R;
+  const CONTENT_W = 185;
+  const C_NO = 6.5;
+  const C_LBL = 53.5;
+  const C_SEP = 3.5;
+  const C_VAL_X = M_L + C_NO + C_LBL + C_SEP; // 78.5mm
   let y = M_T;
 
-  const hasUploadedFile = (docKey: SpmbDocKey): boolean =>
-    files.some(
-      (f) =>
-        f.doc_key === docKey &&
-        (f.file_status === 'TERUNGGAH' || f.file_status === 'REVISI_DITERIMA')
-    );
+  const drawKopFormulir = () => {
+    addPngSafe(doc, assets.yayasanLogo, M_L + 5.6, y + 0.5, 19.5, 17.8);
+    addPngSafe(doc, assets.schoolLogo, PAGE_W - M_R - 5.6 - 19.8, y + 0.3, 19.8, 18.2);
 
-  const drawKopSurat = () => {
-    if (schoolLogoData) {
-      try {
-        doc.addImage(schoolLogoData, 'PNG', M_L, y, 17, 17);
-      } catch {
-        // Ignore non-decodable image fallback
-      }
-    }
-    if (yayasanLogoData) {
-      try {
-        doc.addImage(yayasanLogoData, 'PNG', PAGE_W - M_R - 17, y, 17, 17);
-      } catch {
-        // Ignore non-decodable image fallback
-      }
-    }
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('times', 'normal');
+    doc.setFontSize(11);
+    doc.text(String(s.nama_yayasan || 'YAYASAN AT THORIQ AL JANNAH').toUpperCase(), PAGE_W / 2, y + 4.1, {
+      align: 'center',
+    });
 
-    doc.setTextColor(11, 30, 77);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('times', 'bold');
+    doc.setFontSize(17.5);
+    doc.text(String(s.nama_sekolah || 'SMP IT THORIQUL JANNAH').toUpperCase(), PAGE_W / 2, y + 9.6, {
+      align: 'center',
+    });
+
+    doc.setFont('times', 'normal');
     doc.setFontSize(9.5);
-    doc.text((s.nama_yayasan || 'YAYASAN AT THORIQ AL JANNAH').toUpperCase(), PAGE_W / 2, y + 4, {
+    doc.text('Alamat : Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kab. Sinjai', PAGE_W / 2, y + 13.7, {
       align: 'center',
     });
-    doc.setFontSize(13);
-    doc.text((s.nama_sekolah || 'SMP IT Thoriqul Jannah').toUpperCase(), PAGE_W / 2, y + 9.2, {
-      align: 'center',
-    });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(20, 29, 51);
-    doc.text(`Alamat : ${s.alamat}`, PAGE_W / 2, y + 13.5, { align: 'center' });
-    doc.text(
-      `NPSN: ${s.npsn} | Email: ${s.email} | Website: ${s.website}`,
-      PAGE_W / 2,
-      y + 17.2,
-      { align: 'center' }
-    );
-    y += 19.5;
-    doc.setDrawColor(11, 30, 77);
-    doc.setLineWidth(0.7);
+
+    const emailStr = `Email: ${s.email || 'smpitthoriquljannah@gmail.com'} | Website: `;
+    const webStr = s.website || 'smpit-thoriquljannah.sch.id';
+    const wEmail = doc.getTextWidth(emailStr);
+    const wWeb = doc.getTextWidth(webStr);
+    const startLine4X = PAGE_W / 2 - (wEmail + wWeb) / 2;
+    doc.text(emailStr, startLine4X, y + 17.7);
+    doc.setTextColor(0, 123, 184);
+    doc.text(webStr, startLine4X + wEmail, y + 17.7);
+
+    y += 19.6;
+    doc.setDrawColor(180, 180, 180);
+    doc.setLineWidth(0.5);
+    doc.line(M_L + 0.5, y + 0.55, PAGE_W - M_R + 0.5, y + 0.55);
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.95);
     doc.line(M_L, y, PAGE_W - M_R, y);
-    doc.setLineWidth(0.2);
-    doc.line(M_L, y + 0.9, PAGE_W - M_R, y + 0.9);
-    y += 3.5;
+    doc.setTextColor(26, 26, 26);
+    y += 2.6;
   };
 
-  const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > PAGE_H - M_B) {
-      doc.addPage([215, 330], 'portrait');
-      y = M_T;
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(7.5);
-      doc.setTextColor(77, 91, 124);
-      doc.text(
-        `Formulir SPMB ${bundle.academicYear.code} ${s.nama_sekolah} | No. Pendaftaran: ${r.registration_no} | Nama: ${r.full_name}`,
-        M_L,
-        y + 2.8
-      );
-      doc.setTextColor(20, 29, 51);
-      y += 4.5;
-      doc.setDrawColor(148, 163, 184);
-      doc.line(M_L, y, PAGE_W - M_R, y);
-      y += 2;
-    }
-  };
-
-  const drawSectionHeader = (titleText: string) => {
-    ensureSpace(11);
-    doc.setFillColor(11, 30, 77);
-    doc.rect(M_L, y, CONTENT_W, 5.6, 'F');
+  const drawBanner = (titleText: string) => {
+    doc.setFillColor(30, 58, 95); // #1E3A5F
+    doc.rect(M_L, y, CONTENT_W, 5.2, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(9);
     doc.setTextColor(255, 255, 255);
-    doc.text(titleText, M_L + 2, y + 3.9);
-    doc.setTextColor(20, 29, 51);
-    y += 5.6;
+    doc.text(titleText, M_L + 2.1, y + 3.65);
+    doc.setTextColor(26, 26, 26);
+    y += 5.45;
   };
 
-  const drawCheckbox = (cx: number, cy: number, checked: boolean, labelText: string) => {
-    doc.setDrawColor(11, 30, 77);
-    doc.setLineWidth(0.25);
-    doc.rect(cx, cy - 2.3, 2.7, 2.7);
+  const drawCharBoxRow = (
+    startX: number,
+    topY: number,
+    charsArr: string[],
+    boxWm: number,
+    boxHm: number,
+    colorRgb: [number, number, number] = [26, 26, 26],
+    isBoldText = false
+  ): number => {
+    doc.setLineWidth(0.24);
+    let cx = startX;
+    for (let i = 0; i < charsArr.length; i += 1) {
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(74, 107, 130); // #4A6B82
+      doc.rect(cx, topY, boxWm, boxHm, 'FD');
+      const ch = charsArr[i];
+      if (ch && ch !== ' ') {
+        doc.setFont('helvetica', isBoldText ? 'bold' : 'normal');
+        doc.setFontSize(boxHm < 3.9 ? 7.4 : 8.1);
+        doc.setTextColor(colorRgb[0], colorRgb[1], colorRgb[2]);
+        doc.text(String(ch), cx + boxWm / 2, topY + boxHm - 1.0, { align: 'center' });
+      }
+      cx += boxWm;
+    }
+    doc.setTextColor(26, 26, 26);
+    return cx;
+  };
+
+  const drawCheckbox = (
+    cx: number,
+    baseLineY: number,
+    checked: boolean,
+    labelText: string,
+    fontSizePt = 8.5
+  ) => {
+    doc.setDrawColor(26, 26, 26);
+    doc.setLineWidth(0.24);
+    doc.rect(cx, baseLineY - 2.35, 2.5, 2.5);
     if (checked) {
-      doc.setLineWidth(0.45);
-      doc.line(cx + 0.45, cy - 1.0, cx + 1.15, cy - 0.15);
-      doc.line(cx + 1.15, cy - 0.15, cx + 2.35, cy - 2.0);
-      doc.setLineWidth(0.25);
+      doc.setLineWidth(0.42);
+      doc.line(cx + 0.4, baseLineY - 1.05, cx + 1.05, baseLineY - 0.2);
+      doc.line(cx + 1.05, baseLineY - 0.2, cx + 2.2, baseLineY - 2.05);
+      doc.setLineWidth(0.24);
     }
     if (labelText) {
-      doc.setFont('helvetica', checked ? 'bold' : 'normal');
-      doc.setFontSize(7.8);
-      doc.text(labelText, cx + 3.8, cy);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(fontSizePt);
+      doc.setTextColor(26, 26, 26);
+      doc.text(labelText, cx + 3.6, baseLineY);
     }
   };
 
-  const drawRow = (
+  const drawLabelPrefix = (
     noStr: string,
     labelStr: string,
-    valueOrRenderer: string | ((vx: number, vy: number, maxW: number) => void),
-    minHeightMm = 5.2
+    rowCenterY: number,
+    subLabelStr?: string
   ) => {
-    const C1 = 7;
-    const C2 = 56;
-    const C3 = 4;
-    const C4 = CONTENT_W - C1 - C2 - C3;
-    let rowH = minHeightMm;
-    let valLines: string[] = [];
-
-    if (typeof valueOrRenderer !== 'function') {
-      const txt = String(valueOrRenderer ?? '');
-      valLines = doc.splitTextToSize(txt, C4 - 3) as string[];
-      rowH = Math.max(rowH, valLines.length * 3.5 + 1.8);
-    }
-
-    ensureSpace(rowH);
-
-    doc.setDrawColor(148, 163, 184);
-    doc.setLineWidth(0.2);
-    doc.rect(M_L, y, C1, rowH);
-    doc.rect(M_L + C1, y, C2, rowH);
-    doc.rect(M_L + C1 + C2, y, C3, rowH);
-    doc.rect(M_L + C1 + C2 + C3, y, C4, rowH);
-
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text(noStr, M_L + 1.5, y + 3.6);
-    doc.text(labelStr, M_L + C1 + 1.5, y + 3.6);
-    doc.text(':', M_L + C1 + C2 + 1.2, y + 3.6);
-
-    const valX = M_L + C1 + C2 + C3 + 2;
-    if (typeof valueOrRenderer === 'function') {
-      valueOrRenderer(valX, y + 3.6, C4 - 3);
-    } else {
-      doc.setFont('helvetica', 'bold');
-      doc.text(valLines, valX, y + 3.6);
+    doc.setFontSize(8.6);
+    doc.setTextColor(26, 26, 26);
+    doc.text(noStr, M_L + 0.35, rowCenterY);
+    doc.text(labelStr, M_L + C_NO + 0.35, rowCenterY);
+    if (subLabelStr) {
+      doc.setFontSize(7.4);
+      doc.text(subLabelStr, M_L + C_NO + 0.35, rowCenterY + 3.4);
+      doc.setFontSize(8.6);
     }
-    y += rowH;
+    doc.text(':', M_L + C_NO + C_LBL + 1.75, rowCenterY, { align: 'center' });
   };
 
-  const drawCheckboxRow = (
-    noStr: string,
-    labelStr: string,
-    options: Array<{ label: string; checked: boolean }>
-  ) => {
-    drawRow(
-      noStr,
-      labelStr,
-      (vx, vy, maxW) => {
-        let curX = vx;
-        let lineY = vy;
-        options.forEach((opt) => {
-          const itemW = Math.max(24, opt.label.length * 1.65 + 7);
-          if (curX + itemW > vx + maxW) {
-            curX = vx;
-            lineY += 4.2;
-          }
-          drawCheckbox(curX, lineY, opt.checked, opt.label);
-          curX += itemW;
-        });
-      },
-      options.length > 4 ? 9.5 : 5.4
-    );
-  };
-
-  const drawQrVector = (text: string, x: number, topY: number, sizeMm: number) => {
-    const qr = QRCodeMod.create(text, { errorCorrectionLevel: 'M' });
+  const drawQrVector = (qrText: string, x: number, topY: number, sizeMm: number) => {
+    const qr = QRCodeMod.create(qrText, { errorCorrectionLevel: 'M' });
     const n = qr.modules.size;
     const cell = sizeMm / n;
     doc.setFillColor(255, 255, 255);
-    doc.rect(x - 0.8, topY - 0.8, sizeMm + 1.6, sizeMm + 1.6, 'F');
-    doc.setFillColor(11, 30, 77);
+    doc.rect(x - 0.5, topY - 0.5, sizeMm + 1.0, sizeMm + 1.0, 'F');
+    doc.setFillColor(15, 23, 42);
     for (let row = 0; row < n; row += 1) {
       for (let col = 0; col < n; col += 1) {
         if (qr.modules.get(row, col)) {
@@ -283,177 +234,394 @@ export async function generateSpmbF4Pdf(
     }
   };
 
-  drawKopSurat();
+  // ================= SHEET 1: KOP + HEADER + BAGIAN A, B, C =================
+  drawKopFormulir();
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(10.8);
+  doc.setTextColor(30, 58, 95);
   doc.text(
-    `FORMULIR PENDAFTARAN SISTEM PENERIMAAN MURID BARU (SPMB) TAHUN AJARAN ${bundle.academicYear.code}`,
+    `FORMULIR PENDAFTARAN SISTEM PENERIMAAN MURID BARU (SPMB) TAHUN AJARAN ${ctx.academicYearCode.replace('/', ' / ')}`,
     PAGE_W / 2,
-    y + 3,
+    y + 3.2,
     { align: 'center' }
   );
   doc.setFont('helvetica', 'italic');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.8);
+  doc.setTextColor(43, 84, 126);
   doc.text(
-    `Terbit otomatis dari Portal SPMB ${s.nama_sekolah} dan dilengkapi kode QR verifikasi resmi.`,
+    'Petunjuk Pengisian: Isilah dengan HURUF KAPITAL menggunakan pulpen hitam (1 huruf/angka per kotak, beri 1 kotak kosong antar kata).',
     PAGE_W / 2,
-    y + 6.6,
+    y + 7.2,
     { align: 'center' }
   );
-  y += 9;
+  y += 9.8;
 
-  doc.setDrawColor(11, 30, 77);
-  doc.rect(M_L, y, CONTENT_W - 22, 13.5);
-  doc.line(M_L, y + 6.5, M_L + CONTENT_W - 22, y + 6.5);
-  doc.line(M_L + 92, y, M_L + 92, y + 6.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
-  doc.text(`No. Pendaftaran : ${r.registration_no}`, M_L + 2, y + 4.5);
+  const hdrTopY = y;
   doc.setFont('helvetica', 'normal');
-  doc.text(`Tgl. Daftar : ${(r.registered_at || '').slice(0, 10)}`, M_L + 94, y + 4.5);
-  doc.text(`Gelombang : ${bundle.wave.name} (${bundle.wave.code})`, M_L + 2, y + 11.1);
-  doc.text(`Status : ${r.registration_status.replace(/_/g, ' ')}`, M_L + 94, y + 11.1);
-  drawQrVector(qrVerifyUrl, PAGE_W - M_R - 18, y - 1, 17);
-  y += 16.5;
+  doc.setFontSize(8.6);
+  doc.setTextColor(26, 26, 26);
+  doc.text('No. Pendaftaran :', M_L + 0.2, hdrTopY + 3.2);
+  let nx = drawCharBoxRow(M_L + 25.5, hdrTopY + 0.2, ctx.noParts.yearChars, 3.85, 3.85, [30, 58, 95], true);
+  doc.setFont('helvetica', 'normal');
+  doc.text('/', nx + 1.4, hdrTopY + 3.2, { align: 'center' });
+  nx = drawCharBoxRow(nx + 2.8, hdrTopY + 0.2, ctx.noParts.codeChars, 3.85, 3.85, [30, 58, 95], true);
+  doc.setFont('helvetica', 'normal');
+  doc.text('/', nx + 1.4, hdrTopY + 3.2, { align: 'center' });
+  const seqBoxW = ctx.noParts.seqChars.length > 4 ? 3.3 : 3.85;
+  drawCharBoxRow(nx + 2.8, hdrTopY + 0.2, ctx.noParts.seqChars, seqBoxW, 3.85, [30, 58, 95], true);
 
-  drawSectionHeader('A. IDENTITAS CALON MURID');
-  drawRow('1.', 'Nama Lengkap (sesuai Akta/Ijazah)', valueOrDots(r.full_name, 55));
-  drawRow('2.', 'Nama Panggilan', valueOrDots(r.nickname, 40));
-  drawCheckboxRow('3.', 'Jenis Kelamin', [
-    { label: 'Laki-laki', checked: r.gender === 'Laki-laki' },
-    { label: 'Perempuan', checked: r.gender === 'Perempuan' },
-  ]);
-  drawRow('4.', 'NISN (10 Digit)', valueOrDots(r.nisn, 25));
-  drawRow('5.', 'NIK Calon Murid (16 Digit)', valueOrDots(r.student_nik, 35));
-  drawRow('6.', 'Nomor Kartu Keluarga / KK (16 Digit)', valueOrDots(r.family_card_no, 35));
-  drawRow(
-    '7.',
-    'Tempat & Tanggal Lahir',
-    `Tempat : ${valueOrDots(r.birth_place, 20)}   |   Tgl. Lahir : ${valueOrDots(r.birth_date, 16)}`
+  const tglLabelX = M_L + 95;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.6);
+  doc.text('Tgl. Daftar :', tglLabelX, hdrTopY + 3.2);
+  let dx = drawCharBoxRow(
+    tglLabelX + 17.5,
+    hdrTopY + 0.2,
+    ctx.tglParts.dayChars,
+    3.85,
+    3.85,
+    [30, 58, 95],
+    ctx.tglParts.hasValue
   );
-  drawRow('8.', 'Agama', valueOrDots(r.religion || 'Islam', 20));
-  drawRow(
-    '9.',
-    'Anak ke- / Jumlah Saudara',
-    `Anak ke- ${valueOrDots(r.child_order, 4)}  dari  ${valueOrDots(r.siblings_count, 4)}  bersaudara`
+  doc.setFont('helvetica', 'normal');
+  doc.text('-', dx + 1.3, hdrTopY + 3.2, { align: 'center' });
+  dx = drawCharBoxRow(
+    dx + 2.6,
+    hdrTopY + 0.2,
+    ctx.tglParts.monthChars,
+    3.85,
+    3.85,
+    [30, 58, 95],
+    ctx.tglParts.hasValue
   );
-  drawCheckboxRow('10.', 'Status dalam Keluarga', [
-    { label: 'Anak Kandung', checked: isMatchOption(r.family_status, 'Anak Kandung') },
-    { label: 'Anak Tiri', checked: isMatchOption(r.family_status, 'Anak Tiri') },
-    { label: 'Anak Angkat', checked: isMatchOption(r.family_status, 'Anak Angkat') },
-  ]);
+  doc.setFont('helvetica', 'normal');
+  doc.text('-', dx + 1.3, hdrTopY + 3.2, { align: 'center' });
+  drawCharBoxRow(dx + 2.6, hdrTopY + 0.2, ctx.tglParts.yearChars, 3.85, 3.85, [30, 58, 95], true);
 
-  const addrText =
-    `Jl./Dusun : ${valueOrDots(r.address_street, 20)} | RT : ${valueOrDots(r.address_rt, 3)} | RW : ${valueOrDots(r.address_rw, 3)} | ` +
-    `Desa/Kel : ${valueOrDots(r.address_village, 12)} | Kec : ${valueOrDots(r.address_district, 12)} | Kab : ${valueOrDots(r.address_regency, 12)}` +
-    (r.address_province ? ` | Prov : ${r.address_province}` : '') +
-    (r.postal_code ? ` | Kode Pos : ${r.postal_code}` : '');
-  drawRow('11.', 'Alamat Tempat Tinggal Lengkap', addrText);
+  const gelY = hdrTopY + 9.2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.6);
+  doc.setTextColor(30, 58, 95);
+  doc.text('Gelombang Pendaftaran :', M_L + 0.2, gelY);
+  drawCheckbox(M_L + 38.5, gelY, ctx.waveFlags.inden, 'Inden', 8.6);
+  drawCheckbox(M_L + 58.5, gelY, ctx.waveFlags.gel1, 'Gelombang I', 8.6);
+  drawCheckbox(M_L + 87.5, gelY, ctx.waveFlags.gel2, 'Gelombang II', 8.6);
 
-  drawCheckboxRow('12.', 'Tempat Tinggal Bersama', [
-    { label: 'Orang Tua', checked: isMatchOption(r.living_with, 'Orang Tua') },
-    { label: 'Wali', checked: isMatchOption(r.living_with, 'Wali') },
-    { label: 'Asrama/Pondok', checked: isMatchOption(r.living_with, 'Asrama') },
-    { label: 'Lainnya', checked: isMatchOption(r.living_with, 'Lainnya') },
-  ]);
-  drawCheckboxRow('13.', 'Moda Transportasi ke Sekolah', [
-    { label: 'Jalan Kaki', checked: isMatchOption(r.transport_mode, 'Jalan Kaki') },
-    { label: 'Sepeda', checked: isMatchOption(r.transport_mode, 'Sepeda') },
-    { label: 'Antar Jemput', checked: isMatchOption(r.transport_mode, 'Antar Jemput') },
-    { label: 'Angkutan Umum', checked: isMatchOption(r.transport_mode, 'Angkutan') },
-  ]);
-  drawRow('14.', 'No. HP / WhatsApp Aktif', valueOrDots(r.parent_wa_phone, 25));
+  const qrSideMm = 15;
+  const qrStampX = PAGE_W - M_R - 17;
+  drawQrVector(ctx.qrUrl, qrStampX, hdrTopY - 0.5, qrSideMm);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(4.7);
+  doc.setTextColor(30, 58, 95);
+  doc.text(ctx.qrCaption[0], qrStampX + qrSideMm / 2, hdrTopY + qrSideMm + 1.5, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(4.3);
+  doc.text(ctx.qrCaption[1], qrStampX + qrSideMm / 2, hdrTopY + qrSideMm + 3.4, { align: 'center' });
+  doc.setTextColor(26, 26, 26);
 
-  y += 2.5;
-  drawSectionHeader('B. DATA SEKOLAH ASAL (SD / MI SEDERAJAT)');
-  drawRow('1.', 'Nama Sekolah Asal', valueOrDots(r.prev_school_name, 50));
-  drawCheckboxRow('2.', 'Status Sekolah Asal', [
-    { label: 'Negeri', checked: isMatchOption(r.prev_school_status, 'Negeri') },
-    { label: 'Swasta', checked: isMatchOption(r.prev_school_status, 'Swasta') },
-  ]);
-  drawRow('3.', 'NPSN Sekolah Asal (8 Digit)', valueOrDots(r.prev_school_npsn, 22));
-  drawRow('4.', 'Alamat Sekolah Asal', valueOrDots(r.prev_school_address, 50));
-  drawRow('5.', 'Tahun Lulus', valueOrDots(r.graduation_year || bundle.academicYear.prefix_year, 8));
-  drawRow(
-    '6.',
-    'Nomor Seri Ijazah / SKL',
-    r.diploma_serial_no || '.................................... (dapat menyusul)'
+  y = hdrTopY + 19.2;
+
+  // BAGIAN A (1..14)
+  drawBanner('A. IDENTITAS CALON MURID');
+
+  const namaRowsPdf = splitTextIntoBoxRows(isBlank ? '' : r.full_name, 28, 2);
+  drawLabelPrefix('1.', 'Nama Lengkap (sesuai Akta/Ijazah)', y + 4.8);
+  drawCharBoxRow(C_VAL_X, y + 0.3, namaRowsPdf[0], 4.2, 4.2);
+  drawCharBoxRow(C_VAL_X, y + 4.5, namaRowsPdf[1], 4.2, 4.2);
+  y += 9.5;
+
+  drawLabelPrefix('2.', 'Nama Panggilan', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.nickname, 18), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('3.', 'Jenis Kelamin', y + 3.3);
+  drawCheckbox(C_VAL_X, y + 3.3, !isBlank && r.gender === 'Laki-laki', 'Laki-laki', 8.6);
+  drawCheckbox(C_VAL_X + 29, y + 3.3, !isBlank && r.gender === 'Perempuan', 'Perempuan', 8.6);
+  y += 5.1;
+
+  drawLabelPrefix('4.', 'NISN (10 Digit)', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.nisn, 10), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('5.', 'NIK Calon Murid (16 Digit)', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.student_nik, 16), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('6.', 'Nomor Kartu Keluarga / KK (16 Digit)', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.family_card_no, 16), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('7.', 'Tempat & Tanggal Lahir', y + 3.2);
+  doc.text('Tempat :', C_VAL_X, y + 3.1);
+  drawCharBoxRow(C_VAL_X + 13.3, y + 0.2, textToCharBoxes(isBlank ? '' : r.birth_place, 24), 4.06, 4.04);
+  doc.text('Tgl. Lahir :', C_VAL_X, y + 7.7);
+  let dobX = drawCharBoxRow(C_VAL_X + 15.0, y + 4.8, ctx.dobParts.dayChars, 4.06, 4.04);
+  doc.text('-', dobX + 1.3, y + 7.7, { align: 'center' });
+  dobX = drawCharBoxRow(dobX + 2.6, y + 4.8, ctx.dobParts.monthChars, 4.06, 4.04);
+  doc.text('-', dobX + 1.3, y + 7.7, { align: 'center' });
+  drawCharBoxRow(
+    dobX + 2.6,
+    y + 4.8,
+    ctx.dobParts.yearChars,
+    4.06,
+    4.04,
+    ctx.dobParts.hasValue ? [26, 26, 26] : [30, 58, 95],
+    !ctx.dobParts.hasValue
+  );
+  y += 9.5;
+
+  drawLabelPrefix('8.', 'Agama', y + 3.2);
+  doc.setFont('helvetica', !isBlank && r.religion && r.religion !== 'Islam' ? 'bold' : 'normal');
+  doc.text(isBlank ? 'Islam' : r.religion || 'Islam', C_VAL_X, y + 3.2);
+  y += 4.9;
+
+  drawLabelPrefix('9.', 'Anak ke- / Jumlah Saudara', y + 3.2);
+  doc.text('Anak ke-', C_VAL_X, y + 3.2);
+  const akX = drawCharBoxRow(C_VAL_X + 13.5, y + 0.25, textToCharBoxes(isBlank ? '' : r.child_order, 2), 4.09, 4.09);
+  doc.text('dari', akX + 1.8, y + 3.2);
+  const sdX = drawCharBoxRow(akX + 8.6, y + 0.25, textToCharBoxes(isBlank ? '' : r.siblings_count, 2), 4.09, 4.09);
+  doc.text('bersaudara', sdX + 1.8, y + 3.2);
+  y += 5.1;
+
+  drawLabelPrefix('10.', 'Status dalam Keluarga', y + 3.2);
+  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.family_status, 'Anak Kandung'), 'Anak Kandung', 8.6);
+  drawCheckbox(C_VAL_X + 31, y + 3.2, !isBlank && isMatchOption(r.family_status, 'Anak Tiri'), 'Anak Tiri', 8.6);
+  drawCheckbox(C_VAL_X + 55, y + 3.2, !isBlank && isMatchOption(r.family_status, 'Anak Angkat'), 'Anak Angkat', 8.6);
+  y += 5.1;
+
+  drawLabelPrefix('11.', 'Alamat Tempat Tinggal Lengkap', y + 3.2);
+  doc.text('Jl./Dusun :', C_VAL_X, y + 3.1);
+  drawCharBoxRow(C_VAL_X + 18.2, y + 0.2, textToCharBoxes(isBlank ? '' : r.address_street, 23), 4.0, 3.99);
+  doc.text('RT :', C_VAL_X, y + 7.6);
+  let rtwX = drawCharBoxRow(C_VAL_X + 6.6, y + 4.7, textToCharBoxes(isBlank ? '' : r.address_rt, 3), 4.0, 3.99);
+  doc.text('RW :', rtwX + 1.3, y + 7.6);
+  rtwX = drawCharBoxRow(rtwX + 8.6, y + 4.7, textToCharBoxes(isBlank ? '' : r.address_rw, 3), 4.0, 3.99);
+  doc.text('Desa/Kel :', rtwX + 1.4, y + 7.6);
+  drawCharBoxRow(rtwX + 17.5, y + 4.7, textToCharBoxes(isBlank ? '' : r.address_village, 13), 4.0, 3.99);
+  doc.text('Kec :', C_VAL_X, y + 12.1);
+  const kkX = drawCharBoxRow(C_VAL_X + 8.4, y + 9.2, textToCharBoxes(isBlank ? '' : r.address_district, 11), 4.0, 3.99);
+  doc.text('Kab :', kkX + 1.4, y + 12.1);
+  drawCharBoxRow(kkX + 9.8, y + 9.2, textToCharBoxes(isBlank ? '' : r.address_regency, 11), 4.0, 3.99);
+  y += 14.0;
+
+  drawLabelPrefix('12.', 'Tempat Tinggal Bersama', y + 3.2);
+  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.living_with, 'Orang Tua'), 'Orang Tua', 8.6);
+  drawCheckbox(C_VAL_X + 24, y + 3.2, !isBlank && isMatchOption(r.living_with, 'Wali'), 'Wali', 8.6);
+  drawCheckbox(C_VAL_X + 40, y + 3.2, !isBlank && isMatchOption(r.living_with, 'Asrama/Pondok'), 'Asrama/Pondok', 8.6);
+  drawCheckbox(
+    C_VAL_X + 71.5,
+    y + 3.2,
+    !isBlank && Boolean(ctx.tinggalOther),
+    `Lainnya: ${ctx.tinggalOther || '.......................'}`,
+    8.6
+  );
+  y += 5.0;
+
+  drawLabelPrefix('13.', 'Moda Transportasi ke Sekolah', y + 3.2);
+  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Jalan Kaki'), 'Jalan Kaki', 8.6);
+  drawCheckbox(C_VAL_X + 24, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Sepeda'), 'Sepeda', 8.6);
+  drawCheckbox(C_VAL_X + 44, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Antar Jemput'), 'Antar Jemput', 8.6);
+  drawCheckbox(C_VAL_X + 71.5, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Angkutan Umum'), 'Angkutan Umum', 8.6);
+  y += 5.0;
+
+  drawLabelPrefix('14.', 'No. HP / WhatsApp Aktif', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.parent_wa_phone, 13), 4.2, 4.2);
+  y += 6.2;
+
+  // BAGIAN B (1..6)
+  drawBanner('B. DATA SEKOLAH ASAL (SD / MI SEDERAJAT)');
+
+  drawLabelPrefix('1.', 'Nama Sekolah Asal', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_name, 28), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('2.', 'Status Sekolah Asal', y + 3.2);
+  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.prev_school_status, 'Negeri'), 'Negeri', 8.6);
+  drawCheckbox(C_VAL_X + 29, y + 3.2, !isBlank && isMatchOption(r.prev_school_status, 'Swasta'), 'Swasta', 8.6);
+  y += 5.0;
+
+  drawLabelPrefix('3.', 'NPSN Sekolah Asal (8 Digit)', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_npsn, 8), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('4.', 'Alamat Sekolah Asal', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_address, 28), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('5.', 'Tahun Lulus', y + 3.2);
+  const thnCharsPdf = textToCharBoxes(isBlank ? '' : r.graduation_year, 4, ctx.prefixYear.split(''));
+  const thnIsDefault = isBlank || !String(r.graduation_year || '').trim();
+  drawCharBoxRow(
+    C_VAL_X,
+    y + 0.25,
+    thnCharsPdf,
+    4.2,
+    4.2,
+    thnIsDefault ? [30, 58, 95] : [26, 26, 26],
+    thnIsDefault
+  );
+  y += 5.1;
+
+  drawLabelPrefix('6.', 'Nomor Seri Ijazah / SKL', y + 3.2);
+  const sklEndX = drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.diploma_serial_no, 20), 4.06, 4.04);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text('(dapat menyusul)', sklEndX + 2.2, y + 3.1);
+  y += 6.2;
+
+  // BAGIAN C (1..8)
+  drawBanner('C. DATA PERIODIK, KESEHATAN, KEBUTUHAN KHUSUS & KEAGAMAAN');
+
+  drawLabelPrefix('1.', 'Data Fisik & Golongan Darah', y + 3.0);
+  doc.text('Tinggi :', C_VAL_X, y + 3.0);
+  let fx = drawCharBoxRow(C_VAL_X + 12.0, y + 0.2, textToCharBoxes(isBlank ? '' : r.height_cm, 3), 3.79, 3.79);
+  doc.text('cm | Berat :', fx + 1.2, y + 3.0);
+  fx = drawCharBoxRow(fx + 18.2, y + 0.2, textToCharBoxes(isBlank ? '' : r.weight_kg, 3), 3.79, 3.79);
+  doc.text('kg | Lingk. Kepala :', fx + 1.2, y + 3.0);
+  fx = drawCharBoxRow(fx + 27.0, y + 0.2, textToCharBoxes(isBlank ? '' : r.head_circumference_cm, 2), 3.79, 3.79);
+  doc.text('cm | Gol. Darah :', fx + 1.2, y + 3.0);
+  drawCharBoxRow(fx + 25.0, y + 0.2, textToCharBoxes(isBlank ? '' : r.blood_type, 2), 3.79, 3.79);
+  y += 4.9;
+
+  drawLabelPrefix('2.', 'Jarak rumah ke sekolah', y + 3.0);
+  const jrkX = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : r.home_distance_km, 3), 3.79, 3.79);
+  doc.text('km', jrkX + 1.5, y + 3.0);
+  y += 4.9;
+
+  drawLabelPrefix('3.', 'Riwayat Penyakit Berat / Menahun', y + 3.0);
+  drawCheckbox(
+    C_VAL_X,
+    y + 3.0,
+    !isBlank && (!ctx.penyakitVal || isMatchOption(ctx.penyakitVal, 'Tidak Ada')),
+    'Tidak Ada',
+    8.5
+  );
+  drawCheckbox(
+    C_VAL_X + 24,
+    y + 3.0,
+    ctx.hasPenyakitAda,
+    `Ada, sebutkan: ${ctx.hasPenyakitAda ? ctx.penyakitVal : '.'.repeat(55)}`,
+    8.5
+  );
+  y += 4.9;
+
+  drawLabelPrefix('4.', 'Alergi Khusus (Makanan/Obat/dll.)', y + 3.0);
+  drawCheckbox(
+    C_VAL_X,
+    y + 3.0,
+    !isBlank && (!ctx.alergiVal || isMatchOption(ctx.alergiVal, 'Tidak Ada')),
+    'Tidak Ada',
+    8.5
+  );
+  drawCheckbox(
+    C_VAL_X + 24,
+    y + 3.0,
+    ctx.hasAlergiAda,
+    `Ada, sebutkan: ${ctx.hasAlergiAda ? ctx.alergiVal : '.'.repeat(55)}`,
+    8.5
+  );
+  y += 4.9;
+
+  drawLabelPrefix('5.', 'Kebutuhan Khusus Calon Murid', y + 3.1, '(Dapat mencentang lebih dari satu)');
+  let ky = y + 3.0;
+  const lineStepK = 3.55;
+  drawCheckbox(C_VAL_X, ky, !isBlank && (!ctx.kebVal || isMatchOption(ctx.kebVal, 'Tidak Ada')), 'Tidak Ada', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Netra'), 'Netra (A): hambatan penglihatan (termasuk rabun berat / butuh duduk depan)', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Rungu'), 'Rungu (B): hambatan pendengaran', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Grahita Ringan'), 'Grahita Ringan (C) /', 8.2);
+  drawCheckbox(C_VAL_X + 35, ky, !isBlank && isMatchOption(ctx.kebVal, 'Grahita Sedang'), 'Grahita Sedang (C1): hambatan intelektual', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Daksa Ringan'), 'Daksa Ringan (D) /', 8.2);
+  drawCheckbox(C_VAL_X + 33, ky, !isBlank && isMatchOption(ctx.kebVal, 'Daksa Sedang'), 'Daksa Sedang (D1): hambatan fisik / motorik', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Laras'), 'Laras (E): hambatan emosi dan perilaku', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Wicara'), 'Wicara (F): hambatan bicara / komunikasi', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Hiperaktif'), 'Hiperaktif (H) / ADHD', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Cerdas Istimewa'), 'Cerdas Istimewa (I) /', 8.2);
+  drawCheckbox(C_VAL_X + 36, ky, !isBlank && isMatchOption(ctx.kebVal, 'Bakat Istimewa'), 'Bakat Istimewa (J)', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Kesulitan Belajar'), 'Kesulitan Belajar Spesifik (K) (misalnya disleksia, diskalkulia, disgrafia)', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && isMatchOption(ctx.kebVal, 'Autis'), 'Autis (Q)', 8.2);
+  ky += lineStepK;
+  drawCheckbox(C_VAL_X, ky, !isBlank && Boolean(ctx.kebOther), `Lainnya, sebutkan: ${ctx.kebOther || '.'.repeat(78)}`, 8.2);
+  y = ky + 2.2;
+
+  drawLabelPrefix('6.', 'Alat Bantu & Penanganan Khusus', y + 3.0);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.6);
+  doc.text('Alat Bantu:', C_VAL_X, y + 3.0);
+  drawCheckbox(C_VAL_X + 15.5, y + 3.0, !isBlank && (!ctx.alatVal || isMatchOption(ctx.alatVal, 'Tidak Ada')), 'Tidak Ada', 7.6);
+  drawCheckbox(C_VAL_X + 32.5, y + 3.0, !isBlank && isMatchOption(ctx.alatVal, 'Kacamata'), 'Kacamata', 7.6);
+  drawCheckbox(C_VAL_X + 50.0, y + 3.0, !isBlank && isMatchOption(ctx.alatVal, 'Alat Bantu Dengar'), 'Alat Bantu Dengar', 7.6);
+  drawCheckbox(C_VAL_X + 76.5, y + 3.0, !isBlank && isMatchOption(ctx.alatVal, 'Kursi Roda'), 'Kursi Roda/Tongkat', 7.6);
+  drawCheckbox(
+    C_VAL_X + 105.0,
+    y + 3.0,
+    !isBlank && Boolean(ctx.alatOther),
+    `Lainnya: ${String(ctx.alatOther || '...').slice(0, 10)}`,
+    7.5
   );
 
-  y += 2.5;
-  drawSectionHeader('C. DATA PERIODIK, KESEHATAN, KEBUTUHAN KHUSUS & KEAGAMAAN');
-  drawRow(
-    '1.',
-    'Data Fisik & Golongan Darah',
-    `Tinggi : ${valueOrDots(r.height_cm, 5)} cm  |  Berat : ${valueOrDots(r.weight_kg, 5)} kg  |  Lingk. Kepala : ${valueOrDots(r.head_circumference_cm, 5)} cm  |  Gol. Darah : ${valueOrDots(r.blood_type, 5)}`
-  );
-  drawRow('2.', 'Jarak Rumah ke Sekolah', `${valueOrDots(r.home_distance_km, 6)} km`);
-  drawCheckboxRow('3.', 'Riwayat Penyakit Berat / Menahun', [
-    {
-      label: 'Tidak Ada',
-      checked: !r.medical_history || isMatchOption(r.medical_history, 'Tidak Ada'),
-    },
-    {
-      label: `Ada: ${!r.medical_history || isMatchOption(r.medical_history, 'Tidak Ada') ? '................' : r.medical_history}`,
-      checked: Boolean(r.medical_history && !isMatchOption(r.medical_history, 'Tidak Ada')),
-    },
-  ]);
-  drawCheckboxRow('4.', 'Alergi Khusus', [
-    { label: 'Tidak Ada', checked: !r.allergies || isMatchOption(r.allergies, 'Tidak Ada') },
-    {
-      label: `Ada: ${!r.allergies || isMatchOption(r.allergies, 'Tidak Ada') ? '................' : r.allergies}`,
-      checked: Boolean(r.allergies && !isMatchOption(r.allergies, 'Tidak Ada')),
-    },
-  ]);
-
-  drawRow(
-    '5.',
-    'Kebutuhan Khusus Calon Murid',
-    (vx, vy, maxW) => {
-      let col = 0;
-      let lineY = vy;
-      SPMB_DAPODIK_REFS.kebutuhanKhusus.forEach((opt) => {
-        const prefix = opt.split(':')[0];
-        const checked = isMatchOption(r.special_needs, prefix);
-        const cx = vx + col * (maxW / 2);
-        drawCheckbox(cx, lineY, checked, prefix);
-        col += 1;
-        if (col >= 2) {
-          col = 0;
-          lineY += 4.1;
-        }
-      });
-    },
-    34
+  doc.setFontSize(8.2);
+  doc.text('Terapi / Pendampingan Rutin:', C_VAL_X, y + 6.9);
+  drawCheckbox(C_VAL_X + 41.5, y + 6.9, !isBlank && (!ctx.terapiVal || isMatchOption(ctx.terapiVal, 'Tidak Ada')), 'Tidak Ada', 8.1);
+  drawCheckbox(
+    C_VAL_X + 60,
+    y + 6.9,
+    ctx.hasTerapiAda,
+    `Ada, sebutkan: ${ctx.hasTerapiAda ? ctx.terapiVal : '.'.repeat(38)}`,
+    8.1
   );
 
-  drawRow(
-    '6.',
-    'Alat Bantu & Penanganan Khusus',
-    `Alat Bantu: ${valueOrDots(r.assistive_devices || 'Tidak Ada', 10)} | Terapi: ${valueOrDots(r.routine_therapy || 'Tidak Ada', 12)} | Catatan: ${valueOrDots(r.homeroom_notes, 20)}`
+  doc.text(
+    `Catatan Khusus untuk Guru / Wali Kelas: ${!isBlank && r.homeroom_notes ? r.homeroom_notes : '.'.repeat(58)}`,
+    C_VAL_X,
+    y + 10.8
   );
-  drawRow(
-    '7.',
-    'Jumlah Hafalan Al-Quran',
-    `${valueOrDots(r.hafalan_juz, 4)} Juz   (Juz yang dihafal: ${valueOrDots(r.hafalan_details, 26)})`
+  y += 12.6;
+
+  drawLabelPrefix('7.', "Jumlah Hafalan Al-Qur'an", y + 3.1);
+  const jzX = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : r.hafalan_juz, 2), 4.06, 4.04);
+  doc.setFontSize(8.4);
+  doc.text(
+    `Juz   (Juz yang dihafal: ${!isBlank && r.hafalan_details ? r.hafalan_details : '.'.repeat(56)})`,
+    jzX + 1.8,
+    y + 3.1
   );
-  drawCheckboxRow('8.', 'Kemampuan Membaca Al-Quran', [
-    { label: 'Belum Lancar', checked: isMatchOption(r.quran_reading_level, 'Belum Lancar') },
-    { label: 'Lancar', checked: isMatchOption(r.quran_reading_level, 'Lancar') && !isMatchOption(r.quran_reading_level, 'Belum') },
-    { label: 'Tartil / Tajwid Baik', checked: isMatchOption(r.quran_reading_level, 'Tartil') },
-  ]);
+  y += 5.1;
 
-  y += 2.5;
-  drawSectionHeader('D. DATA ORANG TUA / WALI');
+  drawLabelPrefix('8.', "Kemampuan Membaca Al-Qur'an", y + 3.1);
+  drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(r.quran_reading_level, 'Belum Lancar'), 'Belum Lancar', 8.5);
+  drawCheckbox(
+    C_VAL_X + 30,
+    y + 3.1,
+    !isBlank && isMatchOption(r.quran_reading_level, 'Lancar') && !isMatchOption(r.quran_reading_level, 'Belum'),
+    'Lancar',
+    8.5
+  );
+  drawCheckbox(C_VAL_X + 52, y + 3.1, !isBlank && isMatchOption(r.quran_reading_level, 'Tartil'), 'Tartil / Tajwid Baik', 8.5);
 
-  const drawParentSection = (
+  // ================= SHEET 2: BAGIAN D, E, F =================
+  doc.addPage([215, 330], 'portrait');
+  y = M_T;
+  drawBanner('D. DATA ORANG TUA / WALI');
+
+  const drawParentFullBlock = (
     subTitle: string,
+    roleLabel: string,
     parent: {
       name: string;
       nik: string;
       birthPlace: string;
-      birthDate: string | null;
+      ttlParts: { dayChars: string[]; monthChars: string[]; yearChars: string[] };
       education: string;
       occupation: string;
       income: string;
@@ -461,182 +629,622 @@ export async function generateSpmbF4Pdf(
       status: string;
     }
   ) => {
-    ensureSpace(46);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.2);
-    doc.text(subTitle, M_L + 1, y + 4);
-    y += 5;
-    drawRow('1.', 'Nama Lengkap', valueOrDots(parent.name, 48));
-    drawRow('2.', 'NIK (16 Digit)', valueOrDots(parent.nik, 35));
-    drawRow(
-      '3.',
-      'Tempat, Tanggal Lahir',
-      `${valueOrDots(parent.birthPlace, 20)}, ${valueOrDots(parent.birthDate, 18)}`
+    doc.setFontSize(9);
+    doc.setTextColor(30, 58, 95);
+    doc.text(subTitle, M_L, y + 3.8);
+    y += 5.1;
+
+    drawLabelPrefix('1.', `Nama Lengkap ${roleLabel}`, y + 3.2);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.name, 28), 4.2, 4.2);
+    y += 5.1;
+
+    drawLabelPrefix('2.', `NIK ${roleLabel} (16 Digit)`, y + 3.2);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.nik, 16), 4.2, 4.2);
+    y += 5.1;
+
+    drawLabelPrefix('3.', 'Tempat, Tanggal Lahir', y + 3.1);
+    let tx = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : parent.birthPlace, 15), 4.0, 3.99);
+    doc.text(',', tx + 1.2, y + 3.1, { align: 'center' });
+    tx = drawCharBoxRow(tx + 2.5, y + 0.2, parent.ttlParts.dayChars, 4.0, 3.99);
+    doc.text('-', tx + 1.2, y + 3.1, { align: 'center' });
+    tx = drawCharBoxRow(tx + 2.5, y + 0.2, parent.ttlParts.monthChars, 4.0, 3.99);
+    doc.text('-', tx + 1.2, y + 3.1, { align: 'center' });
+    drawCharBoxRow(tx + 2.5, y + 0.2, parent.ttlParts.yearChars, 4.0, 3.99);
+    y += 5.0;
+
+    drawLabelPrefix('4.', 'Pendidikan Terakhir', y + 3.2);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.education, 20), 4.2, 4.2);
+    y += 5.1;
+
+    drawLabelPrefix('5.', 'Pekerjaan Utama', y + 3.2);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.occupation, 24), 4.2, 4.2);
+    y += 5.1;
+
+    drawLabelPrefix('6.', 'Penghasilan per Bulan', y + 3.2);
+    drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(parent.income, '< Rp 1'), '< Rp 1.000.000', 8.5);
+    drawCheckbox(
+      C_VAL_X + 31,
+      y + 3.2,
+      !isBlank && (isMatchOption(parent.income, '1 - 3') || isMatchOption(parent.income, '1 – 3')),
+      'Rp 1 - 3 Juta',
+      8.5
     );
-    drawRow('4.', 'Pendidikan Terakhir', valueOrDots(parent.education, 30));
-    drawRow('5.', 'Pekerjaan Utama', valueOrDots(parent.occupation, 35));
-    drawCheckboxRow(
-      '6.',
-      'Penghasilan per Bulan',
-      SPMB_DAPODIK_REFS.penghasilan.slice(1).map((lbl) => ({
-        label: lbl,
-        checked: isMatchOption(parent.income, lbl),
-      }))
+    drawCheckbox(
+      C_VAL_X + 61,
+      y + 3.2,
+      !isBlank && (isMatchOption(parent.income, '3 - 5') || isMatchOption(parent.income, '3 – 5')),
+      'Rp 3 - 5 Juta',
+      8.5
     );
-    drawRow('7.', 'No. HP / WhatsApp', valueOrDots(parent.phone, 28));
-    drawCheckboxRow('8.', 'Status Saat Ini', [
-      { label: 'Masih Hidup', checked: isMatchOption(parent.status, 'Masih Hidup') },
-      { label: 'Sudah Meninggal', checked: isMatchOption(parent.status, 'Meninggal') },
-    ]);
+    drawCheckbox(C_VAL_X + 91, y + 3.2, !isBlank && isMatchOption(parent.income, '> Rp 5'), '> Rp 5.000.000', 8.5);
+    y += 5.0;
+
+    drawLabelPrefix('7.', `No. HP / WhatsApp ${roleLabel}`, y + 3.2);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.phone, 13), 4.2, 4.2);
+    y += 5.1;
+
+    drawLabelPrefix('8.', `Status ${roleLabel}`, y + 3.2);
+    drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(parent.status, 'Masih Hidup'), 'Masih Hidup', 8.5);
+    drawCheckbox(C_VAL_X + 34, y + 3.2, !isBlank && isMatchOption(parent.status, 'Meninggal'), 'Sudah Meninggal', 8.5);
+    y += 5.6;
   };
 
-  drawParentSection('I. Data Ayah Kandung', {
+  drawParentFullBlock('I. Data Ayah Kandung', 'Ayah', {
     name: r.father_name,
     nik: r.father_nik,
     birthPlace: r.father_birth_place,
-    birthDate: r.father_birth_date,
+    ttlParts: ctx.ayahTtlParts,
     education: r.father_education,
     occupation: r.father_occupation,
     income: r.father_income,
     phone: r.father_phone,
     status: r.father_status,
   });
-
-  y += 1.5;
-  drawParentSection('II. Data Ibu Kandung', {
+  y += 1.2;
+  drawParentFullBlock('II. Data Ibu Kandung', 'Ibu', {
     name: r.mother_name,
     nik: r.mother_nik,
     birthPlace: r.mother_birth_place,
-    birthDate: r.mother_birth_date,
+    ttlParts: ctx.ibuTtlParts,
     education: r.mother_education,
     occupation: r.mother_occupation,
     income: r.mother_income,
     phone: r.mother_phone,
     status: r.mother_status,
   });
+  y += 1.2;
 
-  y += 1.5;
-  ensureSpace(28);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('III. Data Wali (Diisi apabila tidak tinggal bersama orang tua kandung)', M_L + 1, y + 4);
-  y += 5;
-  drawRow('1.', 'Nama Lengkap Wali', valueOrDots(r.guardian_name, 48));
-  drawRow('2.', 'Hubungan Keluarga', valueOrDots(r.guardian_relation, 35));
-  drawRow('3.', 'Pekerjaan Wali', valueOrDots(r.guardian_occupation, 35));
-  drawRow('4.', 'No. HP / WhatsApp Wali', valueOrDots(r.guardian_phone, 28));
+  doc.setFontSize(9);
+  doc.setTextColor(30, 58, 95);
+  doc.text('III. Data Wali (Diisi apabila calon murid tidak tinggal bersama orang tua kandung)', M_L, y + 3.8);
+  y += 5.1;
 
-  y += 2.5;
-  drawSectionHeader('E. KELENGKAPAN BERKAS PENDAFTARAN & KONFIRMASI PEMBAYARAN');
-  ensureSpace(24);
-  const pairs: Array<{ left: { key: SpmbDocKey; label: string }; right: { key: SpmbDocKey; label: string } }> = [
-    {
-      left: { key: 'AKTA_KELAHIRAN', label: 'Fotokopi Akta Kelahiran (1 lembar)' },
-      right: { key: 'SKL_IJAZAH', label: 'Fotokopi SKL / Ijazah SD/MI (menyusul)' },
-    },
-    {
-      left: { key: 'KARTU_KELUARGA', label: 'Fotokopi Kartu Keluarga / KK (1 lembar)' },
-      right: { key: 'SERTIFIKAT_PRESTASI', label: 'Fotokopi Sertifikat / Piagam (opsional)' },
-    },
-    {
-      left: { key: 'KTP_ORTU_WALI', label: 'Fotokopi KTP Orang Tua / Wali (1 lembar)' },
-      right: { key: 'PAS_FOTO_3X4', label: 'Pas Foto 3x4 Terbaru' },
-    },
+  drawLabelPrefix('1.', 'Nama Lengkap Wali', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_name, 28), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('2.', 'Hubungan Keluarga', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_relation, 20), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('3.', 'Pekerjaan Wali', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_occupation, 24), 4.2, 4.2);
+  y += 5.1;
+
+  drawLabelPrefix('4.', 'No. HP / WhatsApp Wali', y + 3.2);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_phone, 13), 4.2, 4.2);
+  y += 7.0;
+
+  // BAGIAN E (2 borderless columns, 5 items)
+  drawBanner('E. KELENGKAPAN BERKAS PENDAFTARAN (DIISI OLEH PANITIA)');
+  const eRows = [
+    [
+      { key: 'AKTA_KELAHIRAN' as const, txt: 'Fotokopi Akta Kelahiran (1 lembar)' },
+      { key: 'SKL_IJAZAH' as const, txt: 'Fotokopi SKL / Ijazah SD/MI (menyusul jika belum terbit)' },
+    ],
+    [
+      { key: 'KARTU_KELUARGA' as const, txt: 'Fotokopi Kartu Keluarga / KK (1 lembar)' },
+      { key: 'SERTIFIKAT_PRESTASI' as const, txt: 'Fotokopi Sertifikat Prestasi / Piagam Tahfidz (jika ada)' },
+    ],
+    [{ key: 'KTP_ORTU_WALI' as const, txt: 'Fotokopi KTP Orang Tua / Wali (1 lembar)' }, null],
   ];
-  const halfW = CONTENT_W / 2;
-  pairs.forEach((pair) => {
-    doc.setDrawColor(148, 163, 184);
-    doc.rect(M_L, y, halfW, 5.5);
-    doc.rect(M_L + halfW, y, halfW, 5.5);
-    drawCheckbox(M_L + 2, y + 3.9, hasUploadedFile(pair.left.key), pair.left.label);
-    drawCheckbox(M_L + halfW + 2, y + 3.9, hasUploadedFile(pair.right.key), pair.right.label);
-    y += 5.5;
+  eRows.forEach((pair) => {
+    const left = pair[0];
+    const right = pair[1];
+    if (left) {
+      drawCheckbox(M_L + 0.5, y + 3.6, !isBlank && hasUploadedDoc(ctx.files, left.key), left.txt, 8.4);
+    }
+    if (right) {
+      drawCheckbox(M_L + 93, y + 3.6, !isBlank && hasUploadedDoc(ctx.files, right.key), right.txt, 8.4);
+    }
+    y += 5.2;
   });
+  y += 2.2;
 
-  const paySummary =
-    pay?.method === 'TRANSFER_BANK'
-      ? `TRANSFER BANK (${pay.sender_bank || '-'} a.n. ${pay.sender_name || '-'}, Tgl: ${pay.payment_date || '-'}) | Status: ${pay.verification_status}`
-      : `BAYAR TUNAI DI SEKOLAH | Keterangan: ${pay?.cash_payment_note || '-'} | Status: ${pay?.verification_status || r.payment_status}`;
-  drawRow('Bayar', 'Status & Keterangan Pembayaran', paySummary);
-
-  y += 2.5;
-  drawSectionHeader('F. PERNYATAAN ORANG TUA / WALI & CALON MURID');
-  ensureSpace(46);
+  // BAGIAN F
+  drawBanner('F. PERNYATAAN ORANG TUA / WALI & CALON MURID');
+  y += 1.5;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  const statementText = `Yang bertanda tangan di bawah ini menyatakan bahwa seluruh data yang diisi pada formulir ini adalah benar dan dapat dipertanggungjawabkan. Apabila calon murid dinyatakan diterima di ${s.nama_sekolah}, kami bersedia mematuhi seluruh tata tertib, aturan akademik, serta program pembinaan karakter dan keislaman yang berlaku di sekolah.`;
-  const statementLines = doc.splitTextToSize(statementText, CONTENT_W - 4) as string[];
-  doc.text(statementLines, M_L + 2, y + 4);
-  y += statementLines.length * 3.5 + 3.5;
+  doc.setFontSize(8.4);
+  doc.setTextColor(26, 26, 26);
+  const quoteText = `Yang bertanda tangan di bawah ini menyatakan bahwa seluruh data yang diisi pada formulir ini adalah benar dan dapat dipertanggungjawabkan. Apabila calon murid dinyatakan diterima di ${s.nama_sekolah || 'SMP IT Thoriqul Jannah'}, kami bersedia mematuhi seluruh tata tertib, aturan akademik, serta program pembinaan karakter dan keislaman yang berlaku di sekolah.`;
+  const quoteLines = doc.splitTextToSize(quoteText, CONTENT_W) as string[];
+  doc.text(quoteLines, M_L, y + 3.2);
+  y += quoteLines.length * 3.8 + 2.5;
 
-  doc.text(
-    `${r.declaration_place || s.tempat_ttd || 'Sinjai'}, ${r.declaration_date || (r.registered_at || '').slice(0, 10)}`,
-    PAGE_W - M_R - 58,
-    y
-  );
-  y += 3.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
+  doc.text(sp.tanggalPernyataan, PAGE_W - M_R, y + 2, { align: 'right' });
+  y += 6.5;
 
   const sigColW = CONTENT_W / 3;
   const sigTitles = [
     ['Mengetahui,', 'Orang Tua / Wali Calon Murid'],
-    ['', 'Calon Murid'],
-    ['Petugas Verifikasi,', `Panitia SPMB ${bundle.academicYear.prefix_year}`],
+    ['Calon Murid', ''],
+    ['Petugas Verifikasi,', `Panitia SPMB ${ctx.prefixYear}`],
   ];
-  const sigNames = [
-    r.father_name || r.mother_name || r.guardian_name || '...........................................',
-    r.full_name || '...........................................',
-    r.verifier_name || '...........................................',
-  ];
-
-  sigTitles.forEach((lines, idx) => {
+  const sigImgs = isBlank ? [null, null, null] : [assets.sigOrtu, assets.sigSiswa, assets.sigVerifikator];
+  const sigNames = isBlank
+    ? ['............................................', '............................................', '............................................']
+    : [
+        r.father_name || r.mother_name || r.guardian_name || '............................................',
+        r.full_name || '............................................',
+        r.verifier_name || '............................................',
+      ];
+  sigTitles.forEach((parts, idx) => {
     const cx = M_L + idx * sigColW + sigColW / 2;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
-    lines.forEach((line, lIdx) => {
-      if (line) doc.text(line, cx, y + lIdx * 3.5 + 2.5, { align: 'center' });
-    });
     doc.setFont('helvetica', 'bold');
-    doc.text(`( ${sigNames[idx].slice(0, 26)} )`, cx, y + 22.5, { align: 'center' });
+    doc.setFontSize(8.3);
+    parts.forEach((part, lineIdx) => {
+      if (part) doc.text(part, cx, y + lineIdx * 3.7, { align: 'center' });
+    });
+    addPngSafe(doc, sigImgs[idx], cx - 15, y + 6, 30, 11.5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.text('Nama Terang & Tanda Tangan', cx, y + 26, { align: 'center' });
+    doc.setFontSize(7.4);
+    const sigLines = doc.splitTextToSize(`( ${String(sigNames[idx])} )`, sigColW - 4);
+    doc.text(sigLines, cx, y + 20.3, { align: 'center' });
+    doc.setFontSize(8);
+    doc.text('Nama Terang & Tanda Tangan', cx, y + 20.3 + Math.max(1, sigLines.length) * 3.4, { align: 'center' });
   });
 
-  // Halaman 2: Kartu Bukti Pendaftaran & Verifikasi QR
+  // ================= SHEET 3: KARTU BUKTI PENDAFTARAN, QR & PEMBAYARAN =================
   doc.addPage([215, 330], 'portrait');
   y = M_T;
-  drawKopSurat();
+  drawKopFormulir();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
+  doc.setTextColor(30, 58, 95);
   doc.text(
-    `KARTU BUKTI PENDAFTARAN & VERIFIKASI QR SPMB ${bundle.academicYear.code}`,
+    `KARTU BUKTI PENDAFTARAN, VERIFIKASI QR & PEMBAYARAN SPMB ${ctx.academicYearCode}`,
     PAGE_W / 2,
     y + 4,
     { align: 'center' }
   );
   y += 9;
-  doc.setDrawColor(11, 30, 77);
+  doc.setDrawColor(30, 58, 95);
   doc.setLineWidth(0.6);
-  doc.rect(M_L, y, CONTENT_W, 56);
-  drawQrVector(qrVerifyUrl, M_L + 6, y + 7, 40);
-  doc.setFontSize(9.5);
-  doc.text(`NO. PENDAFTARAN  : ${r.registration_no}`, M_L + 52, y + 11);
+  doc.rect(M_L, y, CONTENT_W, 74);
+  drawQrVector(ctx.qrUrl, M_L + 6, y + 6, 38);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.2);
+  doc.text(ctx.qrCaption[0], M_L + 25, y + 48.5, { align: 'center' });
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.8);
-  doc.text(`Nama Calon Murid  : ${r.full_name}`, M_L + 52, y + 17);
-  doc.text(`Tempat, Tgl Lahir : ${r.birth_place}, ${r.birth_date}`, M_L + 52, y + 23);
-  doc.text(`Gelombang         : ${bundle.wave.name}`, M_L + 52, y + 29);
-  doc.text(`Status Pendaftaran: ${r.registration_status}`, M_L + 52, y + 35);
-  doc.text(`Status Pembayaran : ${r.payment_status}`, M_L + 52, y + 41);
-  const waText = s.wa_pelayanan.map((w) => `${w.nomor} (${w.nama})`).join(' / ');
-  const waLines = doc.splitTextToSize(`WA Pelayanan      : ${waText}`, CONTENT_W - 56) as string[];
-  doc.text(waLines, M_L + 52, y + 47);
+  doc.setFontSize(5.8);
+  doc.text(ctx.qrCaption[1], M_L + 25, y + 52, { align: 'center' });
 
-  const safeSlug = r.full_name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-  const fileName = `SPMB_${bundle.academicYear.prefix_year}_${r.registration_no.replace(/\//g, '_')}_${safeSlug || 'SISWA'}.pdf`;
+  doc.setTextColor(26, 26, 26);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.text(`NO. PENDAFTARAN   : ${r.registration_no || '-'}`, M_L + 52, y + 10);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text(`Waktu Keluar      : ${ctx.qrCaption[1]}`, M_L + 52, y + 16.5);
+  doc.text(
+    `Nama Calon Murid  : ${isBlank ? '.'.repeat(50) : r.full_name || '-'}`,
+    M_L + 52,
+    y + 23
+  );
+  doc.text(
+    `Tempat, Tgl Lahir : ${isBlank ? '.'.repeat(50) : `${r.birth_place || '-'}, ${r.birth_date || '-'}`}`,
+    M_L + 52,
+    y + 29.5
+  );
+  doc.text(`Gelombang         : ${ctx.waveName || '-'}`, M_L + 52, y + 36);
+  doc.text(`Status Pendaftaran: ${r.registration_status || '-'}`, M_L + 52, y + 42.5);
+  doc.text(
+    `Pas Foto 3x4      : ${!isBlank && hasUploadedDoc(ctx.files, 'PAS_FOTO_3X4') ? 'SUDAH DIUNGGAH' : 'MENYUSUL / DIBAWA SAAT VERIFIKASI'}`,
+    M_L + 52,
+    y + 49
+  );
+  const nominalText = formatRupiahId(s.nominal_pendaftaran || 150000).replace(',-', '');
+  const paySummary = isBlank
+    ? `Metode: [ ] Transfer Bank (${nominalText}) | [ ] Bayar Tunai di Sekolah`
+    : formatPaymentSummaryText(ctx.payment, r.payment_status, s.nominal_pendaftaran || 150000);
+  const payLines = doc.splitTextToSize(`Pembayaran        : ${paySummary}`, CONTENT_W - 56) as string[];
+  doc.text(payLines, M_L + 52, y + 55.5);
+  const panitiaLines = doc.splitTextToSize(`Panitia Pelayanan : ${ctx.panitiaPelayananText}`, CONTENT_W - 56) as string[];
+  doc.text(panitiaLines, M_L + 52, y + 66.5);
+
+  // ================= SHEET 4: SURAT PERNYATAAN PESERTA DIDIK BARU 1:1 .docx =================
+  doc.addPage([215, 330], 'portrait');
+  y = M_T;
+  const SP_L = 16;
+  const SP_W = PAGE_W - SP_L * 2; // 183mm
+  addPngSafe(doc, assets.yayasanLogo, SP_L + 1, y, 20, 18.8);
+  addPngSafe(doc, assets.schoolLogo, PAGE_W - SP_L - 21, y, 20, 18.8);
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(20, 69, 47); // #14452F
+  doc.text(String(s.nama_yayasan || 'YAYASAN AT THORIQ AL JANNAH').toUpperCase(), PAGE_W / 2, y + 3.8, {
+    align: 'center',
+  });
+  doc.setFontSize(7.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text('SK KEMENKUMHAM REPUBLIK INDONESIA NOMOR AHU 0015895.AH.01.04 TAHUN 2017', PAGE_W / 2, y + 7.5, {
+    align: 'center',
+  });
+  doc.text('AKTA NOTARIS M. ERWIN SYUKRI, S.H., M.KN. NOMOR 84', PAGE_W / 2, y + 10.7, { align: 'center' });
+  doc.setFontSize(13);
+  doc.setTextColor(20, 69, 47);
+  doc.text(String(s.nama_sekolah || 'SMPIT THORIQUL JANNAH').toUpperCase(), PAGE_W / 2, y + 15.2, {
+    align: 'center',
+  });
+  doc.setFont('times', 'italic');
+  doc.setFontSize(8.5);
+  doc.setTextColor(17, 17, 17);
+  doc.text('Jl. Lamatti, Kel. Bongki, Kec. Sinjai Utara, Kab. Sinjai, Kode Pos 92615', PAGE_W / 2, y + 18.8, {
+    align: 'center',
+  });
+
+  y += 20.8;
+  doc.setDrawColor(20, 69, 47);
+  doc.setLineWidth(0.55);
+  doc.line(SP_L, y, PAGE_W - SP_L, y);
+  doc.line(SP_L, y + 1.0, PAGE_W - SP_L, y + 1.0);
+  y += 4.5;
+
+  const spBoxW = 55;
+  const spBoxX = PAGE_W - SP_L - spBoxW;
+  doc.setFillColor(240, 247, 244); // #F0F7F4
+  doc.setDrawColor(20, 69, 47);
+  doc.setLineWidth(0.24);
+  doc.rect(spBoxX, y, spBoxW, 6.2, 'FD');
+  doc.setFont('times', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(20, 69, 47);
+  doc.text('No. SPMB : ', spBoxX + 1.5, y + 4.3);
+  doc.setFont('times', sp.noSpmb ? 'bold' : 'normal');
+  doc.setTextColor(17, 17, 17);
+  doc.text(sp.noSpmb || '...........................', spBoxX + 18.8, y + 4.3);
+  y += 12.2;
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(17, 17, 17);
+  const spTitle = 'SURAT PERNYATAAN PESERTA DIDIK BARU';
+  doc.text(spTitle, PAGE_W / 2, y, { align: 'center' });
+  const spTitleW = doc.getTextWidth(spTitle);
+  doc.setDrawColor(17, 17, 17);
+  doc.setLineWidth(0.3);
+  doc.line(PAGE_W / 2 - spTitleW / 2, y + 0.7, PAGE_W / 2 + spTitleW / 2, y + 0.7);
+  y += 5.0;
+  doc.setFontSize(10);
+  doc.text(`TAHUN PELAJARAN ${sp.tahunPelajaran}`, PAGE_W / 2, y, { align: 'center' });
+  y += 8.0;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10.2);
+  doc.text('Saya yang bertanda tangan di bawah ini:', SP_L, y);
+  y += 5.5;
+
+  const spLblW = 45;
+  const spSepW = 4;
+  const spValW = SP_W - spLblW - spSepW;
+  const drawSpRow = (
+    label: string,
+    valText: string,
+    customFn?: (vx: number, vy: number) => void
+  ) => {
+    let rh = 6.2;
+    let lines: string[] = [];
+    if (!customFn) {
+      const t = String(valText || '');
+      lines = t ? (doc.splitTextToSize(t, spValW - 2) as string[]) : [];
+      rh = Math.max(6.2, (lines.length || 1) * 4.5 + 1.7);
+    }
+    doc.setFont('times', 'normal');
+    doc.setFontSize(10.2);
+    doc.setTextColor(17, 17, 17);
+    doc.text(label, SP_L + 0.35, y + 4.3);
+    doc.text(':', SP_L + spLblW + 0.35, y + 4.3);
+    if (customFn) {
+      customFn(SP_L + spLblW + spSepW + 0.4, y + 4.3);
+    } else if (lines.length > 0) {
+      doc.setFont('times', 'bold');
+      doc.text(lines, SP_L + spLblW + spSepW + 0.4, y + 4.3);
+    }
+    doc.setDrawColor(102, 102, 102);
+    doc.setLineWidth(0.24);
+    const lineY = y + rh - 0.6;
+    const vxStart = SP_L + spLblW + spSepW;
+    for (let dxDot = vxStart; dxDot < vxStart + spValW; dxDot += 1.5) {
+      doc.line(dxDot, lineY, Math.min(dxDot + 0.6, vxStart + spValW), lineY);
+    }
+    y += rh;
+  };
+
+  drawSpRow('Nama Lengkap Siswa', sp.namaSiswa);
+  drawSpRow('Jenis Kelamin', '', (vx, vy) => {
+    doc.setFont('times', sp.jenisKelamin === 'Laki-laki' ? 'bold' : 'normal');
+    doc.text('Laki-laki', vx, vy);
+    if (sp.jenisKelamin === 'Perempuan') {
+      doc.setDrawColor(17, 17, 17);
+      doc.line(vx - 0.4, vy - 1.2, vx + 15.2, vy - 1.2);
+    }
+    doc.setFont('times', 'normal');
+    doc.text('/', vx + 16.5, vy);
+    doc.setFont('times', sp.jenisKelamin === 'Perempuan' ? 'bold' : 'normal');
+    doc.text('Perempuan', vx + 19.5, vy);
+    if (sp.jenisKelamin === 'Laki-laki') {
+      doc.setDrawColor(17, 17, 17);
+      doc.line(vx + 19.0, vy - 1.2, vx + 38.0, vy - 1.2);
+    }
+    doc.setFont('times', 'italic');
+    doc.setFontSize(8.5);
+    doc.setTextColor(85, 85, 85);
+    doc.text('(coret yang tidak perlu)', vx + 41.5, vy);
+    doc.setTextColor(17, 17, 17);
+  });
+  drawSpRow('Nama Orang Tua / Wali', sp.ortuNama);
+  drawSpRow('Pekerjaan / Hubungan', '', (vx, vy) => {
+    if (sp.pekerjaanHubungan) {
+      doc.setFont('times', 'bold');
+      doc.setFontSize(10.2);
+      doc.text(sp.pekerjaanHubungan, vx, vy);
+    }
+    doc.setFont('times', 'italic');
+    doc.setFontSize(8.5);
+    doc.setTextColor(85, 85, 85);
+    doc.text('(isi hubungan jika wali)', SP_L + spLblW + spSepW + 78, vy);
+    doc.setTextColor(17, 17, 17);
+  });
+  drawSpRow('Alamat Lengkap', sp.alamatLengkap);
+  drawSpRow('No. Telepon / HP (WA)', sp.noHpWa);
+  y += 5.8;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10.2);
+  doc.text(
+    'Dengan sungguh-sungguh, penuh kesadaran, dan atas persetujuan orang tua/wali, saya menyatakan bersedia:',
+    SP_L,
+    y
+  );
+  y += 5.5;
+
+  const drawSpPoint = (numStr: string, bodyStr: string, indentMm = 0, boldNum = true) => {
+    const numW = 5.5;
+    doc.setFont('times', boldNum ? 'bold' : 'normal');
+    doc.setFontSize(10.2);
+    doc.text(numStr, SP_L + indentMm, y);
+    doc.setFont('times', 'normal');
+    const wrapped = doc.splitTextToSize(bodyStr, SP_W - indentMm - numW) as string[];
+    doc.text(wrapped, SP_L + indentMm + numW, y);
+    y += wrapped.length * 4.5 + 1.6;
+  };
+
+  drawSpPoint('1.', 'Belajar dengan tekun serta menjaga nama baik diri sendiri, keluarga, dan sekolah.', 1.5, true);
+  drawSpPoint(
+    '2.',
+    'Menaati Tata Tertib Sekolah serta mengikuti kegiatan intrakurikuler, kokurikuler, ekstrakurikuler, dan OSIS.',
+    1.5,
+    true
+  );
+  drawSpPoint('3.', 'Melengkapi buku pelajaran pribadi yang ditetapkan dan tidak disediakan sekolah.', 1.5, true);
+  drawSpPoint('4.', 'Menerima sanksi sekolah apabila melanggar ketentuan, hingga dikembalikan kepada orang tua.', 1.5, true);
+  drawSpPoint(
+    '5.',
+    `Memenuhi kewajiban biaya pendidikan bulanan Tahun Pelajaran ${sp.tahunPelajaran} kepada Yayasan At Thoriq Al Jannah (yang ditanggung oleh orang tua/wali) dengan rincian:`,
+    1.5,
+    true
+  );
+
+  const feeX = SP_L + 7;
+  const fCol1 = 68;
+  const fCol2 = 42;
+  const fCol3 = 52;
+  const feeRows: Array<[string, string, string, boolean]> = [
+    ['SPP Bulanan', formatRupiahId(sp.sppRp), 'per bulan', false],
+    ['Ekstrakurikuler', formatRupiahId(sp.ekskulRp), 'per bulan', false],
+    ['Total Kewajiban Bulanan', formatRupiahId(sp.totalBulananRp), 'per bulan', true],
+  ];
+  feeRows.forEach(([lbl, amt, unit, isTotal]) => {
+    if (isTotal) {
+      doc.setFillColor(238, 246, 241); // #EEF6F1
+      doc.rect(feeX, y, fCol1 + fCol2 + fCol3, 5.8, 'F');
+    }
+    doc.setDrawColor(191, 191, 191);
+    doc.setLineWidth(0.2);
+    doc.rect(feeX, y, fCol1, 5.8);
+    doc.rect(feeX + fCol1, y, fCol2, 5.8);
+    doc.rect(feeX + fCol1 + fCol2, y, fCol3, 5.8);
+    if (isTotal) {
+      doc.setDrawColor(20, 69, 47);
+      doc.setLineWidth(0.32);
+      doc.line(feeX, y + 5.8, feeX + fCol1 + fCol2 + fCol3, y + 5.8);
+    }
+    doc.setFont('times', isTotal ? 'bold' : 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(isTotal ? 20 : 17, isTotal ? 69 : 17, isTotal ? 47 : 17);
+    doc.text(lbl, feeX + 1.8, y + 4.1);
+    doc.text(amt, feeX + fCol1 + fCol2 - 1.8, y + 4.1, { align: 'right' });
+    doc.text(unit, feeX + fCol1 + fCol2 + fCol3 / 2, y + 4.1, { align: 'center' });
+    y += 5.8;
+  });
+  y += 4.0;
+
+  doc.setFont('times', 'bolditalic');
+  doc.setFontSize(9.5);
+  doc.setTextColor(155, 28, 28); // #9B1C1C
+  doc.text('Pembayaran dilakukan mulai tanggal 1 dan paling lambat tanggal 10 setiap bulan berjalan.', SP_L + 6, y);
+  doc.setTextColor(17, 17, 17);
+  y += 5.2;
+
+  drawSpPoint('6.', 'Mengikuti ketentuan administrasi apabila mengundurkan diri sebagai peserta didik:', 1.5, true);
+  drawSpPoint(
+    'a.',
+    `Menanggung biaya administrasi 50%, jika mengundurkan diri setelah pengembalian formulir s.d. Maret ${sp.prefixYear}.`,
+    6.5,
+    false
+  );
+  drawSpPoint(
+    'b.',
+    `Menanggung biaya administrasi 75%, jika mengundurkan diri pada rentang April - Juni ${sp.prefixYear}.`,
+    6.5,
+    false
+  );
+  drawSpPoint(
+    'c.',
+    `Uang pangkal tidak dapat ditarik kembali, jika mengundurkan diri mulai tanggal 1 Juli ${sp.prefixYear}.`,
+    6.5,
+    false
+  );
+  y += 3.5;
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10.2);
+  doc.text(
+    'Demikian surat pernyataan ini saya buat dengan sebenar-benarnya untuk dilaksanakan sebagaimana mestinya.',
+    SP_L,
+    y
+  );
+  y += 7.5;
+
+  doc.text(sp.tanggalPernyataan, PAGE_W - SP_L - 6, y, { align: 'right' });
+  y += 6.2;
+
+  const spLeftCx = SP_L + 45.7;
+  const spRightCx = PAGE_W - SP_L - 45.7;
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  doc.text('Mengetahui dan Menyetujui,', spLeftCx, y, { align: 'center' });
+  doc.text('Yang Membuat Pernyataan,', spRightCx, y, { align: 'center' });
+  doc.setFont('times', 'bold');
+  doc.setFontSize(10.2);
+  doc.text('Orang Tua / Wali', spLeftCx, y + 4.4, { align: 'center' });
+  doc.text('Peserta Didik', spRightCx, y + 4.4, { align: 'center' });
+
+  if (!isBlank) {
+    addPngSafe(doc, assets.sigOrtu, spLeftCx - 16, y + 6.5, 32, 12.5);
+    addPngSafe(doc, assets.sigSiswa, spRightCx - 16, y + 6.5, 32, 12.5);
+  }
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(9.5);
+  const ortuSigLines = doc.splitTextToSize(
+    `(${sp.ortuNama ? ` ${sp.ortuNama} ` : '........................................................'})`,
+    84
+  );
+  const siswaSigLines = doc.splitTextToSize(
+    `(${sp.namaSiswa ? ` ${sp.namaSiswa} ` : '........................................................'})`,
+    84
+  );
+  doc.text(ortuSigLines, spLeftCx, y + 21.5, { align: 'center' });
+  doc.text(siswaSigLines, spRightCx, y + 21.5, { align: 'center' });
+  const sigSubOffset = Math.max(ortuSigLines.length, siswaSigLines.length) * 3.8 + 0.5;
+  doc.setFont('times', 'normal');
+  doc.setFontSize(8.5);
+  doc.text('Nama jelas dan tanda tangan', spLeftCx, y + 21.5 + sigSubOffset, { align: 'center' });
+  doc.text('Nama jelas dan tanda tangan', spRightCx, y + 21.5 + sigSubOffset, { align: 'center' });
+}
+
+/**
+ * Generates an official 4-sheet F4 Folio (215mm x 330mm) SPMB PDF matching PrintSpmbF4.html 1:1
+ * (Sheet 1: Form A-C, Sheet 2: Form D-F, Sheet 3: QR Registration Card, Sheet 4: Surat Pernyataan).
+ */
+export async function generateSpmbF4Pdf(
+  bundle: SpmbRegistrantBundle,
+  originUrl?: string
+): Promise<GeneratedF4Pdf> {
+  const [{ jsPDF }, QRCodeMod, yayasanLogo, schoolLogo, sigOrtu, sigSiswa, sigVerifikator] =
+    await Promise.all([
+      import('jspdf'),
+      import('qrcode'),
+      fetchImageDataUrl('/uploads/yayasan-logo.png'),
+      fetchImageDataUrl('/uploads/school-logo.png'),
+      fetchImageDataUrl(bundle.signedSignatures?.ortuUrl),
+      fetchImageDataUrl(bundle.signedSignatures?.siswaUrl),
+      fetchImageDataUrl(bundle.signedSignatures?.verifikatorUrl),
+    ]);
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [215, 330],
+  });
+
+  appendFourSheetF4Bundle(
+    doc,
+    bundle,
+    QRCodeMod,
+    { yayasanLogo, schoolLogo, sigOrtu, sigSiswa, sigVerifikator },
+    originUrl,
+    'filled',
+    false
+  );
+
+  const r = bundle.registrant;
+  const safeSlug = String(r.full_name || '')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const regNoSafe = String(r.registration_no || 'FORM').replace(/\//g, '_');
+  const fileName = `SPMB_${bundle.academicYear.prefix_year}_${regNoSafe}_${safeSlug || 'SISWA'}.pdf`;
 
   return {
     blob: doc.output('blob'),
     fileName,
+    pageCount: doc.getNumberOfPages(),
+  };
+}
+
+/**
+ * Generates an empty 4-sheet F4 Folio (215mm x 330mm) blank registration kit PDF for offline intake.
+ */
+export async function generateBlankSpmbF4Pdf(
+  academicYear?: Partial<F4PrintAcademicMeta>,
+  waveName = '',
+  originUrl?: string
+): Promise<GeneratedF4Pdf> {
+  const [{ jsPDF }, QRCodeMod, yayasanLogo, schoolLogo] = await Promise.all([
+    import('jspdf'),
+    import('qrcode'),
+    fetchImageDataUrl('/uploads/yayasan-logo.png'),
+    fetchImageDataUrl('/uploads/school-logo.png'),
+  ]);
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [215, 330],
+  });
+
+  const blankBundle = buildBlankPrintBundle(academicYear, waveName);
+  appendFourSheetF4Bundle(
+    doc,
+    blankBundle,
+    QRCodeMod,
+    { yayasanLogo, schoolLogo, sigOrtu: null, sigSiswa: null, sigVerifikator: null },
+    originUrl,
+    'blank',
+    false
+  );
+
+  const prefixYear = blankBundle.academicYear.prefix_year || '2027';
+  return {
+    blob: doc.output('blob'),
+    fileName: `SPMB_${prefixYear}_BLANGKO_FORMULIR_F4.pdf`,
+    pageCount: doc.getNumberOfPages(),
   };
 }

@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   mergeSchoolSettings,
+  normalizeWavesWithWita,
   verifyParentCodeMatch,
   type AcademicYearRow,
   type SpmbAuditLogRow,
@@ -9,6 +10,8 @@ import {
   type SpmbRegistrantBundle,
   type SpmbRegistrantFileRow,
   type SpmbRegistrantRow,
+  type WaveStatus,
+  type WaveSummary,
 } from '@/lib/spmb/constants';
 import { SPMB_BUCKET, SPMB_SIGNED_URL_TTL_SEC } from '@/lib/spmb/storage';
 
@@ -24,6 +27,18 @@ const RPC_ERROR_MAP: Record<string, { status: number; message: string }> = {
   GELOMBANG_TIDAK_AKTIF_ATAU_DITUTUP: {
     status: 400,
     message: 'Gelombang pendaftaran yang dipilih sudah ditutup atau belum dibuka.',
+  },
+  GELOMBANG_BELUM_DIBUKA: {
+    status: 400,
+    message: 'Gelombang pendaftaran yang dipilih belum memasuki tanggal pembukaan (waktu WITA).',
+  },
+  GELOMBANG_SUDAH_BERAKHIR: {
+    status: 400,
+    message: 'Masa pendaftaran gelombang yang dipilih sudah berakhir (waktu WITA).',
+  },
+  KUOTA_TAHUNAN_PENUH: {
+    status: 409,
+    message: 'Kuota total penerimaan murid baru tahun ajaran ini telah penuh. Hubungi panitia via WhatsApp.',
   },
   KUOTA_GELOMBANG_PENUH: {
     status: 409,
@@ -92,6 +107,58 @@ export function mapRpcError(error: { message?: string } | null | undefined): {
     status: 500,
     message: raw || 'Terjadi kesalahan saat memproses data SPMB.',
   };
+}
+
+export async function fetchNormalizedWavesForYear(
+  admin: SupabaseClient,
+  academicYearId: string | null,
+  kuotaTotalSpmb?: number
+): Promise<{ waves: WaveSummary[]; errorMessage: string | null }> {
+  let targetYearId = academicYearId;
+  let quotaCap = kuotaTotalSpmb ?? 0;
+
+  if (!targetYearId) {
+    const active = await fetchActiveAcademicYear(admin);
+    if (!active) return { waves: [], errorMessage: null };
+    targetYearId = active.id;
+    quotaCap = active.school_settings.kuota_total_spmb || 0;
+  } else if (kuotaTotalSpmb === undefined) {
+    const { data: yearRow } = await admin
+      .from('spmb_academic_years')
+      .select('school_settings')
+      .eq('id', targetYearId)
+      .maybeSingle();
+    if (yearRow?.school_settings) {
+      quotaCap = mergeSchoolSettings(yearRow.school_settings).kuota_total_spmb || 0;
+    }
+  }
+
+  const [{ data: wavesRaw, error: wavesErr }, { data: rawRows }] = await Promise.all([
+    admin.rpc('spmb_rpc_waves_summary', { p_academic_year_id: targetYearId }),
+    admin
+      .from('spmb_admission_waves')
+      .select('id, status')
+      .eq('academic_year_id', targetYearId),
+  ]);
+
+  if (wavesErr) {
+    return { waves: [], errorMessage: wavesErr.message };
+  }
+
+  const rawStatusMap = new Map<string, WaveStatus>();
+  ((rawRows || []) as Array<{ id: string; status: WaveStatus }>).forEach((row) => {
+    if (row?.id && row?.status) {
+      rawStatusMap.set(row.id, row.status);
+    }
+  });
+
+  const normalized = normalizeWavesWithWita(
+    ((wavesRaw || []) as WaveSummary[]).filter(Boolean),
+    quotaCap,
+    rawStatusMap
+  );
+
+  return { waves: normalized, errorMessage: null };
 }
 
 export async function fetchActiveAcademicYear(admin: SupabaseClient): Promise<AcademicYearRow | null> {
@@ -172,10 +239,23 @@ export async function buildRegistrantBundle(
       ? { ...payment, signedUrl: await createSafeSignedUrl(admin, payment.object_path) }
       : payment;
 
-  const pdfSignedUrl =
-    includeSignedUrls && registrant.pdf_formulir_object_path
-      ? await createSafeSignedUrl(admin, registrant.pdf_formulir_object_path)
-      : null;
+  const [pdfSignedUrl, ttdOrtuSignedUrl, ttdSiswaSignedUrl, ttdVerifikatorSignedUrl] =
+    includeSignedUrls
+      ? await Promise.all([
+          registrant.pdf_formulir_object_path
+            ? createSafeSignedUrl(admin, registrant.pdf_formulir_object_path)
+            : Promise.resolve(null),
+          registrant.ttd_ortu_object_path
+            ? createSafeSignedUrl(admin, registrant.ttd_ortu_object_path)
+            : Promise.resolve(null),
+          registrant.ttd_siswa_object_path
+            ? createSafeSignedUrl(admin, registrant.ttd_siswa_object_path)
+            : Promise.resolve(null),
+          registrant.ttd_verifikator_object_path
+            ? createSafeSignedUrl(admin, registrant.ttd_verifikator_object_path)
+            : Promise.resolve(null),
+        ])
+      : [null, null, null, null];
 
   const yr = (yearRaw as AcademicYearRow | null) || null;
 
@@ -196,6 +276,11 @@ export async function buildRegistrantBundle(
     files: signedFiles,
     payment: signedPayment,
     pdfSignedUrl,
+    signedSignatures: {
+      ortuUrl: ttdOrtuSignedUrl,
+      siswaUrl: ttdSiswaSignedUrl,
+      verifikatorUrl: ttdVerifikatorSignedUrl,
+    },
     auditLogs: options.includeAuditLogs ? ((logsResult.data || []) as SpmbAuditLogRow[]) : undefined,
   };
 }

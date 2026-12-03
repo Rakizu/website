@@ -3,6 +3,7 @@ import type { SpmbRole } from '@/lib/spmb/auth';
 
 export type AcademicYearStatus = 'active' | 'upcoming' | 'archived';
 export type WaveStatus = 'BUKA' | 'TUTUP' | 'PENUH';
+export type EffectiveWaveStatus = WaveStatus | 'BELUM_BUKA';
 export type RegistrationStatus =
   | 'MENUNGGU_VERIFIKASI'
   | 'PERLU_REVISI'
@@ -51,6 +52,9 @@ export interface SchoolSettings {
   opsi_tunai_sekolah?: string[];
   mode_persiapan?: boolean;
   pesan_persiapan?: string;
+  kuota_total_spmb?: number;
+  spp_bulanan_rp?: number;
+  ekskul_bulanan_rp?: number;
 }
 
 export interface AcademicYearRow {
@@ -79,7 +83,8 @@ export interface WaveSummary {
   quota_max: number;
   used_count: number;
   remaining_quota: number;
-  status: WaveStatus;
+  status: EffectiveWaveStatus;
+  raw_status?: WaveStatus;
   notes: string;
   sort_order: number;
 }
@@ -286,6 +291,11 @@ export interface SpmbRegistrantBundle {
   files: SpmbRegistrantFileRow[];
   payment: SpmbPaymentRow | null;
   pdfSignedUrl?: string | null;
+  signedSignatures?: {
+    ortuUrl: string | null;
+    siswaUrl: string | null;
+    verifikatorUrl: string | null;
+  };
   auditLogs?: SpmbAuditLogRow[];
 }
 
@@ -317,6 +327,9 @@ export const SPMB_DEFAULT_SETTINGS: SchoolSettings = {
   ],
   mode_persiapan: false,
   pesan_persiapan: DEFAULT_PREPARATION_MESSAGE,
+  kuota_total_spmb: 0,
+  spp_bulanan_rp: 300000,
+  ekskul_bulanan_rp: 50000,
 };
 
 export const SPMB_BERKAS_SPEC: ReadonlyArray<{
@@ -606,7 +619,133 @@ export function mergeSchoolSettings(raw: Partial<SchoolSettings> | null | undefi
       typeof s.pesan_persiapan === 'string' && s.pesan_persiapan.trim()
         ? s.pesan_persiapan.trim()
         : DEFAULT_PREPARATION_MESSAGE,
+    kuota_total_spmb:
+      typeof s.kuota_total_spmb === 'number' && Number.isFinite(s.kuota_total_spmb)
+        ? Math.max(0, Math.floor(s.kuota_total_spmb))
+        : Math.max(0, Math.floor(Number(s.kuota_total_spmb || 0) || 0)),
+    spp_bulanan_rp:
+      typeof s.spp_bulanan_rp === 'number' && Number.isFinite(s.spp_bulanan_rp)
+        ? Math.max(0, Math.floor(s.spp_bulanan_rp))
+        : Number.isFinite(Number(s.spp_bulanan_rp)) && s.spp_bulanan_rp !== undefined
+          ? Math.max(0, Math.floor(Number(s.spp_bulanan_rp)))
+          : 300000,
+    ekskul_bulanan_rp:
+      typeof s.ekskul_bulanan_rp === 'number' && Number.isFinite(s.ekskul_bulanan_rp)
+        ? Math.max(0, Math.floor(s.ekskul_bulanan_rp))
+        : Number.isFinite(Number(s.ekskul_bulanan_rp)) && s.ekskul_bulanan_rp !== undefined
+          ? Math.max(0, Math.floor(Number(s.ekskul_bulanan_rp)))
+          : 50000,
   };
+}
+
+export function getWitaTodayIso(now: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now);
+  } catch {
+    return new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+}
+
+export function evaluateWaveRealtime(
+  wave: WaveSummary,
+  yearQuotaTotal = 0,
+  yearTotalUsed = 0,
+  todayWitaIso = getWitaTodayIso()
+): {
+  effectiveStatus: EffectiveWaveStatus;
+  rawStatus: WaveStatus;
+  statusLabel: string;
+  canSelect: boolean;
+  remainingQuota: number;
+} {
+  const storedRawStatus: WaveStatus =
+    wave.raw_status ||
+    (wave.status === 'TUTUP' ? 'TUTUP' : wave.status === 'PENUH' ? 'PENUH' : 'BUKA');
+  const startIso = String(wave.start_date || '').slice(0, 10);
+  const endIso = String(wave.end_date || '').slice(0, 10);
+  const waveUsed = Math.max(0, Number(wave.used_count || 0));
+  const waveMax = Math.max(0, Number(wave.quota_max || 0));
+  const capTotal = Math.max(0, Number(yearQuotaTotal || 0));
+  const capUsed = Math.max(0, Number(yearTotalUsed || 0));
+
+  const yearRemaining = capTotal > 0 ? Math.max(capTotal - capUsed, 0) : -1;
+  const waveRemaining = waveMax > 0 ? Math.max(waveMax - waveUsed, 0) : -1;
+  const remainingQuota =
+    waveRemaining >= 0 && yearRemaining >= 0
+      ? Math.min(waveRemaining, yearRemaining)
+      : yearRemaining >= 0
+        ? yearRemaining
+        : waveRemaining;
+
+  if (storedRawStatus === 'TUTUP') {
+    return {
+      effectiveStatus: 'TUTUP',
+      rawStatus: storedRawStatus,
+      statusLabel: 'Ditutup Panitia',
+      canSelect: false,
+      remainingQuota,
+    };
+  }
+  if (endIso && todayWitaIso > endIso) {
+    return {
+      effectiveStatus: 'TUTUP',
+      rawStatus: storedRawStatus,
+      statusLabel: 'Sudah Berakhir',
+      canSelect: false,
+      remainingQuota,
+    };
+  }
+  if ((capTotal > 0 && capUsed >= capTotal) || storedRawStatus === 'PENUH' || (waveMax > 0 && waveUsed >= waveMax)) {
+    return {
+      effectiveStatus: 'PENUH',
+      rawStatus: storedRawStatus,
+      statusLabel: capTotal > 0 && capUsed >= capTotal ? `Kuota ${capTotal} Siswa Penuh` : 'Kuota Penuh',
+      canSelect: false,
+      remainingQuota: 0,
+    };
+  }
+  if (startIso && todayWitaIso < startIso) {
+    return {
+      effectiveStatus: 'BELUM_BUKA',
+      rawStatus: storedRawStatus,
+      statusLabel: 'Belum Dibuka',
+      canSelect: false,
+      remainingQuota,
+    };
+  }
+  return {
+    effectiveStatus: 'BUKA',
+    rawStatus: storedRawStatus,
+    statusLabel: 'Dibuka Sekarang',
+    canSelect: true,
+    remainingQuota,
+  };
+}
+
+export function normalizeWavesWithWita(
+  waves: WaveSummary[],
+  yearQuotaTotal = 0,
+  rawStatusById?: Map<string, WaveStatus>,
+  now: Date = new Date()
+): WaveSummary[] {
+  const todayWita = getWitaTodayIso(now);
+  const yearUsed = waves.reduce((sum, w) => sum + Math.max(0, Number(w.used_count || 0)), 0);
+  return waves.map((w) => {
+    const rawFromMap = rawStatusById?.get(w.wave_id);
+    const enriched: WaveSummary = rawFromMap ? { ...w, raw_status: rawFromMap } : w;
+    const rt = evaluateWaveRealtime(enriched, yearQuotaTotal, yearUsed, todayWita);
+    return {
+      ...enriched,
+      raw_status: rt.rawStatus,
+      status: rt.effectiveStatus,
+      remaining_quota: rt.remainingQuota,
+    };
+  });
 }
 
 export function verifyParentCodeMatch(

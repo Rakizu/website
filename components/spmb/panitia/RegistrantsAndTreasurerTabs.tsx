@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Banknote, Building2, Eye, Search } from 'lucide-react';
+import { Banknote, Building2, Download, Eye, Printer, Search } from 'lucide-react';
 import {
   getPaymentStatusMeta,
   getRegistrationStatusMeta,
+  type AcademicYearRow,
   type WaveSummary,
 } from '@/lib/spmb/constants';
+import { generateBlankSpmbF4Pdf } from '@/lib/spmb/pdf-f4';
+import { openBlankSpmbF4PrintWindow } from '@/lib/spmb/print-f4-html';
 import type { SpmbRole } from '@/lib/spmb/auth';
 import {
   SPMB_INPUT_CLASS,
@@ -15,10 +18,12 @@ import {
   SPMB_SELECT_CLASS,
   SpmbFieldShell,
   SpmbStatusBadge,
+  triggerBlobDownload,
 } from '@/components/spmb/SpmbUi';
 import type { PanitiaListItem } from '@/components/spmb/panitia/types';
 
 export function RegistrantsTab({
+  selectedYear,
   items,
   waves,
   searchTerm,
@@ -31,6 +36,7 @@ export function RegistrantsTab({
   onChangePayFilter,
   onOpenDetail,
 }: {
+  selectedYear: AcademicYearRow | null;
   items: PanitiaListItem[];
   waves: WaveSummary[];
   searchTerm: string;
@@ -43,8 +49,44 @@ export function RegistrantsTab({
   onChangePayFilter: (v: string) => void;
   onOpenDetail: (registrantId: string) => void;
 }) {
+  const [blankBusy, setBlankBusy] = useState(false);
+
+  const handleDownloadBlankF4 = async () => {
+    setBlankBusy(true);
+    try {
+      const { blob, fileName } = await generateBlankSpmbF4Pdf(selectedYear || undefined);
+      triggerBlobDownload(blob, fileName);
+    } finally {
+      setBlankBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7B89A6]/50 bg-[#FDFCFA] px-4 py-3">
+        <div className="text-xs sm:text-sm text-[#4D5B7C]">
+          Butuh formulir cetak fisik untuk pelayanan tatap muka di sekolah? Unduh atau cetak blangko kosong F4 4-lembar.
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={blankBusy}
+            onClick={() => void handleDownloadBlankF4()}
+            className={`${SPMB_SECONDARY_BTN_CLASS} text-xs min-h-11 px-3.5 py-2`}
+          >
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{blankBusy ? 'Menyusun...' : 'Unduh Blangko F4 (PDF)'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void openBlankSpmbF4PrintWindow(selectedYear || undefined)}
+            className={`${SPMB_SECONDARY_BTN_CLASS} text-xs min-h-11 px-3.5 py-2`}
+          >
+            <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Cetak Blangko F4</span>
+          </button>
+        </div>
+      </div>
       <div className="rounded-2xl border border-[#7B89A6]/50 bg-[#FDFCFA] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <SpmbFieldShell id="panitia-search" label="Cari Nama / No. Daftar / NIK / WA">
           <div className="relative">

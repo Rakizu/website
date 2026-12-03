@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   MessageCircle,
+  Printer,
   Save,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/spmb/constants';
 import type { SpmbRole } from '@/lib/spmb/auth';
 import { generateSpmbF4Pdf } from '@/lib/spmb/pdf-f4';
+import { openSpmbF4PrintWindow } from '@/lib/spmb/print-f4-html';
 import {
   SPMB_INPUT_CLASS,
   SPMB_PRIMARY_BTN_CLASS,
@@ -237,6 +239,21 @@ export function RegistrantDetailDrawer({
     }
   };
 
+  const handlePrintF4 = async () => {
+    if (!bundle) return;
+    try {
+      const opened = await openSpmbF4PrintWindow(bundle);
+      if (!opened) {
+        setFeedback({
+          type: 'err',
+          text: 'Izinkan popup peramban agar pratinjau cetak F4 terbuka.',
+        });
+      }
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message || 'Gagal membuka cetak langsung F4.' });
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -312,6 +329,14 @@ export function RegistrantDetailDrawer({
                 >
                   <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{downloadingPdf ? 'Mencetak...' : 'Cetak F4 PDF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handlePrintF4()}
+                  className={`${SPMB_SECONDARY_BTN_CLASS} text-xs`}
+                >
+                  <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Cetak Langsung</span>
                 </button>
                 <a
                   href={`https://wa.me/${toIntlWaPhone(bundle.registrant.parent_wa_phone)}?text=${encodeURIComponent(

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { requireCommitteeSession } from '@/lib/spmb/auth';
+import { fetchNormalizedWavesForYear } from '@/lib/spmb/bundle-server';
 import {
   mergeSchoolSettings,
   type AcademicYearRow,
   type SpmbAuditLogRow,
   type SpmbPaymentRow,
   type SpmbRegistrantRow,
-  type WaveSummary,
 } from '@/lib/spmb/constants';
 
 export const dynamic = 'force-dynamic';
@@ -68,9 +68,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const [{ data: wavesRaw }, { data: regRaw }, { data: payRaw }, auditResult] =
+    const [{ waves }, { data: regRaw }, { data: payRaw }, auditResult] =
       await Promise.all([
-        admin.rpc('spmb_rpc_waves_summary', { p_academic_year_id: selectedYear.id }),
+        fetchNormalizedWavesForYear(
+          admin,
+          selectedYear.id,
+          selectedYear.school_settings.kuota_total_spmb || 0
+        ),
         admin
           .from('spmb_registrants')
           .select('*')
@@ -87,7 +91,6 @@ export async function GET(request: NextRequest) {
           : Promise.resolve({ data: [] }),
       ]);
 
-    const waves = (wavesRaw || []) as WaveSummary[];
     const waveMap = new Map(waves.map((w) => [w.wave_id, w]));
     const payByRegId = new Map(((payRaw || []) as SpmbPaymentRow[]).map((p) => [p.registrant_id, p]));
     const allRegistrants = (regRaw || []) as SpmbRegistrantRow[];

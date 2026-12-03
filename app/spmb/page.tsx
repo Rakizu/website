@@ -8,6 +8,7 @@ import {
   DEFAULT_PREPARATION_MESSAGE,
   SPMB_BERKAS_SPEC,
   SPMB_DEFAULT_SETTINGS,
+  normalizeWavesWithWita,
   type SpmbBootstrapData,
   type SpmbRefSchool,
   type WaveSummary,
@@ -63,7 +64,10 @@ export default async function SpmbPage({
           label: activeYear.label,
           school_settings: activeYear.school_settings,
         },
-        waves: (wavesData || []) as WaveSummary[],
+        waves: normalizeWavesWithWita(
+          ((wavesData || []) as WaveSummary[]).filter(Boolean),
+          activeYear.school_settings.kuota_total_spmb || 0
+        ),
         initialSchools: (schoolsData || []) as SpmbRefSchool[],
         berkasSpec: SPMB_BERKAS_SPEC,
       };

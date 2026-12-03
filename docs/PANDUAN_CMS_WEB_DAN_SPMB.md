@@ -87,12 +87,12 @@ Portal SPMB (`/spmb/*`) berjalan terpisah dari alur editorial website dan terhub
 ### 1. Alur Orang Tua / Calon Siswa (`/spmb`, `/spmb/cek-status`, `/spmb/verifikasi`)
 
 1. **Panduan Pembuka Orang Tua:** Saat membuka `/spmb` pertama kali, muncul pengenalan singkat 3 kartu yang menjelaskan berkas awal, formulir 6 langkah, dan penyimpanan nomor pendaftaran. Tombol **Panduan Singkat** di pita atas formulir dapat diklik kapan saja untuk membuka kembali ringkasan ini.
-2. **Syarat Pendaftaran Bisa Dimulai:** Minimal 1 gelombang harus berstatus `BUKA` oleh panitia. Jika belum ada gelombang buka, `/spmb` dan section `#daftar` di beranda otomatis menampilkan status belum dibuka beserta tombol WhatsApp pelayanan resmi dan tautan **Cek Status**.
-3. **Pengisian Formulir 6 Langkah:**
-   - **Langkah 1 (Data Pokok):** Pilih gelombang buka, isi nama anak, jenis kelamin, tempat dan tanggal lahir, serta nomor WhatsApp aktif orang tua/wali.
-   - **Langkah 2-4 (Pelengkap):** Data sekolah asal (dengan pencarian referensi SD/MI), kesehatan & tahfidz, serta data orang tua/wali. Data pelengkap atau foto berkas boleh diisi langsung atau disusulkan nanti.
-   - **Langkah 5 (Pembayaran):** Pilih metode `TRANSFER_BANK` (unggah bukti transfer) atau `BAYAR_TUNAI_SEKOLAH` (tulis keterangan rencana bayar di sekretariat).
-   - **Langkah 6 (Pernyataan & Kirim):** Setujui pernyataan keabsahan data lalu kirim untuk mendapatkan **Nomor Pendaftaran** instan (`YYYY/SPMB/XXXX`) serta unduhan PDF bukti pendaftaran F4 berkode QR.
+2. **Syarat Pendaftaran Bisa Dimulai:** Minimal 1 gelombang berstatus `BUKA` dengan tanggal WITA berada dalam rentang `start_date` s.d. `end_date` dan kuota belum penuh. Jika belum ada gelombang buka, `/spmb` dan section `#daftar` di beranda otomatis menampilkan jadwal pembukaan berikutnya atau informasi WhatsApp pelayanan resmi serta tautan **Cek Status**.
+3. **Pengisian Formulir 6 Langkah (Auto-Save Draf):**
+   - **Langkah 1 (Data Pokok):** Pilih gelombang buka, isi nama anak, jenis kelamin, tempat dan tanggal lahir, serta nomor WhatsApp aktif orang tua/wali. Isian otomatis tersimpan sebagai draf lokal di perangkat bila peramban tertutup sebelum selesai. Tersedia tombol **Langsung ke Pembayaran** bila berkas pelengkap belum dipegang.
+   - **Langkah 2-4 (Pelengkap):** Data sekolah asal (dengan pencarian referensi SD/MI), kesehatan & tahfidz (disertai opsi hitung jarak rumah via GPS perangkat), serta data orang tua/wali. Data pelengkap atau foto berkas boleh diisi langsung atau disusulkan nanti.
+   - **Langkah 5 (Pembayaran):** Pilih metode `TRANSFER_BANK` (tersedia tombol **Salin Rekening** 1-klik; foto bukti transfer dapat langsung diunggah dengan pratinjau thumbnail atau menyusul di Cek Status) atau `BAYAR_TUNAI_SEKOLAH` (tulis keterangan rencana bayar di sekretariat).
+   - **Langkah 6 (Pernyataan & Kirim):** Tersedia ringkasan 4 kartu dengan tombol **Ubah** 1-klik per bagian, slot berkas opsional, serta pad tanda tangan layar HP opsional (Orang Tua/Wali dan Calon Murid). Setujui pernyataan lalu kirim untuk mendapatkan **Nomor Pendaftaran** instan (`YYYY/SPMB/XXXX`), unduhan **PDF F4 4-lembar**, atau **Cetak Langsung F4**.
 4. **Melengkapi Berkas & Cek Status (`/spmb/cek-status`):** Orang tua memasukkan nomor pendaftaran dan verifikasi **4 digit akhir nomor WA/NIK** untuk melihat status berkas/pembayaran, mengunggah dokumen susulan/revisi, atau mengubah metode bayar jika masih belum lunas.
 5. **Verifikasi QR Publik (`/spmb/verifikasi`):** Memindai kode QR pada PDF bukti pendaftaran menampilkan status pendaftaran tanpa memaparkan data pribadi sensitif kepada pihak luar.
 
@@ -126,8 +126,9 @@ Website sekolah dapat dirilis lebih dulu sementara Portal SPMB dikunci bagi masy
 #### C. Langkah Pembukaan Tahun Ajaran & Sinkronisasi Beranda
 1. Buka tab **Tutup Buku & Arsip** di konsol panitia bila perlu membuat tahun ajaran baru lewat *rollover*, atau pastikan Tahun Ajaran target berstatus `active`.
 2. Di tab **Gelombang & Pengaturan**:
-   - Buat atau ubah gelombang pendaftaran menjadi **`BUKA`** dan tetapkan kuota targetnya.
-   - Verifikasi nama, nomor rekening resmi, nominal pendaftaran, dan nomor WhatsApp tim pelayanan yang aktif.
+   - Buat gelombang baru atau klik tombol **Edit** pada kartu gelombang untuk mengubah nama, rentang tanggal buka-tutup otomatis WITA, kuota maksimal, dan urutan tampil (gelombang tanpa pendaftar dapat dihapus lewat tombol **Hapus**).
+   - Atur **Cap Kuota Total Tahun Ajaran**, **SPP Bulanan & Ekstrakurikuler** (tercetak otomatis pada Surat Pernyataan Lembar 4 F4), nomor rekening resmi, nominal pendaftaran, dan nomor WhatsApp tim pelayanan yang aktif.
+   - Tab **Pendaftar & Berkas** juga menyediakan tombol **Unduh Blangko F4 (PDF)** dan **Cetak Blangko F4** untuk formulir kertas tatap muka di sekolah.
    - Menyimpan pengaturan ini langsung menyegarkan cache beranda (`/`) dan portal SPMB, sehingga badge tahun ajaran pada Hero dan kartu kuota pada section `#daftar` ikut terbarui otomatis.
 3. Buka `/admin/identitas`: pastikan **Tahun Ajaran** dan detail identitas sekolah sesuai dengan tahun berjalan.
 4. Buka `/admin/konten`: perbarui narasi ajakan pada panel **Formulir SPMB (#daftar)**, email kontak resmi, serta teks pengantar di Hero/Visi-Misi bila diperlukan.

@@ -8,6 +8,7 @@ import {
   mapRpcError,
 } from '@/lib/spmb/bundle-server';
 import { getOptionalCommitteeSession } from '@/lib/spmb/auth';
+import { evaluateWaveRealtime, type WaveSummary } from '@/lib/spmb/constants';
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,6 +37,37 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 }
       );
+    }
+
+    if (activeYear) {
+      const { data: wavesData } = await admin.rpc('spmb_rpc_waves_summary', {
+        p_academic_year_id: activeYear.id,
+      });
+      const waves = Array.isArray(wavesData) ? (wavesData as WaveSummary[]) : [];
+      const wanted = parsed.data.wave_code.trim().toLowerCase();
+      const targetWave = waves.find(
+        (w) => w.code.trim().toLowerCase() === wanted || w.name.trim().toLowerCase() === wanted
+      );
+      if (targetWave) {
+        const yearUsed = waves.reduce((sum, w) => sum + Math.max(0, Number(w.used_count || 0)), 0);
+        const rt = evaluateWaveRealtime(
+          targetWave,
+          activeYear.school_settings.kuota_total_spmb || 0,
+          yearUsed
+        );
+        if (!rt.canSelect) {
+          const statusMsg =
+            rt.effectiveStatus === 'BELUM_BUKA'
+              ? `Gelombang ${targetWave.name} belum dibuka. Jadwal buka: ${targetWave.start_date} s.d. ${targetWave.end_date}.`
+              : rt.effectiveStatus === 'PENUH'
+                ? `Kuota pendaftaran (${rt.statusLabel}) sudah penuh.`
+                : `Gelombang ${targetWave.name} sudah ditutup atau melewati batas waktu (${targetWave.end_date}).`;
+          return NextResponse.json(
+            { ok: false, message: statusMsg },
+            { status: rt.effectiveStatus === 'PENUH' ? 409 : 400 }
+          );
+        }
+      }
     }
 
     const ipHash = computeRequestIpHash(request);

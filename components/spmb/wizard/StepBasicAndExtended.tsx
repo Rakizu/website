@@ -1,21 +1,45 @@
 'use client';
 
-import React from 'react';
-import { FastForward, ChevronDown } from 'lucide-react';
-import { SPMB_DAPODIK_REFS, type WaveSummary } from '@/lib/spmb/constants';
+import React, { useState } from 'react';
+import { ChevronDown, FastForward, MapPin } from 'lucide-react';
+import {
+  SPMB_DAPODIK_REFS,
+  evaluateWaveRealtime,
+  type SchoolSettings,
+  type WaveSummary,
+} from '@/lib/spmb/constants';
 import {
   SPMB_GOLD_BTN_CLASS,
   SPMB_INPUT_CLASS,
+  SPMB_SECONDARY_BTN_CLASS,
   SPMB_SELECT_CLASS,
   SpmbFieldShell,
 } from '@/components/spmb/SpmbUi';
 import type { SpmbWizardFormState } from '@/components/spmb/wizard/types';
 
+// Approximate coordinates of SMP IT Thoriqul Jannah (Sinjai Utara) used only for optional distance estimate
+const SCHOOL_DEFAULT_LAT = -5.1243;
+const SCHOOL_DEFAULT_LNG = 120.2536;
+
+function calculateHaversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const r = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(r * c * 10) / 10;
+}
+
 interface Props {
   form: SpmbWizardFormState;
   waves: WaveSummary[];
+  settings: SchoolSettings;
   errors: Record<string, string>;
   onChangeSiswa: (patch: Partial<SpmbWizardFormState['siswa']>) => void;
+  onChangeDistanceKm?: (km: string) => void;
   onSelectWave: (code: string) => void;
   onQuickJumpToPayment: () => void;
 }
@@ -23,13 +47,55 @@ interface Props {
 export function StepBasicAndExtended({
   form,
   waves,
+  settings,
   errors,
   onChangeSiswa,
+  onChangeDistanceKm,
   onSelectWave,
   onQuickJumpToPayment,
 }: Props) {
   const s = form.siswa;
-  const openWaves = waves.filter((w) => w.status === 'BUKA');
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [gpsBusy, setGpsBusy] = useState(false);
+
+  const yearUsed = waves.reduce((sum, item) => sum + Math.max(0, Number(item.used_count || 0)), 0);
+  const capTotal = settings.kuota_total_spmb || 0;
+
+  const nisnLen = s.nisn.replace(/\D/g, '').length;
+  const nikLen = s.nik.replace(/\D/g, '').length;
+  const kkLen = s.noKk.replace(/\D/g, '').length;
+
+  const handleCaptureGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('Peramban tidak mendukung GPS. Jarak rumah dapat diisi manual di Langkah 3.');
+      return;
+    }
+    setGpsBusy(true);
+    setGpsStatus(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const km = String(
+          calculateHaversineKm(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            SCHOOL_DEFAULT_LAT,
+            SCHOOL_DEFAULT_LNG
+          )
+        );
+        onChangeSiswa({ koordinatLat: lat, koordinatLng: lng });
+        onChangeDistanceKm?.(km);
+        setGpsStatus(`Titik rumah tercatat (${lat}, ${lng}). Perkiraan jarak ke sekolah: ${km} km.`);
+        setGpsBusy(false);
+      },
+      () => {
+        setGpsStatus('Izin lokasi tidak aktif atau ditolak. Anda tetap dapat melanjutkan tanpa koordinat.');
+        setGpsBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -58,38 +124,62 @@ export function StepBasicAndExtended({
             Pilih Gelombang Pendaftaran <span className="text-[#991B1B]">*</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {openWaves.map((w) => {
-              const selected = form.wave_code === w.code;
-              const isFull = w.quota_max > 0 && w.remaining_quota <= 0;
+            {waves.map((w) => {
+              const rt = evaluateWaveRealtime(w, capTotal, yearUsed);
+              const selected = rt.canSelect && form.wave_code === w.code;
+              const badgeCls = selected
+                ? 'bg-white/20 text-[#e3c179]'
+                : rt.effectiveStatus === 'BELUM_BUKA'
+                  ? 'bg-[#FEF3C7] text-[#78350F]'
+                  : rt.effectiveStatus === 'PENUH'
+                    ? 'bg-[#FEF2F2] text-[#991B1B]'
+                    : rt.effectiveStatus === 'TUTUP'
+                      ? 'bg-[#E6EAF2] text-[#4D5B7C]'
+                      : 'bg-[#ECFDF5] text-[#065F46]';
+
               return (
                 <button
                   key={w.wave_id}
                   type="button"
-                  disabled={isFull}
+                  disabled={!rt.canSelect}
                   aria-pressed={selected}
-                  onClick={() => onSelectWave(w.code)}
+                  onClick={() => {
+                    if (rt.canSelect) onSelectWave(w.code);
+                  }}
                   className={`min-h-12 p-3.5 rounded-xl border text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#1B45B4] focus-visible:outline-offset-2 ${
-                    selected
-                      ? 'border-[#0B1E4D] bg-[#0B1E4D] text-white'
-                      : 'border-[#7B89A6] bg-[#F8F7F4] text-[#141D33] hover:bg-[#E6EAF2]'
+                    !rt.canSelect
+                      ? 'border-[#7B89A6]/40 bg-[#E6EAF2]/45 text-[#4D5B7C] opacity-80 cursor-not-allowed'
+                      : selected
+                        ? 'border-[#0B1E4D] bg-[#0B1E4D] text-white cursor-pointer'
+                        : 'border-[#7B89A6] bg-[#F8F7F4] text-[#141D33] hover:bg-[#E6EAF2] cursor-pointer'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-heading font-bold text-sm">{w.name}</span>
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        selected ? 'bg-white/20 text-[#e3c179]' : 'bg-[#E6EAF2] text-[#0B1E4D]'
-                      }`}
-                    >
-                      {w.code}
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${badgeCls}`}>
+                      {rt.canSelect ? w.code : rt.statusLabel}
                     </span>
                   </div>
-                  <div className={`text-xs mt-1 ${selected ? 'text-white/85' : 'text-[#4D5B7C]'}`}>
+                  <div className={`text-xs mt-1 tabular-nums ${selected ? 'text-white/85' : 'text-[#4D5B7C]'}`}>
                     {w.start_date} s.d. {w.end_date}
                   </div>
-                  {w.quota_max > 0 ? (
-                    <div className={`text-xs font-semibold mt-1.5 ${selected ? 'text-[#e3c179]' : 'text-[#8c6419]'}`}>
-                      {isFull ? 'Kuota Penuh' : `Sisa Kuota: ${w.remaining_quota} dari ${w.quota_max}`}
+                  {rt.effectiveStatus === 'BELUM_BUKA' ? (
+                    <div className="text-xs font-medium text-[#78350F] mt-1.5">
+                      Terbuka otomatis sesuai jadwal WITA
+                    </div>
+                  ) : rt.remainingQuota >= 0 ? (
+                    <div
+                      className={`text-xs font-semibold mt-1.5 ${
+                        selected
+                          ? 'text-[#e3c179]'
+                          : rt.remainingQuota === 0
+                            ? 'text-[#991B1B]'
+                            : 'text-[#8c6419]'
+                      }`}
+                    >
+                      {rt.remainingQuota === 0
+                        ? 'Kuota Penuh'
+                        : `Sisa Kuota: ${rt.remainingQuota} dari ${capTotal > 0 ? Math.min(capTotal, w.quota_max || capTotal) : w.quota_max}`}
                     </div>
                   ) : null}
                 </button>
@@ -194,12 +284,7 @@ export function StepBasicAndExtended({
             />
           </SpmbFieldShell>
 
-          <SpmbFieldShell
-            id="spmb-tanggal-lahir"
-            label="Tanggal Lahir Anak"
-            required
-            error={errors.tanggalLahir}
-          >
+          <SpmbFieldShell id="spmb-tanggal-lahir" label="Tanggal Lahir Anak" required error={errors.tanggalLahir}>
             <input
               id="spmb-tanggal-lahir"
               type="date"
@@ -208,6 +293,20 @@ export function StepBasicAndExtended({
               className={SPMB_INPUT_CLASS}
             />
           </SpmbFieldShell>
+        </div>
+
+        <div className="pt-3 border-t border-[#0B1E4D]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-[#4D5B7C] leading-relaxed">
+            Jika Kartu Keluarga atau rapor SD belum ada di dekat Anda, Anda boleh melewati bagian pelengkap di bawah dan langsung memilih metode pembayaran.
+          </p>
+          <button
+            type="button"
+            onClick={onQuickJumpToPayment}
+            className={`${SPMB_SECONDARY_BTN_CLASS} text-xs sm:text-sm shrink-0`}
+          >
+            <FastForward className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Langsung ke Pembayaran</span>
+          </button>
         </div>
       </div>
 
@@ -232,43 +331,91 @@ export function StepBasicAndExtended({
             />
           </SpmbFieldShell>
 
-          <SpmbFieldShell id="spmb-nisn" label="NISN (10 Digit)" error={errors.nisn}>
-            <input
-              id="spmb-nisn"
-              type="text"
-              inputMode="numeric"
-              maxLength={10}
-              value={s.nisn}
-              onChange={(e) => onChangeSiswa({ nisn: e.target.value.replace(/\D/g, '') })}
-              placeholder="10 digit angka"
-              className={SPMB_INPUT_CLASS}
-            />
+          <SpmbFieldShell
+            id="spmb-nisn"
+            label="NISN (10 Digit)"
+            hint={`Terisi ${nisnLen}/10 angka (opsional saat daftar awal)`}
+            error={errors.nisn}
+          >
+            <div className="relative">
+              <input
+                id="spmb-nisn"
+                type="text"
+                inputMode="numeric"
+                maxLength={10}
+                value={s.nisn}
+                onChange={(e) => onChangeSiswa({ nisn: e.target.value.replace(/\D/g, '') })}
+                placeholder="10 digit angka"
+                className={`${SPMB_INPUT_CLASS} pr-16 tabular-nums`}
+              />
+              <span
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                  nisnLen === 10
+                    ? 'bg-[#ECFDF5] text-[#065F46]'
+                    : 'bg-[#E6EAF2] text-[#4D5B7C]'
+                }`}
+              >
+                {nisnLen}/10
+              </span>
+            </div>
           </SpmbFieldShell>
 
-          <SpmbFieldShell id="spmb-nik" label="NIK Anak (16 Digit)" error={errors.nik}>
-            <input
-              id="spmb-nik"
-              type="text"
-              inputMode="numeric"
-              maxLength={16}
-              value={s.nik}
-              onChange={(e) => onChangeSiswa({ nik: e.target.value.replace(/\D/g, '') })}
-              placeholder="16 digit angka"
-              className={SPMB_INPUT_CLASS}
-            />
+          <SpmbFieldShell
+            id="spmb-nik"
+            label="NIK Anak (16 Digit)"
+            hint={`Terisi ${nikLen}/16 angka (boleh menyusul)`}
+            error={errors.nik}
+          >
+            <div className="relative">
+              <input
+                id="spmb-nik"
+                type="text"
+                inputMode="numeric"
+                maxLength={16}
+                value={s.nik}
+                onChange={(e) => onChangeSiswa({ nik: e.target.value.replace(/\D/g, '') })}
+                placeholder="16 digit angka"
+                className={`${SPMB_INPUT_CLASS} pr-16 tabular-nums`}
+              />
+              <span
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                  nikLen === 16
+                    ? 'bg-[#ECFDF5] text-[#065F46]'
+                    : 'bg-[#E6EAF2] text-[#4D5B7C]'
+                }`}
+              >
+                {nikLen}/16
+              </span>
+            </div>
           </SpmbFieldShell>
 
-          <SpmbFieldShell id="spmb-kk" label="No. Kartu Keluarga (16 Digit)" error={errors.noKk}>
-            <input
-              id="spmb-kk"
-              type="text"
-              inputMode="numeric"
-              maxLength={16}
-              value={s.noKk}
-              onChange={(e) => onChangeSiswa({ noKk: e.target.value.replace(/\D/g, '') })}
-              placeholder="16 digit angka"
-              className={SPMB_INPUT_CLASS}
-            />
+          <SpmbFieldShell
+            id="spmb-kk"
+            label="No. Kartu Keluarga (16 Digit)"
+            hint={`Terisi ${kkLen}/16 angka (boleh menyusul)`}
+            error={errors.noKk}
+          >
+            <div className="relative">
+              <input
+                id="spmb-kk"
+                type="text"
+                inputMode="numeric"
+                maxLength={16}
+                value={s.noKk}
+                onChange={(e) => onChangeSiswa({ noKk: e.target.value.replace(/\D/g, '') })}
+                placeholder="16 digit angka"
+                className={`${SPMB_INPUT_CLASS} pr-16 tabular-nums`}
+              />
+              <span
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                  kkLen === 16
+                    ? 'bg-[#ECFDF5] text-[#065F46]'
+                    : 'bg-[#E6EAF2] text-[#4D5B7C]'
+                }`}
+              >
+                {kkLen}/16
+              </span>
+            </div>
           </SpmbFieldShell>
 
           <SpmbFieldShell id="spmb-akta" label="No. Registrasi Akta Lahir">
@@ -487,6 +634,29 @@ export function StepBasicAndExtended({
               ))}
             </select>
           </SpmbFieldShell>
+
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#0B1E4D]/15 bg-[#F8F7F4] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-sm font-semibold text-[#0B1E4D]">
+                Hitung Perkiraan Jarak Rumah ke Sekolah (Opsional)
+              </div>
+              <p className="text-xs text-[#4D5B7C]">
+                {gpsStatus ||
+                  (s.koordinatLat && s.koordinatLng
+                    ? `Koordinat tersimpan: ${s.koordinatLat}, ${s.koordinatLng}`
+                    : 'Tekan tombol di samping jika sedang berada di rumah untuk mengisi jarak Dapodik otomatis.')}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={gpsBusy}
+              onClick={handleCaptureGps}
+              className={`${SPMB_SECONDARY_BTN_CLASS} text-xs sm:text-sm shrink-0`}
+            >
+              <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{gpsBusy ? 'Membaca GPS...' : 'Hitung Jarak dari HP'}</span>
+            </button>
+          </div>
         </div>
       </details>
     </div>

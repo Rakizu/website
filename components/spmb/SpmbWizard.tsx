@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -10,12 +10,17 @@ import {
   FileText,
   HelpCircle,
   MessageCircle,
+  RotateCcw,
   Send,
 } from 'lucide-react';
 import { OnboardingTour, type OnboardingSlide } from '@/components/onboarding/OnboardingTour';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
-import type { SpmbBootstrapData, SpmbRegistrantBundle } from '@/lib/spmb/constants';
-import type { SpmbDocKey } from '@/lib/spmb/storage';
+import {
+  evaluateWaveRealtime,
+  type SpmbBootstrapData,
+  type SpmbRegistrantBundle,
+} from '@/lib/spmb/constants';
+import type { SpmbDocKey, SpmbUploadKind } from '@/lib/spmb/storage';
 import {
   SPMB_PRIMARY_BTN_CLASS,
   SPMB_SECONDARY_BTN_CLASS,
@@ -47,6 +52,30 @@ const STEPS = [
   { num: 6, title: 'Pernyataan & Kirim' },
 ] as const;
 
+type FailedUploadItem = {
+  label: string;
+  kind: Exclude<SpmbUploadKind, 'FORMULIR_F4'>;
+  file: File;
+  error: string;
+};
+
+function subscribeDraftStore(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => callback();
+  window.addEventListener('storage', handler);
+  window.addEventListener('tj-spmb-draft-sync', handler);
+  return () => {
+    window.removeEventListener('storage', handler);
+    window.removeEventListener('tj-spmb-draft-sync', handler);
+  };
+}
+
+async function dataUrlToPngFile(dataUrl: string, fileName: string): Promise<File> {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return new File([blob], fileName, { type: 'image/png' });
+}
+
 export function SpmbWizard({
   initialBootstrap,
   prefill,
@@ -58,7 +87,20 @@ export function SpmbWizard({
   const { spmbHref } = useSpmbPortalUrls();
   const { activeYear, waves, initialSchools } = initialBootstrap;
   const settings = activeYear.school_settings;
-  const openWaves = useMemo(() => waves.filter((w) => w.status === 'BUKA'), [waves]);
+  const draftKey = `tj_spmb_draft_v1:${activeYear.code}`;
+
+  const yearUsedTotal = useMemo(
+    () => waves.reduce((sum, w) => sum + Math.max(0, Number(w.used_count || 0)), 0),
+    [waves]
+  );
+
+  const openWaves = useMemo(
+    () =>
+      waves.filter(
+        (w) => evaluateWaveRealtime(w, settings.kuota_total_spmb || 0, yearUsedTotal).canSelect
+      ),
+    [waves, settings.kuota_total_spmb, yearUsedTotal]
+  );
   const defaultWave = openWaves[0];
 
   const [step, setStep] = useState<number>(1);
@@ -80,13 +122,93 @@ export function SpmbWizard({
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
   const [queuedDocs, setQueuedDocs] = useState<Partial<Record<SpmbDocKey, File>>>({});
+  const [sigOrtuDataUrl, setSigOrtuDataUrl] = useState('');
+  const [sigSiswaDataUrl, setSigSiswaDataUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitStatusText, setSubmitStatusText] = useState('');
   const [submittedBundle, setSubmittedBundle] = useState<SpmbRegistrantBundle | null>(null);
-  const [failedUploads, setFailedUploads] = useState<
-    Array<{ label: string; kind: 'BUKTI_TRANSFER' | SpmbDocKey; file: File; error: string }>
-  >([]);
+  const [failedUploads, setFailedUploads] = useState<FailedUploadItem[]>([]);
   const [tourSignal, setTourSignal] = useState(0);
+  const [draftDismissed, setDraftDismissed] = useState(false);
+
+  const savedDraftJson = useSyncExternalStore(
+    subscribeDraftStore,
+    () => {
+      try {
+        return window.localStorage.getItem(draftKey);
+      } catch {
+        return null;
+      }
+    },
+    () => null
+  );
+
+  const persistDraftToStorage = useCallback(
+    (nextForm: SpmbWizardFormState) => {
+      try {
+        window.localStorage.setItem(
+          draftKey,
+          JSON.stringify({ form: nextForm, updatedAt: Date.now() })
+        );
+        window.dispatchEvent(new Event('tj-spmb-draft-sync'));
+      } catch {
+        // Ignore storage restrictions in private browsing
+      }
+    },
+    [draftKey]
+  );
+
+  const clearDraftFromStorage = useCallback(() => {
+    try {
+      window.localStorage.removeItem(draftKey);
+      window.dispatchEvent(new Event('tj-spmb-draft-sync'));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [draftKey]);
+
+  const setFormAndSave = useCallback(
+    (updater: (prev: SpmbWizardFormState) => SpmbWizardFormState) => {
+      setDraftDismissed(true);
+      setForm((prev) => {
+        const next = updater(prev);
+        persistDraftToStorage(next);
+        return next;
+      });
+    },
+    [persistDraftToStorage]
+  );
+
+  const handleRestoreDraft = () => {
+    if (!savedDraftJson) return;
+    try {
+      const parsed = JSON.parse(savedDraftJson) as { form?: Partial<SpmbWizardFormState> };
+      if (parsed?.form) {
+        const base = createInitialWizardState({
+          defaultWaveCode: defaultWave?.code || '',
+          defaultNominalRp: settings.nominal_pendaftaran || 0,
+          defaultTempatTtd: settings.tempat_ttd || 'Sinjai',
+          defaultOpsiTunai: settings.opsi_tunai_sekolah?.[0] || '',
+          defaultGraduationYear: activeYear.prefix_year || '2027',
+        });
+        setForm({
+          ...base,
+          ...parsed.form,
+          siswa: { ...base.siswa, ...(parsed.form.siswa || {}) },
+          sekolahAsal: { ...base.sekolahAsal, ...(parsed.form.sekolahAsal || {}) },
+          kesehatan: { ...base.kesehatan, ...(parsed.form.kesehatan || {}) },
+          ayah: { ...base.ayah, ...(parsed.form.ayah || {}) },
+          ibu: { ...base.ibu, ...(parsed.form.ibu || {}) },
+          wali: { ...base.wali, ...(parsed.form.wali || {}) },
+          pembayaran: { ...base.pembayaran, ...(parsed.form.pembayaran || {}) },
+          pernyataan: { ...base.pernyataan, ...(parsed.form.pernyataan || {}), agreed: false },
+        });
+      }
+    } catch {
+      clearDraftFromStorage();
+    }
+    setDraftDismissed(true);
+  };
 
   const parentSlides: OnboardingSlide[] = useMemo(
     () => [
@@ -122,7 +244,7 @@ export function SpmbWizard({
     try {
       window.localStorage.removeItem('tj_onboarding_v1:spmb-parent');
     } catch {
-      // Abaikan jika localStorage dibatasi.
+      // Ignore storage restriction
     }
     setTourSignal((prev) => prev + 1);
   };
@@ -133,7 +255,14 @@ export function SpmbWizard({
 
   const validateBasicStep = (): boolean => {
     const nextErr: Record<string, string> = {};
-    if (!form.wave_code) nextErr.wave_code = 'Pilih gelombang pendaftaran yang sedang buka.';
+    const selectedWave = waves.find((w) => w.code === form.wave_code || w.name === form.wave_code);
+    const waveRt = selectedWave
+      ? evaluateWaveRealtime(selectedWave, settings.kuota_total_spmb || 0, yearUsedTotal)
+      : null;
+
+    if (!form.wave_code || !waveRt || !waveRt.canSelect) {
+      nextErr.wave_code = 'Pilih gelombang pendaftaran yang sedang dibuka saat ini.';
+    }
     if (form.siswa.namaLengkap.trim().length < 2) {
       nextErr.namaLengkap = 'Nama lengkap anak wajib diisi minimal 2 karakter.';
     }
@@ -276,12 +405,7 @@ export function SpmbWizard({
       }
 
       const activeBundle = json.bundle;
-      const uploadFailures: Array<{
-        label: string;
-        kind: 'BUKTI_TRANSFER' | SpmbDocKey;
-        file: File;
-        error: string;
-      }> = [];
+      const uploadFailures: FailedUploadItem[] = [];
 
       if (form.pembayaran.metode === 'TRANSFER_BANK' && paymentProofFile) {
         setSubmitStatusText('Mengompresi dan mengunggah bukti transfer terenkripsi SHA-256...');
@@ -332,6 +456,34 @@ export function SpmbWizard({
         }
       }
 
+      const sigTasks: Array<{ kind: 'TTD_ORTU' | 'TTD_SISWA'; dataUrl: string; label: string }> = [];
+      if (sigOrtuDataUrl) {
+        sigTasks.push({ kind: 'TTD_ORTU', dataUrl: sigOrtuDataUrl, label: 'Tanda Tangan Orang Tua' });
+      }
+      if (sigSiswaDataUrl) {
+        sigTasks.push({ kind: 'TTD_SISWA', dataUrl: sigSiswaDataUrl, label: 'Tanda Tangan Calon Murid' });
+      }
+      for (const sig of sigTasks) {
+        setSubmitStatusText(`Menyimpan ${sig.label}...`);
+        const sigFile = await dataUrlToPngFile(sig.dataUrl, `${sig.kind.toLowerCase()}.png`);
+        try {
+          await executeSignedSpmbUpload({
+            file: sigFile,
+            uploadKind: sig.kind,
+            registrantId: activeBundle.registrant.id,
+            qrVerifyToken: activeBundle.registrant.qr_verify_token,
+            registrationNo: activeBundle.registrant.registration_no,
+          });
+        } catch (upErr) {
+          uploadFailures.push({
+            label: sig.label,
+            kind: sig.kind,
+            file: sigFile,
+            error: (upErr as Error).message,
+          });
+        }
+      }
+
       const refreshedRes = await fetch('/api/spmb/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -344,6 +496,7 @@ export function SpmbWizard({
         ? ((await refreshedRes.json().catch(() => null)) as { bundle?: SpmbRegistrantBundle } | null)
         : null;
 
+      clearDraftFromStorage();
       setFailedUploads(uploadFailures);
       setSubmittedBundle(refreshedJson?.bundle || activeBundle);
       scrollToFormTop();
@@ -357,7 +510,7 @@ export function SpmbWizard({
 
   const retrySingleUpload = async (item: {
     label: string;
-    kind: 'BUKTI_TRANSFER' | SpmbDocKey;
+    kind: Exclude<SpmbUploadKind, 'FORMULIR_F4'>;
     file: File;
   }) => {
     if (!submittedBundle) return;
@@ -381,10 +534,14 @@ export function SpmbWizard({
   };
 
   const resetForAnother = () => {
+    clearDraftFromStorage();
+    setDraftDismissed(true);
     setSubmittedBundle(null);
     setFailedUploads([]);
     setQueuedDocs({});
     setPaymentProofFile(null);
+    setSigOrtuDataUrl('');
+    setSigSiswaDataUrl('');
     setErrors({});
     setGlobalError(null);
     setIdempotencyKey(crypto.randomUUID());
@@ -400,6 +557,8 @@ export function SpmbWizard({
     );
     scrollToFormTop();
   };
+
+  const showDraftBanner = Boolean(savedDraftJson && !draftDismissed && !submittedBundle && openWaves.length > 0);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-28 sm:pb-12">
@@ -420,14 +579,24 @@ export function SpmbWizard({
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {!submittedBundle ? (
-              <button
-                type="button"
-                onClick={handleReplayParentTour}
-                className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#e3c179]"
-              >
-                <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Panduan Singkat</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleReplayParentTour}
+                  className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#e3c179]"
+                >
+                  <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Panduan Singkat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={resetForAnother}
+                  className="min-h-12 px-4 py-2.5 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-heading font-semibold hover:bg-white/20 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#e3c179]"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Mulai Ulang</span>
+                </button>
+              </>
             ) : null}
             <Link
               href={spmbHref('/cek-status')}
@@ -446,11 +615,33 @@ export function SpmbWizard({
               Gelombang Pendaftaran Belum Dibuka Saat Ini
             </h2>
             <p className="text-sm sm:text-base text-[#4D5B7C] leading-relaxed max-w-2xl">
-              Panitia SPMB {settings.nama_sekolah} ({activeYear.code}) belum mengaktifkan gelombang
-              pendaftaran online pada tahun ajaran berjalan. Silakan hubungi tim pelayanan resmi
-              untuk konfirmasi jadwal pembukaan gelombang atau gunakan Cek Status bila Anda sudah
-              memiliki nomor pendaftaran.
+              Panitia SPMB {settings.nama_sekolah} ({activeYear.code}) saat ini belum memiliki
+              gelombang pendaftaran yang terbuka berdasarkan jadwal WITA maupun kuota tersedia.
+              Hubungi tim pelayanan resmi atau buka Cek Status bila Anda sudah memiliki nomor pendaftaran.
             </p>
+            {waves.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                {waves.map((w) => {
+                  const rt = evaluateWaveRealtime(
+                    w,
+                    settings.kuota_total_spmb || 0,
+                    yearUsedTotal
+                  );
+                  return (
+                    <div
+                      key={w.wave_id}
+                      className="rounded-xl border border-[#0B1E4D]/15 bg-[#F8F7F4] p-3.5 text-sm space-y-1"
+                    >
+                      <div className="font-heading font-bold text-[#0B1E4D]">{w.name}</div>
+                      <div className="text-xs text-[#4D5B7C] tabular-nums">
+                        {w.start_date} s.d. {w.end_date}
+                      </div>
+                      <div className="text-xs font-semibold text-[#78350F]">{rt.statusLabel}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-3 pt-1">
               {settings.wa_pelayanan.map((wa) => (
                 <a
@@ -478,6 +669,33 @@ export function SpmbWizard({
           />
         ) : (
           <div className="space-y-6">
+            {showDraftBanner ? (
+              <div className="rounded-2xl border border-[#1B45B4]/30 bg-[#E6EAF2]/65 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-sm text-[#0B1E4D]">
+                  <strong>Draf pengisian tersimpan otomatis di perangkat ini.</strong> Lanjutkan isian terakhir atau mulai formulir baru.
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleRestoreDraft}
+                    className={`${SPMB_PRIMARY_BTN_CLASS} min-h-11 px-4 py-2 text-xs sm:text-sm`}
+                  >
+                    Pulihkan Draf
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearDraftFromStorage();
+                      setDraftDismissed(true);
+                    }}
+                    className={`${SPMB_SECONDARY_BTN_CLASS} min-h-11 px-4 py-2 text-xs sm:text-sm`}
+                  >
+                    Mulai Baru
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <nav aria-label="Tahapan formulir pendaftaran" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               {STEPS.map((sItem) => {
                 const isCurrent = step === sItem.num;
@@ -488,7 +706,7 @@ export function SpmbWizard({
                     type="button"
                     aria-current={isCurrent ? 'step' : undefined}
                     onClick={() => goToStep(sItem.num)}
-                    className={`min-h-12 px-3 py-2 rounded-xl border text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
+                    className={`min-h-12 px-3 py-2 rounded-xl border text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#1B45B4] cursor-pointer ${
                       isCurrent
                         ? 'border-[#0B1E4D] bg-[#0B1E4D] text-white'
                         : isDone
@@ -520,10 +738,14 @@ export function SpmbWizard({
               <StepBasicAndExtended
                 form={form}
                 waves={waves}
+                settings={settings}
                 errors={errors}
-                onSelectWave={(code) => setForm((prev) => ({ ...prev, wave_code: code }))}
+                onSelectWave={(code) => setFormAndSave((prev) => ({ ...prev, wave_code: code }))}
                 onChangeSiswa={(patch) =>
-                  setForm((prev) => ({ ...prev, siswa: { ...prev.siswa, ...patch } }))
+                  setFormAndSave((prev) => ({ ...prev, siswa: { ...prev.siswa, ...patch } }))
+                }
+                onChangeDistanceKm={(km) =>
+                  setFormAndSave((prev) => ({ ...prev, kesehatan: { ...prev.kesehatan, jarakKm: km } }))
                 }
                 onQuickJumpToPayment={() => goToStep(5)}
               />
@@ -535,7 +757,7 @@ export function SpmbWizard({
                 initialSchools={initialSchools}
                 errors={errors}
                 onChangeSchool={(patch) =>
-                  setForm((prev) => ({
+                  setFormAndSave((prev) => ({
                     ...prev,
                     sekolahAsal: { ...prev.sekolahAsal, ...patch },
                   }))
@@ -547,7 +769,7 @@ export function SpmbWizard({
               <StepHealthAndTahfidz
                 form={form}
                 onChangeKesehatan={(patch) =>
-                  setForm((prev) => ({
+                  setFormAndSave((prev) => ({
                     ...prev,
                     kesehatan: { ...prev.kesehatan, ...patch },
                   }))
@@ -560,13 +782,13 @@ export function SpmbWizard({
                 form={form}
                 errors={errors}
                 onChangeAyah={(patch) =>
-                  setForm((prev) => ({ ...prev, ayah: { ...prev.ayah, ...patch } }))
+                  setFormAndSave((prev) => ({ ...prev, ayah: { ...prev.ayah, ...patch } }))
                 }
                 onChangeIbu={(patch) =>
-                  setForm((prev) => ({ ...prev, ibu: { ...prev.ibu, ...patch } }))
+                  setFormAndSave((prev) => ({ ...prev, ibu: { ...prev.ibu, ...patch } }))
                 }
                 onChangeWali={(patch) =>
-                  setForm((prev) => ({ ...prev, wali: { ...prev.wali, ...patch } }))
+                  setFormAndSave((prev) => ({ ...prev, wali: { ...prev.wali, ...patch } }))
                 }
               />
             ) : null}
@@ -578,7 +800,7 @@ export function SpmbWizard({
                 paymentProofFile={paymentProofFile}
                 errors={errors}
                 onChangePayment={(patch) =>
-                  setForm((prev) => ({
+                  setFormAndSave((prev) => ({
                     ...prev,
                     pembayaran: { ...prev.pembayaran, ...patch },
                   }))
@@ -592,6 +814,8 @@ export function SpmbWizard({
                 form={form}
                 queuedDocs={queuedDocs}
                 paymentProofFile={paymentProofFile}
+                sigOrtuDataUrl={sigOrtuDataUrl}
+                sigSiswaDataUrl={sigSiswaDataUrl}
                 errorAgreed={errors.agreed}
                 submitting={submitting}
                 submitStatusText={submitStatusText}
@@ -599,11 +823,18 @@ export function SpmbWizard({
                   setQueuedDocs((prev) => ({ ...prev, [docKey]: file || undefined }))
                 }
                 onChangeStatement={(patch) =>
-                  setForm((prev) => ({
+                  setFormAndSave((prev) => ({
                     ...prev,
                     pernyataan: { ...prev.pernyataan, ...patch },
                   }))
                 }
+                onChangeSigOrtu={setSigOrtuDataUrl}
+                onChangeSigSiswa={setSigSiswaDataUrl}
+                onJumpToStep={(target) => {
+                  setErrors({});
+                  setStep(target);
+                  scrollToFormTop();
+                }}
               />
             ) : null}
 
@@ -620,7 +851,7 @@ export function SpmbWizard({
                 </button>
               ) : (
                 <div className="text-xs text-[#4D5B7C] hidden sm:block">
-                  Langkah {step} dari {STEPS.length}
+                  Langkah {step} dari {STEPS.length} (draf tersimpan otomatis)
                 </div>
               )}
 

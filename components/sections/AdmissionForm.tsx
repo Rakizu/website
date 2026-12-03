@@ -177,10 +177,20 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({
             {isPrepMode
               ? `TA ${displayYear} · Portal SPMB sedang dalam persiapan`
               : isWaveOpen && primaryOpenWave
-                ? `Gelombang ${primaryOpenWave.name} dibuka · sisa ${primaryOpenWave.remaining_quota} kursi${
-                    primaryOpenWave.end_date ? ` · s.d. ${formatEndDate(primaryOpenWave.end_date)}` : ''
+                ? `Gelombang ${primaryOpenWave.name} dibuka${
+                    primaryOpenWave.remaining_quota >= 0
+                      ? ` · sisa ${primaryOpenWave.remaining_quota} kursi`
+                      : ''
+                  }${
+                    primaryOpenWave.start_date && primaryOpenWave.end_date
+                      ? ` · ${formatEndDate(primaryOpenWave.start_date)} s.d. ${formatEndDate(primaryOpenWave.end_date)}`
+                      : primaryOpenWave.end_date
+                        ? ` · s.d. ${formatEndDate(primaryOpenWave.end_date)}`
+                        : ''
                   }`
-                : `TA ${displayYear} · Pendaftaran gelombang baru belum dibuka`}
+                : spmb.upcomingWave
+                  ? `TA ${displayYear} · ${spmb.upcomingWave.name} dibuka ${formatEndDate(spmb.upcomingWave.start_date)}`
+                  : `TA ${displayYear} · Pendaftaran gelombang baru belum dibuka`}
           </span>
         </div>
 
@@ -190,7 +200,9 @@ export const AdmissionForm: React.FC<AdmissionFormProps> = ({
         <p className="spmb-reveal text-lg md:text-xl lg:text-[22px] text-cream/90 mb-14 max-w-xl mx-auto leading-[1.6]">
           {isWaveOpen
             ? deskripsi
-            : `Pendaftaran siswa baru Tahun Ajaran ${displayYear} saat ini sedang ditutup atau belum dibuka oleh panitia. Hubungi tim pelayanan kami untuk informasi jadwal gelombang berikutnya.`}
+            : spmb.upcomingWave
+              ? `Pendaftaran ${spmb.upcomingWave.name} Tahun Ajaran ${displayYear} dijadwalkan berlangsung pada ${formatEndDate(spmb.upcomingWave.start_date)} s.d. ${formatEndDate(spmb.upcomingWave.end_date)}. Hubungi tim pelayanan kami jika membutuhkan informasi lebih lanjut.`
+              : `Pendaftaran siswa baru Tahun Ajaran ${displayYear} saat ini sedang ditutup atau belum dibuka oleh panitia. Hubungi tim pelayanan kami untuk informasi jadwal gelombang berikutnya.`}
         </p>
 
         {isPrepMode ? (

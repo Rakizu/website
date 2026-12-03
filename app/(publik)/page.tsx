@@ -51,6 +51,10 @@ export default async function Home() {
     spmbSummary.available && spmbSummary.activeYearCode
       ? spmbSummary.activeYearCode
       : sekolah.tahunAjaran;
+  const displayedQuota =
+    spmbSummary.available && spmbSummary.totalQuota > 0
+      ? spmbSummary.totalQuota
+      : sekolah.kuota;
 
   return (
     <main className="bg-canvas text-ink min-h-screen" data-theme="light">
@@ -70,7 +74,7 @@ export default async function Home() {
         tagline={sekolah.tagline}
         npsn={sekolah.npsn}
         jamOperasional={sekolah.jamOperasional}
-        kuota={sekolah.kuota}
+        kuota={displayedQuota}
         regionTag={sekolah.regionTag}
         heroImage={sekolah.heroImage}
         heroAlt={sekolah.heroAlt}

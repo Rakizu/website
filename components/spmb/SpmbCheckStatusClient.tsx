@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Printer,
   Search,
   Upload,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import {
 } from '@/lib/spmb/constants';
 import type { SpmbDocKey } from '@/lib/spmb/storage';
 import { generateSpmbF4Pdf } from '@/lib/spmb/pdf-f4';
+import { openSpmbF4PrintWindow } from '@/lib/spmb/print-f4-html';
 import {
   SPMB_INPUT_CLASS,
   SPMB_PRIMARY_BTN_CLASS,
@@ -284,6 +286,21 @@ export function SpmbCheckStatusClient({ initialRegNo = '' }: { initialRegNo?: st
     }
   };
 
+  const handlePrintF4 = async () => {
+    if (!bundle) return;
+    try {
+      const opened = await openSpmbF4PrintWindow(bundle);
+      if (!opened) {
+        setActionMsg({
+          type: 'err',
+          text: 'Izinkan popup peramban agar jendela cetak langsung F4 terbuka.',
+        });
+      }
+    } catch (err) {
+      setActionMsg({ type: 'err', text: (err as Error).message || 'Gagal membuka pratinjau cetak F4.' });
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="rounded-2xl border border-[#7B89A6]/60 bg-[#FDFCFA] p-5 sm:p-7 space-y-5">
@@ -392,6 +409,14 @@ export function SpmbCheckStatusClient({ initialRegNo = '' }: { initialRegNo?: st
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{downloadingPdf ? 'Menyusun PDF F4...' : 'Unduh Formulir F4 (PDF)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handlePrintF4()}
+                className={SPMB_SECONDARY_BTN_CLASS}
+              >
+                <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Cetak Langsung F4</span>
               </button>
               {bundle.pdfSignedUrl ? (
                 <a

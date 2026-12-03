@@ -25,6 +25,8 @@ const uploadCommitSchema = z.object({
     'SKL_IJAZAH',
     'SERTIFIKAT_PRESTASI',
     'BUKTI_TRANSFER',
+    'TTD_ORTU',
+    'TTD_SISWA',
     'FORMULIR_F4',
   ]),
   object_path: z.string().trim().min(5),
@@ -152,6 +154,49 @@ export async function POST(request: NextRequest) {
         actor_id: actorId,
         action: 'PDF_F4_ARCHIVED',
         new_state: { object_path: input.object_path, size_bytes: bytes.byteLength, sha256_hash: serverSha256 },
+        ip_hash: ipHash,
+      });
+
+      return NextResponse.json({ ok: true, object_path: input.object_path });
+    }
+
+    if (input.upload_kind === 'TTD_ORTU' || input.upload_kind === 'TTD_SISWA') {
+      if (allowedMime !== 'image/png' || bytes.byteLength > 524_288) {
+        await admin.storage.from(SPMB_BUCKET).remove([input.object_path]);
+        return NextResponse.json(
+          { ok: false, message: 'Tanda tangan digital harus berformat PNG maksimal 512 KB.' },
+          { status: 400 }
+        );
+      }
+
+      const updatePatch =
+        input.upload_kind === 'TTD_ORTU'
+          ? { ttd_ortu_object_path: input.object_path }
+          : { ttd_siswa_object_path: input.object_path };
+
+      const { error: sigErr } = await admin
+        .from('spmb_registrants')
+        .update(updatePatch)
+        .eq('id', registrant.id);
+
+      if (sigErr) {
+        await admin.storage.from(SPMB_BUCKET).remove([input.object_path]);
+        return NextResponse.json({ ok: false, message: sigErr.message }, { status: 400 });
+      }
+
+      await admin.from('spmb_audit_logs').insert({
+        academic_year_id: registrant.academic_year_id,
+        registrant_id: registrant.id,
+        correlation_id: correlationId,
+        actor_type: actorType,
+        actor_id: actorId,
+        action: 'SIGNATURE_UPLOADED',
+        new_state: {
+          upload_kind: input.upload_kind,
+          object_path: input.object_path,
+          size_bytes: bytes.byteLength,
+          sha256_hash: serverSha256,
+        },
         ip_hash: ipHash,
       });
 

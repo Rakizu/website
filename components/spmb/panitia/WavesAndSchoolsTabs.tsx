@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Eye, Plus, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { Eye, Pencil, Plus, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import {
   DEFAULT_PREPARATION_MESSAGE,
+  evaluateWaveRealtime,
   type AcademicYearRow,
   type SchoolSettings,
   type SpmbRefSchool,
@@ -76,6 +77,19 @@ export function WavesSettingsTab({
   const setOpsiLines = (val: string) => setOpsiOverride(val);
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingPrep, setSavingPrep] = useState(false);
+  const [editingWaveId, setEditingWaveId] = useState<string | null>(null);
+  const [editWaveDraft, setEditWaveDraft] = useState<{
+    name: string;
+    start_date: string;
+    end_date: string;
+    quota_max: string;
+    sort_order: string;
+    notes: string;
+    status: WaveStatus;
+  } | null>(null);
+  const [savingWaveEdit, setSavingWaveEdit] = useState(false);
+  const [confirmDeleteWaveId, setConfirmDeleteWaveId] = useState<string | null>(null);
+  const [deletingWaveId, setDeletingWaveId] = useState<string | null>(null);
 
   if (!isAdmin) {
     return (
@@ -134,6 +148,78 @@ export function WavesSettingsTab({
     }
   };
 
+  const handleStartEditWave = (w: WaveSummary) => {
+    setEditingWaveId(w.wave_id);
+    setConfirmDeleteWaveId(null);
+    setEditWaveDraft({
+      name: w.name,
+      start_date: w.start_date,
+      end_date: w.end_date,
+      quota_max: String(w.quota_max),
+      sort_order: String(w.sort_order),
+      notes: w.notes || '',
+      status: w.raw_status || (w.status === 'BELUM_BUKA' ? 'BUKA' : w.status),
+    });
+  };
+
+  const handleSaveEditWave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWaveId || !editWaveDraft) return;
+    setSavingWaveEdit(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/spmb/panitia/waves', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wave_id: editingWaveId,
+          name: editWaveDraft.name,
+          start_date: editWaveDraft.start_date,
+          end_date: editWaveDraft.end_date,
+          quota_max: Number(editWaveDraft.quota_max || 0),
+          sort_order: Number(editWaveDraft.sort_order || 1),
+          notes: editWaveDraft.notes,
+          status: editWaveDraft.status,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !json.ok) throw new Error(json.message || 'Gagal menyimpan perubahan gelombang.');
+      setEditingWaveId(null);
+      setEditWaveDraft(null);
+      await onReload();
+      setFeedback({ type: 'ok', text: 'Jadwal dan kuota gelombang berhasil diperbarui.' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message });
+    } finally {
+      setSavingWaveEdit(false);
+    }
+  };
+
+  const handleDeleteWave = async (waveId: string, waveName: string) => {
+    setDeletingWaveId(waveId);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/spmb/panitia/waves', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wave_id: waveId }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !json.ok) throw new Error(json.message || 'Gagal menghapus gelombang.');
+      setConfirmDeleteWaveId(null);
+      if (editingWaveId === waveId) {
+        setEditingWaveId(null);
+        setEditWaveDraft(null);
+      }
+      await onReload();
+      setFeedback({ type: 'ok', text: `Gelombang ${waveName} berhasil dihapus.` });
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message });
+    } finally {
+      setDeletingWaveId(null);
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedYear || !settingsDraft) return;
@@ -148,6 +234,9 @@ export function WavesSettingsTab({
           school_settings: {
             ...settingsDraft,
             nominal_pendaftaran: Number(settingsDraft.nominal_pendaftaran || 0),
+            kuota_total_spmb: Number(settingsDraft.kuota_total_spmb || 0),
+            spp_bulanan_rp: Number(settingsDraft.spp_bulanan_rp ?? 300000),
+            ekskul_bulanan_rp: Number(settingsDraft.ekskul_bulanan_rp ?? 50000),
             opsi_tunai_sekolah: opsiLines
               .split('\n')
               .map((line) => line.trim())
@@ -318,43 +407,254 @@ export function WavesSettingsTab({
       ) : null}
 
       <div className="rounded-2xl border border-[#7B89A6]/60 bg-[#FDFCFA] p-5 sm:p-6 space-y-5">
-        <h2 className="font-heading font-bold text-xl text-[#0B1E4D]">
-          Daftar Gelombang ({selectedYear?.code})
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-heading font-bold text-xl text-[#0B1E4D]">
+              Daftar Gelombang ({selectedYear?.code})
+            </h2>
+            <p className="text-xs text-[#4D5B7C] mt-0.5">
+              Pembukaan dan penutupan berjalan otomatis mengikuti rentang tanggal WITA (Asia/Makassar) selama status gelombang disetel BUKA.
+            </p>
+          </div>
+          {waves.length > 0 ? (
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-heading font-bold bg-[#E6EAF2] text-[#0B1E4D] self-start sm:self-center">
+              Terisi {waves.reduce((s, w) => s + w.used_count, 0)} /{' '}
+              {(selectedYear?.school_settings.kuota_total_spmb || 0) > 0
+                ? `Cap Tahun ${selectedYear?.school_settings.kuota_total_spmb} kursi`
+                : `Total Kuota ${waves.reduce((s, w) => s + w.quota_max, 0)} kursi`}
+            </span>
+          ) : null}
+        </div>
 
         {waves.length === 0 ? (
           <p className="text-sm text-[#78350F] bg-[#FEF3C7] rounded-xl p-4">
             Belum ada gelombang di tahun ajaran ini. Buat gelombang pertama di form bawah agar halaman publik `/spmb` mulai menerima pendaftar.
           </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {waves.map((w) => (
-              <div
-                key={w.wave_id}
-                className="rounded-xl border border-[#0B1E4D]/15 bg-[#F8F7F4] p-4 flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <div className="font-heading font-bold text-base text-[#0B1E4D]">
-                    {w.name} ({w.code})
-                  </div>
-                  <div className="text-xs text-[#4D5B7C]">
-                    {w.start_date} s.d. {w.end_date} · Terisi {w.used_count} / Kuota {w.quota_max || 'Bebas'}
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {waves.map((w) => {
+              const yearUsed = waves.reduce((s, item) => s + item.used_count, 0);
+              const rt = evaluateWaveRealtime(
+                w,
+                selectedYear?.school_settings.kuota_total_spmb || 0,
+                yearUsed
+              );
+              const storedStatus: WaveStatus =
+                w.raw_status || (w.status === 'BELUM_BUKA' ? 'BUKA' : w.status);
+              const isEditingThis = editingWaveId === w.wave_id && editWaveDraft !== null;
+              const liveTone =
+                rt.effectiveStatus === 'BUKA'
+                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#065F46]/25'
+                  : rt.effectiveStatus === 'BELUM_BUKA'
+                    ? 'bg-[#FEF3C7] text-[#78350F] border-[#78350F]/25'
+                    : rt.effectiveStatus === 'PENUH'
+                      ? 'bg-[#FEF2F2] text-[#991B1B] border-[#991B1B]/25'
+                      : 'bg-[#E6EAF2] text-[#4D5B7C] border-[#7B89A6]/40';
+
+              return (
+                <div
+                  key={w.wave_id}
+                  className="rounded-xl border border-[#0B1E4D]/15 bg-[#F8F7F4] p-4 flex flex-col justify-between gap-3"
+                >
+                  {isEditingThis ? (
+                    <form onSubmit={handleSaveEditWave} className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-heading font-bold text-sm text-[#0B1E4D]">
+                          Edit Gelombang {w.code}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingWaveId(null);
+                            setEditWaveDraft(null);
+                          }}
+                          className="min-h-10 px-2.5 rounded-lg border border-[#7B89A6]/60 bg-white text-xs font-semibold text-[#0B1E4D] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Batal</span>
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <SpmbFieldShell id={`edit-name-${w.wave_id}`} label="Nama Gelombang" required>
+                          <input
+                            id={`edit-name-${w.wave_id}`}
+                            type="text"
+                            value={editWaveDraft.name}
+                            onChange={(e) =>
+                              setEditWaveDraft((prev) => (prev ? { ...prev, name: e.target.value } : prev))
+                            }
+                            className={SPMB_INPUT_CLASS}
+                          />
+                        </SpmbFieldShell>
+                        <SpmbFieldShell id={`edit-status-${w.wave_id}`} label="Status Manual">
+                          <select
+                            id={`edit-status-${w.wave_id}`}
+                            value={editWaveDraft.status}
+                            onChange={(e) =>
+                              setEditWaveDraft((prev) =>
+                                prev ? { ...prev, status: e.target.value as WaveStatus } : prev
+                              )
+                            }
+                            className={SPMB_SELECT_CLASS}
+                          >
+                            <option value="BUKA">BUKA (Ikuti Jadwal WITA)</option>
+                            <option value="TUTUP">TUTUP (Tutup Paksa)</option>
+                            <option value="PENUH">PENUH</option>
+                          </select>
+                        </SpmbFieldShell>
+                        <SpmbFieldShell id={`edit-start-${w.wave_id}`} label="Tanggal Mulai" required>
+                          <input
+                            id={`edit-start-${w.wave_id}`}
+                            type="date"
+                            value={editWaveDraft.start_date}
+                            onChange={(e) =>
+                              setEditWaveDraft((prev) =>
+                                prev ? { ...prev, start_date: e.target.value } : prev
+                              )
+                            }
+                            className={SPMB_INPUT_CLASS}
+                          />
+                        </SpmbFieldShell>
+                        <SpmbFieldShell id={`edit-end-${w.wave_id}`} label="Tanggal Selesai" required>
+                          <input
+                            id={`edit-end-${w.wave_id}`}
+                            type="date"
+                            value={editWaveDraft.end_date}
+                            onChange={(e) =>
+                              setEditWaveDraft((prev) =>
+                                prev ? { ...prev, end_date: e.target.value } : prev
+                              )
+                            }
+                            className={SPMB_INPUT_CLASS}
+                          />
+                        </SpmbFieldShell>
+                        <SpmbFieldShell id={`edit-quota-${w.wave_id}`} label="Kuota Maksimal (0 = Bebas)">
+                          <input
+                            id={`edit-quota-${w.wave_id}`}
+                            type="number"
+                            min={0}
+                            value={editWaveDraft.quota_max}
+                            onChange={(e) =>
+                              setEditWaveDraft((prev) =>
+                                prev ? { ...prev, quota_max: e.target.value } : prev
+                              )
+                            }
+                            className={SPMB_INPUT_CLASS}
+                          />
+                        </SpmbFieldShell>
+                        <SpmbFieldShell id={`edit-order-${w.wave_id}`} label="Urutan Tampil">
+                          <input
+                            id={`edit-order-${w.wave_id}`}
+                            type="number"
+                            min={1}
+                            value={editWaveDraft.sort_order}
+                            onChange={(e) =>
+                              setEditWaveDraft((prev) =>
+                                prev ? { ...prev, sort_order: e.target.value } : prev
+                              )
+                            }
+                            className={SPMB_INPUT_CLASS}
+                          />
+                        </SpmbFieldShell>
+                      </div>
+                      <SpmbFieldShell id={`edit-notes-${w.wave_id}`} label="Catatan Gelombang (Opsional)">
+                        <input
+                          id={`edit-notes-${w.wave_id}`}
+                          type="text"
+                          value={editWaveDraft.notes}
+                          onChange={(e) =>
+                            setEditWaveDraft((prev) => (prev ? { ...prev, notes: e.target.value } : prev))
+                          }
+                          className={SPMB_INPUT_CLASS}
+                        />
+                      </SpmbFieldShell>
+                      <button type="submit" disabled={savingWaveEdit} className={SPMB_PRIMARY_BTN_CLASS}>
+                        <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{savingWaveEdit ? 'Menyimpan...' : 'Simpan Perubahan Gelombang'}</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="font-heading font-bold text-base text-[#0B1E4D]">
+                            {w.name} ({w.code})
+                          </div>
+                          <div className="text-xs text-[#4D5B7C] mt-0.5 tabular-nums">
+                            {w.start_date} s.d. {w.end_date} · Terisi {w.used_count} / Kuota{' '}
+                            {w.quota_max || 'Bebas'} · Urutan #{w.sort_order}
+                          </div>
+                          {w.notes ? (
+                            <div className="text-xs text-[#4D5B7C] mt-1">{w.notes}</div>
+                          ) : null}
+                        </div>
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-heading font-bold ${liveTone}`}
+                        >
+                          WITA: {rt.statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Ubah status ${w.name}`}
+                          value={storedStatus}
+                          onChange={(e) =>
+                            handlePatchWaveStatus(w.wave_id, e.target.value as WaveStatus)
+                          }
+                          className={`${SPMB_SELECT_CLASS} flex-1 min-w-[140px]`}
+                        >
+                          <option value="BUKA">BUKA (Ikuti Jadwal WITA)</option>
+                          <option value="TUTUP">TUTUP (Nonaktif Manual)</option>
+                          <option value="PENUH">PENUH</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditWave(w)}
+                          className={SPMB_SECONDARY_BTN_CLASS}
+                        >
+                          <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+
+                        {w.used_count === 0 ? (
+                          confirmDeleteWaveId === w.wave_id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={deletingWaveId === w.wave_id}
+                                onClick={() => void handleDeleteWave(w.wave_id, w.name)}
+                                className="min-h-12 px-3 rounded-xl bg-[#991B1B] text-white text-xs font-heading font-bold hover:bg-[#7F1D1D] cursor-pointer"
+                              >
+                                {deletingWaveId === w.wave_id ? 'Menghapus...' : 'Konfirmasi Hapus'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteWaveId(null)}
+                                className="min-h-12 px-3 rounded-xl border border-[#7B89A6] bg-white text-xs font-semibold text-[#0B1E4D] cursor-pointer"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteWaveId(w.wave_id)}
+                              aria-label={`Hapus gelombang ${w.name}`}
+                              className="min-h-12 px-3 rounded-xl border border-[#991B1B]/40 bg-white text-[#991B1B] hover:bg-[#FEF2F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>Hapus</span>
+                            </button>
+                          )
+                        ) : null}
+                      </div>
+                    </>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label={`Ubah status ${w.name}`}
-                    value={w.status}
-                    onChange={(e) => handlePatchWaveStatus(w.wave_id, e.target.value as WaveStatus)}
-                    className={SPMB_SELECT_CLASS}
-                  >
-                    <option value="BUKA">BUKA</option>
-                    <option value="TUTUP">TUTUP</option>
-                    <option value="PENUH">PENUH</option>
-                  </select>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -480,6 +780,52 @@ export function WavesSettingsTab({
                 onChange={(e) =>
                   setSettingsDraft((s) =>
                     s ? { ...s, nominal_pendaftaran: Number(e.target.value || 0) } : s
+                  )
+                }
+                className={SPMB_INPUT_CLASS}
+              />
+            </SpmbFieldShell>
+            <SpmbFieldShell
+              id="set-kuota-total"
+              label="Cap Kuota Total Tahun Ajaran"
+              hint="Isi 0 untuk mengikuti total kuota semua gelombang (misal isi 84 untuk batas 84 murid)."
+            >
+              <input
+                id="set-kuota-total"
+                type="number"
+                min={0}
+                value={settingsDraft.kuota_total_spmb ?? 0}
+                onChange={(e) =>
+                  setSettingsDraft((s) =>
+                    s ? { ...s, kuota_total_spmb: Number(e.target.value || 0) } : s
+                  )
+                }
+                className={SPMB_INPUT_CLASS}
+              />
+            </SpmbFieldShell>
+            <SpmbFieldShell id="set-spp-bulanan" label="SPP Bulanan (Lembar 4 Surat Pernyataan)">
+              <input
+                id="set-spp-bulanan"
+                type="number"
+                min={0}
+                value={settingsDraft.spp_bulanan_rp ?? 300000}
+                onChange={(e) =>
+                  setSettingsDraft((s) =>
+                    s ? { ...s, spp_bulanan_rp: Number(e.target.value || 0) } : s
+                  )
+                }
+                className={SPMB_INPUT_CLASS}
+              />
+            </SpmbFieldShell>
+            <SpmbFieldShell id="set-ekskul-bulanan" label="Ekstrakurikuler Bulanan (Lembar 4)">
+              <input
+                id="set-ekskul-bulanan"
+                type="number"
+                min={0}
+                value={settingsDraft.ekskul_bulanan_rp ?? 50000}
+                onChange={(e) =>
+                  setSettingsDraft((s) =>
+                    s ? { ...s, ekskul_bulanan_rp: Number(e.target.value || 0) } : s
                   )
                 }
                 className={SPMB_INPUT_CLASS}

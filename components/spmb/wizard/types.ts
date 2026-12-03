@@ -25,6 +25,8 @@ export interface SpmbWizardFormState {
     kabupaten: string;
     provinsi: string;
     kodePos: string;
+    koordinatLat: string;
+    koordinatLng: string;
     tinggalBersama: string;
     modaTransportasi: string;
     noHpWa: string;
@@ -140,6 +142,8 @@ export function createInitialWizardState(params: {
       kabupaten: '',
       provinsi: '',
       kodePos: '',
+      koordinatLat: '',
+      koordinatLng: '',
       tinggalBersama: 'Orang Tua',
       modaTransportasi: '',
       noHpWa: (params.prefillWa || '').trim(),

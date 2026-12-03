@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { requireCommitteeSession } from '@/lib/spmb/auth';
 import { computeRequestIpHash } from '@/lib/spmb/ip-hash';
-import { fetchActiveAcademicYear } from '@/lib/spmb/bundle-server';
+import { fetchActiveAcademicYear, fetchNormalizedWavesForYear } from '@/lib/spmb/bundle-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,14 +43,12 @@ export async function GET(request: NextRequest) {
 
   const yearId = (new URL(request.url).searchParams.get('yearId') || '').trim() || null;
   const admin = getSupabaseAdmin();
-  const { data, error } = await admin.rpc('spmb_rpc_waves_summary', {
-    p_academic_year_id: yearId,
-  });
+  const { waves, errorMessage } = await fetchNormalizedWavesForYear(admin, yearId);
 
-  if (error) {
-    return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
+  if (errorMessage) {
+    return NextResponse.json({ ok: false, message: errorMessage }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, waves: data || [] });
+  return NextResponse.json({ ok: true, waves });
 }
 
 export async function POST(request: NextRequest) {
@@ -125,13 +123,11 @@ export async function POST(request: NextRequest) {
       ip_hash: computeRequestIpHash(request),
     });
 
-    const { data: summary } = await admin.rpc('spmb_rpc_waves_summary', {
-      p_academic_year_id: targetYearId,
-    });
+    const { waves: summary } = await fetchNormalizedWavesForYear(admin, targetYearId);
 
     revalidatePath('/');
     revalidatePath('/spmb', 'layout');
-    return NextResponse.json({ ok: true, wave: created, waves: summary || [] });
+    return NextResponse.json({ ok: true, wave: created, waves: summary });
   } catch (err) {
     console.error('[spmb/panitia/waves] POST error:', err);
     return NextResponse.json({ ok: false, message: 'Gagal membuat gelombang.' }, { status: 500 });
@@ -197,15 +193,93 @@ export async function PATCH(request: NextRequest) {
       ip_hash: computeRequestIpHash(request),
     });
 
-    const { data: summary } = await admin.rpc('spmb_rpc_waves_summary', {
-      p_academic_year_id: existing.academic_year_id,
-    });
+    const { waves: summary } = await fetchNormalizedWavesForYear(admin, existing.academic_year_id);
 
     revalidatePath('/');
     revalidatePath('/spmb', 'layout');
-    return NextResponse.json({ ok: true, wave: updated, waves: summary || [] });
+    return NextResponse.json({ ok: true, wave: updated, waves: summary });
   } catch (err) {
     console.error('[spmb/panitia/waves] PATCH error:', err);
     return NextResponse.json({ ok: false, message: 'Gagal memperbarui gelombang.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const auth = await requireCommitteeSession(['ADMIN']);
+  if (!auth.ok) return auth.response;
+
+  try {
+    const urlWaveId = (new URL(request.url).searchParams.get('wave_id') || '').trim();
+    const rawBody = urlWaveId ? { wave_id: urlWaveId } : await request.json().catch(() => null);
+    const parsed = z.object({ wave_id: z.string().uuid() }).safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { ok: false, message: 'ID gelombang tidak valid.' },
+        { status: 400 }
+      );
+    }
+
+    const { wave_id } = parsed.data;
+    const admin = getSupabaseAdmin();
+
+    const { data: existing } = await admin
+      .from('spmb_admission_waves')
+      .select('*')
+      .eq('id', wave_id)
+      .maybeSingle();
+
+    if (!existing) {
+      return NextResponse.json({ ok: false, message: 'Gelombang tidak ditemukan.' }, { status: 404 });
+    }
+
+    const { count: regCount, error: countErr } = await admin
+      .from('spmb_registrants')
+      .select('id', { count: 'exact', head: true })
+      .eq('wave_id', wave_id);
+
+    if (countErr) {
+      return NextResponse.json({ ok: false, message: countErr.message }, { status: 500 });
+    }
+
+    if ((regCount || 0) > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            'Gelombang yang sudah memiliki pendaftar tidak dapat dihapus. Ubah statusnya ke TUTUP saja.',
+        },
+        { status: 409 }
+      );
+    }
+
+    const { error: delErr } = await admin
+      .from('spmb_admission_waves')
+      .delete()
+      .eq('id', wave_id);
+
+    if (delErr) {
+      return NextResponse.json({ ok: false, message: delErr.message }, { status: 400 });
+    }
+
+    await admin.from('spmb_audit_logs').insert({
+      academic_year_id: existing.academic_year_id,
+      registrant_id: null,
+      correlation_id: crypto.randomUUID(),
+      actor_type: 'committee',
+      actor_id: auth.profile.full_name,
+      action: 'WAVE_DELETED',
+      old_state: existing,
+      new_state: null,
+      ip_hash: computeRequestIpHash(request),
+    });
+
+    const { waves: summary } = await fetchNormalizedWavesForYear(admin, existing.academic_year_id);
+
+    revalidatePath('/');
+    revalidatePath('/spmb', 'layout');
+    return NextResponse.json({ ok: true, waves: summary });
+  } catch (err) {
+    console.error('[spmb/panitia/waves] DELETE error:', err);
+    return NextResponse.json({ ok: false, message: 'Gagal menghapus gelombang.' }, { status: 500 });
   }
 }

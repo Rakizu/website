@@ -392,6 +392,7 @@ export function PanitiaConsoleClient({ initialActor }: { initialActor: PanitiaAc
         <>
           {activeTab === 'registrants' ? (
             <RegistrantsTab
+              selectedYear={data.selectedYear}
               items={data.items}
               waves={data.waves}
               searchTerm={searchTerm}
