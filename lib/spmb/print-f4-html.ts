@@ -2,6 +2,8 @@
 
 import type { SpmbRegistrantBundle } from '@/lib/spmb/constants';
 import {
+  F4_BOX_SPEC,
+  F4_TABLE_COLS,
   buildBlankPrintBundle,
   buildF4PrintContext,
   formatPaymentSummaryText,
@@ -62,20 +64,22 @@ export function buildSpmbF4HtmlDocument(
   const qrSvgHdr = buildQrSvgFromMatrix(qrModules, 56);
   const qrSvgCard = buildQrSvgFromMatrix(qrModules, 124);
 
+  const { counts: boxCounts, stdW, stdH, streetW, streetH, villageW, villageH, regionW, regionH, parentTtlW, parentTtlH, metricW, metricH } = F4_BOX_SPEC;
+
   const renderBoxes = (
     charsArr: string[],
-    wMm = 4.2,
-    hMm = 4.2,
+    wMm: number = stdW,
+    hMm: number = stdH,
     isPrefilled = false
   ): string => {
-    const boxW = Number(wMm || 4.2).toFixed(2);
-    const boxH = Number(hMm || 4.2).toFixed(2);
-    const fsPt = hMm < 3.95 ? '7.5pt' : '8.2pt';
+    const boxW = Number(wMm || stdW).toFixed(2);
+    const boxH = Number(hMm || stdH).toFixed(2);
+    const fsPt = wMm <= 3.62 || hMm < 3.88 ? '7.2pt' : '7.9pt';
     const txtClr = isPrefilled ? '#1E3A5F' : '#1A1A1A';
     const cells = charsArr
       .map((ch) => {
         const display = ch && ch !== ' ' ? escapeHtml(ch) : '&nbsp;';
-        return `<td style="width:${boxW}mm;height:${boxH}mm;min-width:${boxW}mm;max-width:${boxW}mm;border:0.75pt solid #4A6B82;background:#FFFFFF;text-align:center;vertical-align:middle;padding:0;font-size:${fsPt};font-weight:bold;color:${txtClr};line-height:1;">${display}</td>`;
+        return `<td style="width:${boxW}mm;height:${boxH}mm;min-width:${boxW}mm;max-width:${boxW}mm;border:0.7pt solid #4A6B82;background:#FFFFFF;text-align:center;vertical-align:middle;padding:0;font-size:${fsPt};font-weight:bold;color:${txtClr};line-height:1;">${display}</td>`;
       })
       .join('');
     return `<table style="display:inline-table;width:auto;border-collapse:collapse;margin:0;vertical-align:middle;"><tr>${cells}</tr></table>`;
@@ -90,7 +94,7 @@ export function buildSpmbF4HtmlDocument(
 
   const formRow = (noStr: string, lblHtml: string, valHtml: string, topAlign = false): string => {
     const va = topAlign ? 'vertical-align:top;' : 'vertical-align:middle;';
-    return `<tr><td style="width:6.51mm;padding:0.45mm 0.35mm;${va}">${escapeHtml(noStr)}</td><td style="width:53.5mm;padding:0.45mm 0.35mm;${va}">${lblHtml}</td><td style="width:3.49mm;text-align:center;padding:0.45mm 0.2mm;${va}">:</td><td style="width:121.5mm;padding:0.45mm 0.35mm;${va}">${valHtml}</td></tr>`;
+    return `<tr><td style="width:${F4_TABLE_COLS.noMm}mm;padding:0.45mm 0.3mm;${va}">${escapeHtml(noStr)}</td><td style="width:${F4_TABLE_COLS.labelMm}mm;padding:0.45mm 0.3mm;${va}">${lblHtml}</td><td style="width:${F4_TABLE_COLS.sepMm}mm;text-align:center;padding:0.45mm 0.15mm;${va}">:</td><td style="width:${F4_TABLE_COLS.valueMm}mm;padding:0.45mm 0.3mm;${va}">${valHtml}</td></tr>`;
   };
 
   const kopFormulirHtml =
@@ -107,7 +111,11 @@ export function buildSpmbF4HtmlDocument(
 
   const seqBoxW = ctx.noParts.seqChars.length > 4 ? 3.35 : 3.9;
   const thnDefault = isBlank || !String(r.graduation_year || '').trim();
-  const namaRowsHtml = splitTextIntoBoxRows(isBlank ? '' : r.full_name, 28, 2);
+  const namaRowsHtml = splitTextIntoBoxRows(
+    isBlank ? '' : r.full_name,
+    boxCounts.studentNamePerRow,
+    2
+  );
 
   const parentBlockHtml = (
     subTitle: string,
@@ -127,15 +135,15 @@ export function buildSpmbF4HtmlDocument(
     return (
       `<div style="font-size:9pt;font-weight:bold;color:#1E3A5F;margin:1.2mm 0 0.7mm 0;">${escapeHtml(subTitle)}</div>` +
       '<table class="docx-tbl">' +
-      formRow('1.', `Nama Lengkap ${escapeHtml(roleLabel)}`, renderBoxes(textToCharBoxes(isBlank ? '' : parent.name, 28), 4.2, 4.2)) +
-      formRow('2.', `NIK ${escapeHtml(roleLabel)} (16 Digit)`, renderBoxes(textToCharBoxes(isBlank ? '' : parent.nik, 16), 4.2, 4.2)) +
+      formRow('1.', `Nama Lengkap ${escapeHtml(roleLabel)}`, renderBoxes(textToCharBoxes(isBlank ? '' : parent.name, boxCounts.parentName), stdW, stdH)) +
+      formRow('2.', `NIK ${escapeHtml(roleLabel)} (16 Digit)`, renderBoxes(textToCharBoxes(isBlank ? '' : parent.nik, boxCounts.nik), stdW, stdH)) +
       formRow(
         '3.',
         'Tempat, Tanggal Lahir',
-        `<div style="display:flex;align-items:center;gap:1.2mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : parent.birthPlace, 15), 4.0, 3.99)}<span>,</span>${renderBoxes(parent.ttlParts.dayChars, 4.0, 3.99)}<span>-</span>${renderBoxes(parent.ttlParts.monthChars, 4.0, 3.99)}<span>-</span>${renderBoxes(parent.ttlParts.yearChars, 4.0, 3.99)}</div>`
+        `<div style="display:flex;align-items:center;gap:1.05mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : parent.birthPlace, boxCounts.parentBirthPlace), parentTtlW, parentTtlH)}<span>,</span>${renderBoxes(parent.ttlParts.dayChars, parentTtlW, parentTtlH)}<span>-</span>${renderBoxes(parent.ttlParts.monthChars, parentTtlW, parentTtlH)}<span>-</span>${renderBoxes(parent.ttlParts.yearChars, parentTtlW, parentTtlH)}</div>`
       ) +
-      formRow('4.', 'Pendidikan Terakhir', renderBoxes(textToCharBoxes(isBlank ? '' : parent.education, 20), 4.2, 4.2)) +
-      formRow('5.', 'Pekerjaan Utama', renderBoxes(textToCharBoxes(isBlank ? '' : parent.occupation, 24), 4.2, 4.2)) +
+      formRow('4.', 'Pendidikan Terakhir', renderBoxes(textToCharBoxes(isBlank ? '' : parent.education, boxCounts.parentEducation), stdW, stdH)) +
+      formRow('5.', 'Pekerjaan Utama', renderBoxes(textToCharBoxes(isBlank ? '' : parent.occupation, boxCounts.parentOccupation), stdW, stdH)) +
       formRow(
         '6.',
         'Penghasilan per Bulan',
@@ -146,7 +154,7 @@ export function buildSpmbF4HtmlDocument(
           cb(!isBlank && isMatchOption(parent.income, '> Rp 5'), '&gt; Rp 5.000.000') +
           '</div>'
       ) +
-      formRow('7.', `No. HP / WhatsApp ${escapeHtml(roleLabel)}`, renderBoxes(textToCharBoxes(isBlank ? '' : parent.phone, 13), 4.2, 4.2)) +
+      formRow('7.', `No. HP / WhatsApp ${escapeHtml(roleLabel)}`, renderBoxes(textToCharBoxes(isBlank ? '' : parent.phone, boxCounts.phone), stdW, stdH)) +
       formRow(
         '8.',
         `Status ${escapeHtml(roleLabel)}`,
@@ -179,28 +187,28 @@ export function buildSpmbF4HtmlDocument(
     formRow(
       '1.',
       'Nama Lengkap (sesuai Akta/Ijazah)',
-      `<div style="display:flex;flex-direction:column;gap:0;">${renderBoxes(namaRowsHtml[0], 4.2, 4.2)}<div style="margin-top:-0.75pt;">${renderBoxes(namaRowsHtml[1], 4.2, 4.2)}</div></div>`
+      `<div style="display:flex;flex-direction:column;gap:0;">${renderBoxes(namaRowsHtml[0], stdW, stdH)}<div style="margin-top:-0.7pt;">${renderBoxes(namaRowsHtml[1], stdW, stdH)}</div></div>`
     ) +
-    formRow('2.', 'Nama Panggilan', renderBoxes(textToCharBoxes(isBlank ? '' : r.nickname, 18), 4.2, 4.2)) +
+    formRow('2.', 'Nama Panggilan', renderBoxes(textToCharBoxes(isBlank ? '' : r.nickname, boxCounts.nickname), stdW, stdH)) +
     formRow(
       '3.',
       'Jenis Kelamin',
       `<div style="display:flex;gap:10mm;align-items:center;">${cb(!isBlank && r.gender === 'Laki-laki', 'Laki-laki')}${cb(!isBlank && r.gender === 'Perempuan', 'Perempuan')}</div>`
     ) +
-    formRow('4.', 'NISN (10 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.nisn, 10), 4.2, 4.2)) +
-    formRow('5.', 'NIK Calon Murid (16 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.student_nik, 16), 4.2, 4.2)) +
-    formRow('6.', 'Nomor Kartu Keluarga / KK (16 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.family_card_no, 16), 4.2, 4.2)) +
+    formRow('4.', 'NISN (10 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.nisn, boxCounts.nisn), stdW, stdH)) +
+    formRow('5.', 'NIK Calon Murid (16 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.student_nik, boxCounts.nik), stdW, stdH)) +
+    formRow('6.', 'Nomor Kartu Keluarga / KK (16 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.family_card_no, boxCounts.kk), stdW, stdH)) +
     formRow(
       '7.',
       'Tempat &amp; Tanggal Lahir',
-      `<div style="display:flex;flex-direction:column;gap:0.7mm;"><div style="display:flex;align-items:center;gap:1.2mm;white-space:nowrap;"><span>Tempat :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.birth_place, 24), 4.06, 4.04)}</div><div style="display:flex;align-items:center;gap:1.2mm;white-space:nowrap;"><span>Tgl. Lahir :</span>${renderBoxes(ctx.dobParts.dayChars, 4.06, 4.04)}<span>-</span>${renderBoxes(ctx.dobParts.monthChars, 4.06, 4.04)}<span>-</span>${renderBoxes(ctx.dobParts.yearChars, 4.06, 4.04, !ctx.dobParts.hasValue)}</div></div>`,
+      `<div style="display:flex;flex-direction:column;gap:0.7mm;"><div style="display:flex;align-items:center;gap:1.1mm;white-space:nowrap;"><span>Tempat :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.birth_place, boxCounts.birthPlace), stdW, stdH)}</div><div style="display:flex;align-items:center;gap:1.1mm;white-space:nowrap;"><span>Tgl. Lahir :</span>${renderBoxes(ctx.dobParts.dayChars, stdW, stdH)}<span>-</span>${renderBoxes(ctx.dobParts.monthChars, stdW, stdH)}<span>-</span>${renderBoxes(ctx.dobParts.yearChars, stdW, stdH, !ctx.dobParts.hasValue)}</div></div>`,
       true
     ) +
     formRow('8.', 'Agama', escapeHtml(isBlank ? 'Islam' : r.religion || 'Islam')) +
     formRow(
       '9.',
       'Anak ke- / Jumlah Saudara',
-      `<div style="display:flex;align-items:center;gap:1.5mm;white-space:nowrap;"><span>Anak ke-</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.child_order, 2), 4.09, 4.09)}<span>dari</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.siblings_count, 2), 4.09, 4.09)}<span>bersaudara</span></div>`
+      `<div style="display:flex;align-items:center;gap:1.5mm;white-space:nowrap;"><span>Anak ke-</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.child_order, boxCounts.childCount), stdW, stdH)}<span>dari</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.siblings_count, boxCounts.childCount), stdW, stdH)}<span>bersaudara</span></div>`
     ) +
     formRow(
       '10.',
@@ -210,7 +218,7 @@ export function buildSpmbF4HtmlDocument(
     formRow(
       '11.',
       'Alamat Tempat Tinggal Lengkap',
-      `<div style="display:flex;flex-direction:column;gap:0.7mm;"><div style="display:flex;align-items:center;gap:1.2mm;white-space:nowrap;"><span>Jl./Dusun :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_street, 23), 4.0, 3.99)}</div><div style="display:flex;align-items:center;gap:1.2mm;white-space:nowrap;"><span>RT :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_rt, 3), 4.0, 3.99)}<span style="margin-left:1mm;">RW :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_rw, 3), 4.0, 3.99)}<span style="margin-left:1mm;">Desa/Kel :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_village, 13), 4.0, 3.99)}</div><div style="display:flex;align-items:center;gap:1.2mm;white-space:nowrap;"><span>Kec :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_district, 11), 4.0, 3.99)}<span style="margin-left:1mm;">Kab :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_regency, 11), 4.0, 3.99)}</div></div>`,
+      `<div style="display:flex;flex-direction:column;gap:0.7mm;"><div style="display:flex;align-items:center;gap:1.0mm;white-space:nowrap;"><span>Jl./Dusun :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_street, boxCounts.addressStreet), streetW, streetH)}</div><div style="display:flex;align-items:center;gap:0.95mm;white-space:nowrap;"><span>RT :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_rt, boxCounts.addressRtRw), villageW, villageH)}<span style="margin-left:0.9mm;">RW :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_rw, boxCounts.addressRtRw), villageW, villageH)}<span style="margin-left:0.9mm;">Desa/Kel :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_village, boxCounts.addressVillage), villageW, villageH)}</div><div style="display:flex;align-items:center;gap:0.95mm;white-space:nowrap;"><span>Kec :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_district, boxCounts.addressDistrict), regionW, regionH)}<span style="margin-left:0.9mm;">Kab :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.address_regency, boxCounts.addressRegency), regionW, regionH)}</div></div>`,
       true
     ) +
     formRow(
@@ -223,23 +231,23 @@ export function buildSpmbF4HtmlDocument(
       'Moda Transportasi ke Sekolah',
       `<div style="display:flex;gap:4.5mm;align-items:center;flex-wrap:nowrap;">${cb(!isBlank && isMatchOption(r.transport_mode, 'Jalan Kaki'), 'Jalan Kaki')}${cb(!isBlank && isMatchOption(r.transport_mode, 'Sepeda'), 'Sepeda')}${cb(!isBlank && isMatchOption(r.transport_mode, 'Antar Jemput'), 'Antar Jemput')}${cb(!isBlank && isMatchOption(r.transport_mode, 'Angkutan Umum'), 'Angkutan Umum')}</div>`
     ) +
-    formRow('14.', 'No. HP / WhatsApp Aktif', renderBoxes(textToCharBoxes(isBlank ? '' : r.parent_wa_phone, 13), 4.2, 4.2)) +
+    formRow('14.', 'No. HP / WhatsApp Aktif', renderBoxes(textToCharBoxes(isBlank ? '' : r.parent_wa_phone, boxCounts.phone), stdW, stdH)) +
     '</table>' +
     '<div class="docx-sec">B. DATA SEKOLAH ASAL (SD / MI SEDERAJAT)</div>' +
     '<table class="docx-tbl" style="margin-bottom:1.4mm;">' +
-    formRow('1.', 'Nama Sekolah Asal', renderBoxes(textToCharBoxes(isBlank ? '' : r.prev_school_name, 28), 4.2, 4.2)) +
+    formRow('1.', 'Nama Sekolah Asal', renderBoxes(textToCharBoxes(isBlank ? '' : r.prev_school_name, boxCounts.prevSchoolName), stdW, stdH)) +
     formRow(
       '2.',
       'Status Sekolah Asal',
       `<div style="display:flex;gap:10mm;align-items:center;">${cb(!isBlank && isMatchOption(r.prev_school_status, 'Negeri'), 'Negeri')}${cb(!isBlank && isMatchOption(r.prev_school_status, 'Swasta'), 'Swasta')}</div>`
     ) +
-    formRow('3.', 'NPSN Sekolah Asal (8 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.prev_school_npsn, 8), 4.2, 4.2)) +
-    formRow('4.', 'Alamat Sekolah Asal', renderBoxes(textToCharBoxes(isBlank ? '' : r.prev_school_address, 28), 4.2, 4.2)) +
-    formRow('5.', 'Tahun Lulus', renderBoxes(textToCharBoxes(isBlank ? '' : r.graduation_year, 4, ctx.prefixYear.split('')), 4.2, 4.2, thnDefault)) +
+    formRow('3.', 'NPSN Sekolah Asal (8 Digit)', renderBoxes(textToCharBoxes(isBlank ? '' : r.prev_school_npsn, boxCounts.prevSchoolNpsn), stdW, stdH)) +
+    formRow('4.', 'Alamat Sekolah Asal', renderBoxes(textToCharBoxes(isBlank ? '' : r.prev_school_address, boxCounts.prevSchoolAddress), stdW, stdH)) +
+    formRow('5.', 'Tahun Lulus', renderBoxes(textToCharBoxes(isBlank ? '' : r.graduation_year, boxCounts.graduationYear, ctx.prefixYear.split('')), stdW, stdH, thnDefault)) +
     formRow(
       '6.',
       'Nomor Seri Ijazah / SKL',
-      `<div style="display:flex;align-items:center;gap:2mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : r.diploma_serial_no, 20), 4.06, 4.04)}<span>(dapat menyusul)</span></div>`
+      `<div style="display:flex;align-items:center;gap:1.8mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : r.diploma_serial_no, boxCounts.diplomaSerial), stdW, stdH)}<span>(dapat menyusul)</span></div>`
     ) +
     '</table>' +
     '<div class="docx-sec">C. DATA PERIODIK, KESEHATAN, KEBUTUHAN KHUSUS &amp; KEAGAMAAN</div>' +
@@ -247,22 +255,22 @@ export function buildSpmbF4HtmlDocument(
     formRow(
       '1.',
       'Data Fisik &amp; Golongan Darah',
-      `<div style="display:flex;align-items:center;gap:1.1mm;white-space:nowrap;"><span>Tinggi :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.height_cm, 3), 3.79, 3.79)}<span>cm | Berat :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.weight_kg, 3), 3.79, 3.79)}<span>kg | Lingk. Kepala :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.head_circumference_cm, 2), 3.79, 3.79)}<span>cm | Gol. Darah :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.blood_type, 2), 3.79, 3.79)}</div>`
+      `<div style="display:flex;align-items:center;gap:1.05mm;white-space:nowrap;"><span>Tinggi :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.height_cm, boxCounts.heightWeight), metricW, metricH)}<span>cm | Berat :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.weight_kg, boxCounts.heightWeight), metricW, metricH)}<span>kg | Lingk. Kepala :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.head_circumference_cm, boxCounts.headBlood), metricW, metricH)}<span>cm | Gol. Darah :</span>${renderBoxes(textToCharBoxes(isBlank ? '' : r.blood_type, boxCounts.headBlood), metricW, metricH)}</div>`
     ) +
     formRow(
       '2.',
       'Jarak rumah ke sekolah',
-      `<div style="display:flex;align-items:center;gap:1.4mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : r.home_distance_km, 3), 3.79, 3.79)}<span>km</span></div>`
+      `<div style="display:flex;align-items:center;gap:1.4mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : r.home_distance_km, boxCounts.distanceKm), metricW, metricH)}<span>km</span></div>`
     ) +
     formRow(
       '3.',
       'Riwayat Penyakit Berat / Menahun',
-      `<div style="display:flex;align-items:center;gap:4.5mm;flex-wrap:nowrap;">${cb(!isBlank && (!ctx.penyakitVal || isMatchOption(ctx.penyakitVal, 'Tidak Ada')), 'Tidak Ada')}${cb(ctx.hasPenyakitAda, `Ada, sebutkan: ${escapeHtml(ctx.hasPenyakitAda ? ctx.penyakitVal : '.'.repeat(58))}`)}</div>`
+      `<div style="display:flex;align-items:center;gap:4.5mm;flex-wrap:nowrap;">${cb(!isBlank && (!ctx.penyakitVal || isMatchOption(ctx.penyakitVal, 'Tidak Ada')), 'Tidak Ada')}${cb(ctx.hasPenyakitAda, `Ada, sebutkan: ${escapeHtml(ctx.hasPenyakitAda ? ctx.penyakitVal : '.'.repeat(62))}`)}</div>`
     ) +
     formRow(
       '4.',
       'Alergi Khusus (Makanan/Obat/dll.)',
-      `<div style="display:flex;align-items:center;gap:4.5mm;flex-wrap:nowrap;">${cb(!isBlank && (!ctx.alergiVal || isMatchOption(ctx.alergiVal, 'Tidak Ada')), 'Tidak Ada')}${cb(ctx.hasAlergiAda, `Ada, sebutkan: ${escapeHtml(ctx.hasAlergiAda ? ctx.alergiVal : '.'.repeat(58))}`)}</div>`
+      `<div style="display:flex;align-items:center;gap:4.5mm;flex-wrap:nowrap;">${cb(!isBlank && (!ctx.alergiVal || isMatchOption(ctx.alergiVal, 'Tidak Ada')), 'Tidak Ada')}${cb(ctx.hasAlergiAda, `Ada, sebutkan: ${escapeHtml(ctx.hasAlergiAda ? ctx.alergiVal : '.'.repeat(62))}`)}</div>`
     ) +
     formRow(
       '5.',
@@ -279,7 +287,7 @@ export function buildSpmbF4HtmlDocument(
         `<div style="display:flex;gap:2.5mm;align-items:center;">${cb(!isBlank && isMatchOption(ctx.kebVal, 'Cerdas Istimewa'), 'Cerdas Istimewa (I) /')}${cb(!isBlank && isMatchOption(ctx.kebVal, 'Bakat Istimewa'), 'Bakat Istimewa (J)')}</div>` +
         `<div>${cb(!isBlank && isMatchOption(ctx.kebVal, 'Kesulitan Belajar'), 'Kesulitan Belajar Spesifik (K) (misalnya disleksia, diskalkulia, disgrafia)')}</div>` +
         `<div>${cb(!isBlank && isMatchOption(ctx.kebVal, 'Autis'), 'Autis (Q)')}</div>` +
-        `<div>${cb(!isBlank && Boolean(ctx.kebOther), `Lainnya, sebutkan: ${escapeHtml(ctx.kebOther || '.'.repeat(76))}`)}</div>` +
+        `<div>${cb(!isBlank && Boolean(ctx.kebOther), `Lainnya, sebutkan: ${escapeHtml(ctx.kebOther || '.'.repeat(80))}`)}</div>` +
         '</div>',
       true
     ) +
@@ -288,15 +296,15 @@ export function buildSpmbF4HtmlDocument(
       'Alat Bantu &amp; Penanganan Khusus',
       '<div style="display:flex;flex-direction:column;gap:0.45mm;font-size:7.65pt;line-height:1.25;">' +
         `<div style="display:flex;gap:1.45mm;align-items:center;flex-wrap:nowrap;white-space:nowrap;"><span>Alat Bantu:</span>${cb(!isBlank && (!ctx.alatVal || isMatchOption(ctx.alatVal, 'Tidak Ada')), 'Tidak Ada')}${cb(!isBlank && isMatchOption(ctx.alatVal, 'Kacamata'), 'Kacamata')}${cb(!isBlank && isMatchOption(ctx.alatVal, 'Alat Bantu Dengar'), 'Alat Bantu Dengar')}${cb(!isBlank && isMatchOption(ctx.alatVal, 'Kursi Roda'), 'Kursi Roda/Tongkat')}${cb(!isBlank && Boolean(ctx.alatOther), `Lainnya: ${escapeHtml(String(ctx.alatOther || '.....').slice(0, 10))}`)}</div>` +
-        `<div style="display:flex;gap:2.5mm;align-items:center;flex-wrap:nowrap;"><span>Terapi / Pendampingan Rutin:</span>${cb(!isBlank && (!ctx.terapiVal || isMatchOption(ctx.terapiVal, 'Tidak Ada')), 'Tidak Ada')}${cb(ctx.hasTerapiAda, `Ada, sebutkan: ${escapeHtml(ctx.hasTerapiAda ? ctx.terapiVal : '.'.repeat(38))}`)}</div>` +
-        `<div>Catatan Khusus untuk Guru / Wali Kelas: ${escapeHtml(!isBlank && r.homeroom_notes ? r.homeroom_notes : '.'.repeat(60))}</div>` +
+        `<div style="display:flex;gap:2.5mm;align-items:center;flex-wrap:nowrap;"><span>Terapi / Pendampingan Rutin:</span>${cb(!isBlank && (!ctx.terapiVal || isMatchOption(ctx.terapiVal, 'Tidak Ada')), 'Tidak Ada')}${cb(ctx.hasTerapiAda, `Ada, sebutkan: ${escapeHtml(ctx.hasTerapiAda ? ctx.terapiVal : '.'.repeat(42))}`)}</div>` +
+        `<div>Catatan Khusus untuk Guru / Wali Kelas: ${escapeHtml(!isBlank && r.homeroom_notes ? r.homeroom_notes : '.'.repeat(64))}</div>` +
         '</div>',
       true
     ) +
     formRow(
       '7.',
       "Jumlah Hafalan Al-Qur'an",
-      `<div style="display:flex;align-items:center;gap:1.5mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : r.hafalan_juz, 2), 4.06, 4.04)}<span>Juz &nbsp;&nbsp;(Juz yang dihafal: ${escapeHtml(!isBlank && r.hafalan_details ? r.hafalan_details : '.'.repeat(56))})</span></div>`
+      `<div style="display:flex;align-items:center;gap:1.5mm;white-space:nowrap;">${renderBoxes(textToCharBoxes(isBlank ? '' : r.hafalan_juz, boxCounts.hafalanJuz), stdW, stdH)}<span>Juz &nbsp;&nbsp;(Juz yang dihafal: ${escapeHtml(!isBlank && r.hafalan_details ? r.hafalan_details : '.'.repeat(58))})</span></div>`
     ) +
     formRow(
       '8.',
@@ -333,10 +341,10 @@ export function buildSpmbF4HtmlDocument(
     }) +
     '<div style="font-size:9pt;font-weight:bold;color:#1E3A5F;margin:1.2mm 0 0.7mm 0;">III. Data Wali (Diisi apabila calon murid tidak tinggal bersama orang tua kandung)</div>' +
     '<table class="docx-tbl" style="margin-bottom:2mm;">' +
-    formRow('1.', 'Nama Lengkap Wali', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_name, 28), 4.2, 4.2)) +
-    formRow('2.', 'Hubungan Keluarga', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_relation, 20), 4.2, 4.2)) +
-    formRow('3.', 'Pekerjaan Wali', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_occupation, 24), 4.2, 4.2)) +
-    formRow('4.', 'No. HP / WhatsApp Wali', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_phone, 13), 4.2, 4.2)) +
+    formRow('1.', 'Nama Lengkap Wali', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_name, boxCounts.parentName), stdW, stdH)) +
+    formRow('2.', 'Hubungan Keluarga', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_relation, boxCounts.guardianRelation), stdW, stdH)) +
+    formRow('3.', 'Pekerjaan Wali', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_occupation, boxCounts.parentOccupation), stdW, stdH)) +
+    formRow('4.', 'No. HP / WhatsApp Wali', renderBoxes(textToCharBoxes(isBlank ? '' : r.guardian_phone, boxCounts.phone), stdW, stdH)) +
     '</table>' +
     '<div class="docx-sec">E. KELENGKAPAN BERKAS PENDAFTARAN (DIISI OLEH PANITIA)</div>' +
     '<table class="docx-tbl" style="margin-bottom:2.2mm;">' +
@@ -483,7 +491,7 @@ export function buildSpmbF4HtmlDocument(
     'body{margin:0;padding:0;background:#E2E8F0;color:#1A1A1A;font-family:\'Carlito\',\'Calibri\',Arial,sans-serif;font-size:9pt;text-align:left;}' +
     '.f4-sheet{width:215mm;min-height:330mm;margin:6mm auto;padding:11mm 15mm;background:#FFFFFF;box-shadow:0 6px 24px rgba(15,23,42,0.14);}' +
     '.formulir-wrap .docx-sec{background:#1E3A5F;color:#FFFFFF;font-weight:bold;font-size:9.2pt;padding:0.9mm 2.1mm;margin:0 0 0.7mm 0;}' +
-    '.docx-tbl{width:185mm;border-collapse:collapse;border:none;font-size:8.8pt;line-height:1.2;}' +
+    '.docx-tbl{width:185mm;table-layout:fixed;border-collapse:collapse;border:none;font-size:8.4pt;line-height:1.2;}' +
     '.docx-tbl td{border:none;text-align:left;}' +
     '.sp-wrap{font-family:\'Times New Roman\',Times,serif;font-size:10.5pt;color:#111111;line-height:1.34;}' +
     '.sp-tbl{border-collapse:collapse;border:none;}' +

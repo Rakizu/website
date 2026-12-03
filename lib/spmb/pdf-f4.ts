@@ -3,6 +3,8 @@
 import type { jsPDF } from 'jspdf';
 import type { SpmbRegistrantBundle } from '@/lib/spmb/constants';
 import {
+  F4_BOX_SPEC,
+  F4_TABLE_COLS,
   buildBlankPrintBundle,
   buildF4PrintContext,
   formatPaymentSummaryText,
@@ -87,10 +89,25 @@ function appendFourSheetF4Bundle(
   const M_T = 11;
   const PAGE_W = 215;
   const CONTENT_W = 185;
-  const C_NO = 6.5;
-  const C_LBL = 53.5;
-  const C_SEP = 3.5;
-  const C_VAL_X = M_L + C_NO + C_LBL + C_SEP; // 78.5mm
+  const C_NO = F4_TABLE_COLS.noMm;
+  const C_LBL = F4_TABLE_COLS.labelMm;
+  const C_SEP = F4_TABLE_COLS.sepMm;
+  const C_VAL_X = M_L + C_NO + C_LBL + C_SEP; // 74.0mm
+  const {
+    counts: boxCounts,
+    stdW,
+    stdH,
+    streetW,
+    streetH,
+    villageW,
+    villageH,
+    regionW,
+    regionH,
+    parentTtlW,
+    parentTtlH,
+    metricW,
+    metricH,
+  } = F4_BOX_SPEC;
   let y = M_T;
 
   const drawKopFormulir = () => {
@@ -165,9 +182,9 @@ function appendFourSheetF4Bundle(
       const ch = charsArr[i];
       if (ch && ch !== ' ') {
         doc.setFont('helvetica', isBoldText ? 'bold' : 'normal');
-        doc.setFontSize(boxHm < 3.9 ? 7.4 : 8.1);
+        doc.setFontSize(boxWm <= 3.62 || boxHm < 3.88 ? 7.2 : 7.9);
         doc.setTextColor(colorRgb[0], colorRgb[1], colorRgb[2]);
-        doc.text(String(ch), cx + boxWm / 2, topY + boxHm - 1.0, { align: 'center' });
+        doc.text(String(ch), cx + boxWm / 2, topY + boxHm - 0.95, { align: 'center' });
       }
       cx += boxWm;
     }
@@ -180,7 +197,7 @@ function appendFourSheetF4Bundle(
     baseLineY: number,
     checked: boolean,
     labelText: string,
-    fontSizePt = 8.5
+    fontSizePt = 8.4
   ) => {
     doc.setDrawColor(26, 26, 26);
     doc.setLineWidth(0.24);
@@ -206,16 +223,16 @@ function appendFourSheetF4Bundle(
     subLabelStr?: string
   ) => {
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.6);
+    doc.setFontSize(8.4);
     doc.setTextColor(26, 26, 26);
-    doc.text(noStr, M_L + 0.35, rowCenterY);
-    doc.text(labelStr, M_L + C_NO + 0.35, rowCenterY);
+    doc.text(noStr, M_L + 0.3, rowCenterY);
+    doc.text(labelStr, M_L + C_NO + 0.3, rowCenterY);
     if (subLabelStr) {
       doc.setFontSize(7.4);
-      doc.text(subLabelStr, M_L + C_NO + 0.35, rowCenterY + 3.4);
-      doc.setFontSize(8.6);
+      doc.text(subLabelStr, M_L + C_NO + 0.3, rowCenterY + 3.4);
+      doc.setFontSize(8.4);
     }
-    doc.text(':', M_L + C_NO + C_LBL + 1.75, rowCenterY, { align: 'center' });
+    doc.text(':', M_L + C_NO + C_LBL + C_SEP / 2, rowCenterY, { align: 'center' });
   };
 
   const drawQrVector = (qrText: string, x: number, topY: number, sizeMm: number) => {
@@ -325,167 +342,171 @@ function appendFourSheetF4Bundle(
   // BAGIAN A (1..14)
   drawBanner('A. IDENTITAS CALON MURID');
 
-  const namaRowsPdf = splitTextIntoBoxRows(isBlank ? '' : r.full_name, 28, 2);
-  drawLabelPrefix('1.', 'Nama Lengkap (sesuai Akta/Ijazah)', y + 4.8);
-  drawCharBoxRow(C_VAL_X, y + 0.3, namaRowsPdf[0], 4.2, 4.2);
-  drawCharBoxRow(C_VAL_X, y + 4.5, namaRowsPdf[1], 4.2, 4.2);
-  y += 9.5;
+  const namaRowsPdf = splitTextIntoBoxRows(
+    isBlank ? '' : r.full_name,
+    boxCounts.studentNamePerRow,
+    2
+  );
+  drawLabelPrefix('1.', 'Nama Lengkap (sesuai Akta/Ijazah)', y + 4.7);
+  drawCharBoxRow(C_VAL_X, y + 0.3, namaRowsPdf[0], stdW, stdH);
+  drawCharBoxRow(C_VAL_X, y + 0.3 + stdH, namaRowsPdf[1], stdW, stdH);
+  y += 9.1;
 
-  drawLabelPrefix('2.', 'Nama Panggilan', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.nickname, 18), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('2.', 'Nama Panggilan', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.nickname, boxCounts.nickname), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('3.', 'Jenis Kelamin', y + 3.3);
-  drawCheckbox(C_VAL_X, y + 3.3, !isBlank && r.gender === 'Laki-laki', 'Laki-laki', 8.6);
-  drawCheckbox(C_VAL_X + 29, y + 3.3, !isBlank && r.gender === 'Perempuan', 'Perempuan', 8.6);
-  y += 5.1;
+  drawLabelPrefix('3.', 'Jenis Kelamin', y + 3.2);
+  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && r.gender === 'Laki-laki', 'Laki-laki', 8.4);
+  drawCheckbox(C_VAL_X + 29, y + 3.2, !isBlank && r.gender === 'Perempuan', 'Perempuan', 8.4);
+  y += 4.95;
 
-  drawLabelPrefix('4.', 'NISN (10 Digit)', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.nisn, 10), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('4.', 'NISN (10 Digit)', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.nisn, boxCounts.nisn), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('5.', 'NIK Calon Murid (16 Digit)', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.student_nik, 16), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('5.', 'NIK Calon Murid (16 Digit)', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.student_nik, boxCounts.nik), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('6.', 'Nomor Kartu Keluarga / KK (16 Digit)', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.family_card_no, 16), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('6.', 'Nomor Kartu Keluarga / KK (16 Digit)', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.3, textToCharBoxes(isBlank ? '' : r.family_card_no, boxCounts.kk), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('7.', 'Tempat & Tanggal Lahir', y + 3.2);
-  doc.text('Tempat :', C_VAL_X, y + 3.1);
-  drawCharBoxRow(C_VAL_X + 13.3, y + 0.2, textToCharBoxes(isBlank ? '' : r.birth_place, 24), 4.06, 4.04);
-  doc.text('Tgl. Lahir :', C_VAL_X, y + 7.7);
-  let dobX = drawCharBoxRow(C_VAL_X + 15.0, y + 4.8, ctx.dobParts.dayChars, 4.06, 4.04);
-  doc.text('-', dobX + 1.3, y + 7.7, { align: 'center' });
-  dobX = drawCharBoxRow(dobX + 2.6, y + 4.8, ctx.dobParts.monthChars, 4.06, 4.04);
-  doc.text('-', dobX + 1.3, y + 7.7, { align: 'center' });
+  drawLabelPrefix('7.', 'Tempat & Tanggal Lahir', y + 3.1);
+  doc.text('Tempat :', C_VAL_X, y + 3.0);
+  drawCharBoxRow(C_VAL_X + 12.8, y + 0.2, textToCharBoxes(isBlank ? '' : r.birth_place, boxCounts.birthPlace), stdW, stdH);
+  doc.text('Tgl. Lahir :', C_VAL_X, y + 7.5);
+  let dobX = drawCharBoxRow(C_VAL_X + 14.5, y + 4.7, ctx.dobParts.dayChars, stdW, stdH);
+  doc.text('-', dobX + 1.2, y + 7.5, { align: 'center' });
+  dobX = drawCharBoxRow(dobX + 2.4, y + 4.7, ctx.dobParts.monthChars, stdW, stdH);
+  doc.text('-', dobX + 1.2, y + 7.5, { align: 'center' });
   drawCharBoxRow(
-    dobX + 2.6,
-    y + 4.8,
+    dobX + 2.4,
+    y + 4.7,
     ctx.dobParts.yearChars,
-    4.06,
-    4.04,
+    stdW,
+    stdH,
     ctx.dobParts.hasValue ? [26, 26, 26] : [30, 58, 95],
     !ctx.dobParts.hasValue
   );
-  y += 9.5;
+  y += 9.3;
 
-  drawLabelPrefix('8.', 'Agama', y + 3.2);
+  drawLabelPrefix('8.', 'Agama', y + 3.1);
   doc.setFont('helvetica', !isBlank && r.religion && r.religion !== 'Islam' ? 'bold' : 'normal');
-  doc.text(isBlank ? 'Islam' : r.religion || 'Islam', C_VAL_X, y + 3.2);
-  y += 4.9;
+  doc.text(isBlank ? 'Islam' : r.religion || 'Islam', C_VAL_X, y + 3.1);
+  y += 4.8;
 
-  drawLabelPrefix('9.', 'Anak ke- / Jumlah Saudara', y + 3.2);
-  doc.text('Anak ke-', C_VAL_X, y + 3.2);
-  const akX = drawCharBoxRow(C_VAL_X + 13.5, y + 0.25, textToCharBoxes(isBlank ? '' : r.child_order, 2), 4.09, 4.09);
-  doc.text('dari', akX + 1.8, y + 3.2);
-  const sdX = drawCharBoxRow(akX + 8.6, y + 0.25, textToCharBoxes(isBlank ? '' : r.siblings_count, 2), 4.09, 4.09);
-  doc.text('bersaudara', sdX + 1.8, y + 3.2);
-  y += 5.1;
+  drawLabelPrefix('9.', 'Anak ke- / Jumlah Saudara', y + 3.1);
+  doc.text('Anak ke-', C_VAL_X, y + 3.1);
+  const akX = drawCharBoxRow(C_VAL_X + 13.0, y + 0.25, textToCharBoxes(isBlank ? '' : r.child_order, boxCounts.childCount), stdW, stdH);
+  doc.text('dari', akX + 1.6, y + 3.1);
+  const sdX = drawCharBoxRow(akX + 8.0, y + 0.25, textToCharBoxes(isBlank ? '' : r.siblings_count, boxCounts.childCount), stdW, stdH);
+  doc.text('bersaudara', sdX + 1.6, y + 3.1);
+  y += 4.95;
 
-  drawLabelPrefix('10.', 'Status dalam Keluarga', y + 3.2);
-  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.family_status, 'Anak Kandung'), 'Anak Kandung', 8.6);
-  drawCheckbox(C_VAL_X + 31, y + 3.2, !isBlank && isMatchOption(r.family_status, 'Anak Tiri'), 'Anak Tiri', 8.6);
-  drawCheckbox(C_VAL_X + 55, y + 3.2, !isBlank && isMatchOption(r.family_status, 'Anak Angkat'), 'Anak Angkat', 8.6);
-  y += 5.1;
+  drawLabelPrefix('10.', 'Status dalam Keluarga', y + 3.1);
+  drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(r.family_status, 'Anak Kandung'), 'Anak Kandung', 8.4);
+  drawCheckbox(C_VAL_X + 31, y + 3.1, !isBlank && isMatchOption(r.family_status, 'Anak Tiri'), 'Anak Tiri', 8.4);
+  drawCheckbox(C_VAL_X + 55, y + 3.1, !isBlank && isMatchOption(r.family_status, 'Anak Angkat'), 'Anak Angkat', 8.4);
+  y += 4.95;
 
-  drawLabelPrefix('11.', 'Alamat Tempat Tinggal Lengkap', y + 3.2);
-  doc.text('Jl./Dusun :', C_VAL_X, y + 3.1);
-  drawCharBoxRow(C_VAL_X + 18.2, y + 0.2, textToCharBoxes(isBlank ? '' : r.address_street, 23), 4.0, 3.99);
-  doc.text('RT :', C_VAL_X, y + 7.6);
-  let rtwX = drawCharBoxRow(C_VAL_X + 6.6, y + 4.7, textToCharBoxes(isBlank ? '' : r.address_rt, 3), 4.0, 3.99);
-  doc.text('RW :', rtwX + 1.3, y + 7.6);
-  rtwX = drawCharBoxRow(rtwX + 8.6, y + 4.7, textToCharBoxes(isBlank ? '' : r.address_rw, 3), 4.0, 3.99);
-  doc.text('Desa/Kel :', rtwX + 1.4, y + 7.6);
-  drawCharBoxRow(rtwX + 17.5, y + 4.7, textToCharBoxes(isBlank ? '' : r.address_village, 13), 4.0, 3.99);
-  doc.text('Kec :', C_VAL_X, y + 12.1);
-  const kkX = drawCharBoxRow(C_VAL_X + 8.4, y + 9.2, textToCharBoxes(isBlank ? '' : r.address_district, 11), 4.0, 3.99);
-  doc.text('Kab :', kkX + 1.4, y + 12.1);
-  drawCharBoxRow(kkX + 9.8, y + 9.2, textToCharBoxes(isBlank ? '' : r.address_regency, 11), 4.0, 3.99);
-  y += 14.0;
+  drawLabelPrefix('11.', 'Alamat Tempat Tinggal Lengkap', y + 3.1);
+  doc.text('Jl./Dusun :', C_VAL_X, y + 3.0);
+  drawCharBoxRow(C_VAL_X + 15.6, y + 0.2, textToCharBoxes(isBlank ? '' : r.address_street, boxCounts.addressStreet), streetW, streetH);
+  doc.text('RT :', C_VAL_X, y + 7.5);
+  let rtwX = drawCharBoxRow(C_VAL_X + 6.2, y + 4.6, textToCharBoxes(isBlank ? '' : r.address_rt, boxCounts.addressRtRw), villageW, villageH);
+  doc.text('RW :', rtwX + 1.4, y + 7.5);
+  rtwX = drawCharBoxRow(rtwX + 8.6, y + 4.6, textToCharBoxes(isBlank ? '' : r.address_rw, boxCounts.addressRtRw), villageW, villageH);
+  doc.text('Desa/Kel :', rtwX + 1.5, y + 7.5);
+  drawCharBoxRow(rtwX + 16.5, y + 4.6, textToCharBoxes(isBlank ? '' : r.address_village, boxCounts.addressVillage), villageW, villageH);
+  doc.text('Kec :', C_VAL_X, y + 12.0);
+  const kkX = drawCharBoxRow(C_VAL_X + 8.0, y + 9.1, textToCharBoxes(isBlank ? '' : r.address_district, boxCounts.addressDistrict), regionW, regionH);
+  doc.text('Kab :', kkX + 1.4, y + 12.0);
+  drawCharBoxRow(kkX + 9.6, y + 9.1, textToCharBoxes(isBlank ? '' : r.address_regency, boxCounts.addressRegency), regionW, regionH);
+  y += 13.8;
 
-  drawLabelPrefix('12.', 'Tempat Tinggal Bersama', y + 3.2);
-  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.living_with, 'Orang Tua'), 'Orang Tua', 8.6);
-  drawCheckbox(C_VAL_X + 24, y + 3.2, !isBlank && isMatchOption(r.living_with, 'Wali'), 'Wali', 8.6);
-  drawCheckbox(C_VAL_X + 40, y + 3.2, !isBlank && isMatchOption(r.living_with, 'Asrama/Pondok'), 'Asrama/Pondok', 8.6);
+  drawLabelPrefix('12.', 'Tempat Tinggal Bersama', y + 3.1);
+  drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(r.living_with, 'Orang Tua'), 'Orang Tua', 8.4);
+  drawCheckbox(C_VAL_X + 24, y + 3.1, !isBlank && isMatchOption(r.living_with, 'Wali'), 'Wali', 8.4);
+  drawCheckbox(C_VAL_X + 40, y + 3.1, !isBlank && isMatchOption(r.living_with, 'Asrama/Pondok'), 'Asrama/Pondok', 8.4);
   drawCheckbox(
     C_VAL_X + 71.5,
-    y + 3.2,
+    y + 3.1,
     !isBlank && Boolean(ctx.tinggalOther),
     `Lainnya: ${ctx.tinggalOther || '.......................'}`,
-    8.6
+    8.4
   );
-  y += 5.0;
+  y += 4.9;
 
-  drawLabelPrefix('13.', 'Moda Transportasi ke Sekolah', y + 3.2);
-  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Jalan Kaki'), 'Jalan Kaki', 8.6);
-  drawCheckbox(C_VAL_X + 24, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Sepeda'), 'Sepeda', 8.6);
-  drawCheckbox(C_VAL_X + 44, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Antar Jemput'), 'Antar Jemput', 8.6);
-  drawCheckbox(C_VAL_X + 71.5, y + 3.2, !isBlank && isMatchOption(r.transport_mode, 'Angkutan Umum'), 'Angkutan Umum', 8.6);
-  y += 5.0;
+  drawLabelPrefix('13.', 'Moda Transportasi ke Sekolah', y + 3.1);
+  drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(r.transport_mode, 'Jalan Kaki'), 'Jalan Kaki', 8.4);
+  drawCheckbox(C_VAL_X + 24, y + 3.1, !isBlank && isMatchOption(r.transport_mode, 'Sepeda'), 'Sepeda', 8.4);
+  drawCheckbox(C_VAL_X + 44, y + 3.1, !isBlank && isMatchOption(r.transport_mode, 'Antar Jemput'), 'Antar Jemput', 8.4);
+  drawCheckbox(C_VAL_X + 71.5, y + 3.1, !isBlank && isMatchOption(r.transport_mode, 'Angkutan Umum'), 'Angkutan Umum', 8.4);
+  y += 4.9;
 
-  drawLabelPrefix('14.', 'No. HP / WhatsApp Aktif', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.parent_wa_phone, 13), 4.2, 4.2);
-  y += 6.2;
+  drawLabelPrefix('14.', 'No. HP / WhatsApp Aktif', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.parent_wa_phone, boxCounts.phone), stdW, stdH);
+  y += 6.0;
 
   // BAGIAN B (1..6)
   drawBanner('B. DATA SEKOLAH ASAL (SD / MI SEDERAJAT)');
 
-  drawLabelPrefix('1.', 'Nama Sekolah Asal', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_name, 28), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('1.', 'Nama Sekolah Asal', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_name, boxCounts.prevSchoolName), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('2.', 'Status Sekolah Asal', y + 3.2);
-  drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(r.prev_school_status, 'Negeri'), 'Negeri', 8.6);
-  drawCheckbox(C_VAL_X + 29, y + 3.2, !isBlank && isMatchOption(r.prev_school_status, 'Swasta'), 'Swasta', 8.6);
-  y += 5.0;
+  drawLabelPrefix('2.', 'Status Sekolah Asal', y + 3.1);
+  drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(r.prev_school_status, 'Negeri'), 'Negeri', 8.4);
+  drawCheckbox(C_VAL_X + 29, y + 3.1, !isBlank && isMatchOption(r.prev_school_status, 'Swasta'), 'Swasta', 8.4);
+  y += 4.9;
 
-  drawLabelPrefix('3.', 'NPSN Sekolah Asal (8 Digit)', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_npsn, 8), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('3.', 'NPSN Sekolah Asal (8 Digit)', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_npsn, boxCounts.prevSchoolNpsn), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('4.', 'Alamat Sekolah Asal', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_address, 28), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('4.', 'Alamat Sekolah Asal', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.prev_school_address, boxCounts.prevSchoolAddress), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('5.', 'Tahun Lulus', y + 3.2);
-  const thnCharsPdf = textToCharBoxes(isBlank ? '' : r.graduation_year, 4, ctx.prefixYear.split(''));
+  drawLabelPrefix('5.', 'Tahun Lulus', y + 3.1);
+  const thnCharsPdf = textToCharBoxes(isBlank ? '' : r.graduation_year, boxCounts.graduationYear, ctx.prefixYear.split(''));
   const thnIsDefault = isBlank || !String(r.graduation_year || '').trim();
   drawCharBoxRow(
     C_VAL_X,
     y + 0.25,
     thnCharsPdf,
-    4.2,
-    4.2,
+    stdW,
+    stdH,
     thnIsDefault ? [30, 58, 95] : [26, 26, 26],
     thnIsDefault
   );
-  y += 5.1;
+  y += 4.95;
 
-  drawLabelPrefix('6.', 'Nomor Seri Ijazah / SKL', y + 3.2);
-  const sklEndX = drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.diploma_serial_no, 20), 4.06, 4.04);
+  drawLabelPrefix('6.', 'Nomor Seri Ijazah / SKL', y + 3.1);
+  const sklEndX = drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.diploma_serial_no, boxCounts.diplomaSerial), stdW, stdH);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text('(dapat menyusul)', sklEndX + 2.2, y + 3.1);
-  y += 6.2;
+  doc.setFontSize(8.4);
+  doc.text('(dapat menyusul)', sklEndX + 2.0, y + 3.0);
+  y += 6.0;
 
   // BAGIAN C (1..8)
   drawBanner('C. DATA PERIODIK, KESEHATAN, KEBUTUHAN KHUSUS & KEAGAMAAN');
 
   drawLabelPrefix('1.', 'Data Fisik & Golongan Darah', y + 3.0);
   doc.text('Tinggi :', C_VAL_X, y + 3.0);
-  let fx = drawCharBoxRow(C_VAL_X + 12.0, y + 0.2, textToCharBoxes(isBlank ? '' : r.height_cm, 3), 3.79, 3.79);
-  doc.text('cm | Berat :', fx + 1.2, y + 3.0);
-  fx = drawCharBoxRow(fx + 18.2, y + 0.2, textToCharBoxes(isBlank ? '' : r.weight_kg, 3), 3.79, 3.79);
-  doc.text('kg | Lingk. Kepala :', fx + 1.2, y + 3.0);
-  fx = drawCharBoxRow(fx + 27.0, y + 0.2, textToCharBoxes(isBlank ? '' : r.head_circumference_cm, 2), 3.79, 3.79);
-  doc.text('cm | Gol. Darah :', fx + 1.2, y + 3.0);
-  drawCharBoxRow(fx + 25.0, y + 0.2, textToCharBoxes(isBlank ? '' : r.blood_type, 2), 3.79, 3.79);
+  let fx = drawCharBoxRow(C_VAL_X + 11.4, y + 0.2, textToCharBoxes(isBlank ? '' : r.height_cm, boxCounts.heightWeight), metricW, metricH);
+  doc.text('cm | Berat :', fx + 1.1, y + 3.0);
+  fx = drawCharBoxRow(fx + 17.5, y + 0.2, textToCharBoxes(isBlank ? '' : r.weight_kg, boxCounts.heightWeight), metricW, metricH);
+  doc.text('kg | Lingk. Kepala :', fx + 1.1, y + 3.0);
+  fx = drawCharBoxRow(fx + 26.2, y + 0.2, textToCharBoxes(isBlank ? '' : r.head_circumference_cm, boxCounts.headBlood), metricW, metricH);
+  doc.text('cm | Gol. Darah :', fx + 1.1, y + 3.0);
+  drawCharBoxRow(fx + 24.4, y + 0.2, textToCharBoxes(isBlank ? '' : r.blood_type, boxCounts.headBlood), metricW, metricH);
   y += 4.9;
 
   drawLabelPrefix('2.', 'Jarak rumah ke sekolah', y + 3.0);
-  const jrkX = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : r.home_distance_km, 3), 3.79, 3.79);
+  const jrkX = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : r.home_distance_km, boxCounts.distanceKm), metricW, metricH);
   doc.text('km', jrkX + 1.5, y + 3.0);
   y += 4.9;
 
@@ -588,15 +609,15 @@ function appendFourSheetF4Bundle(
   );
   y += 12.6;
 
-  drawLabelPrefix('7.', "Jumlah Hafalan Al-Qur'an", y + 3.1);
-  const jzX = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : r.hafalan_juz, 2), 4.06, 4.04);
-  doc.setFontSize(8.4);
+  drawLabelPrefix('7.', "Jumlah Hafalan Al-Qur'an", y + 3.0);
+  const jzX = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : r.hafalan_juz, boxCounts.hafalanJuz), stdW, stdH);
+  doc.setFontSize(8.3);
   doc.text(
-    `Juz   (Juz yang dihafal: ${!isBlank && r.hafalan_details ? r.hafalan_details : '.'.repeat(56)})`,
+    `Juz   (Juz yang dihafal: ${!isBlank && r.hafalan_details ? r.hafalan_details : '.'.repeat(58)})`,
     jzX + 1.8,
-    y + 3.1
+    y + 3.0
   );
-  y += 5.1;
+  y += 5.0;
 
   drawLabelPrefix('8.', "Kemampuan Membaca Al-Qur'an", y + 3.1);
   drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(r.quran_reading_level, 'Belum Lancar'), 'Belum Lancar', 8.5);
@@ -635,59 +656,59 @@ function appendFourSheetF4Bundle(
     doc.text(subTitle, M_L, y + 3.8);
     y += 5.1;
 
-    drawLabelPrefix('1.', `Nama Lengkap ${roleLabel}`, y + 3.2);
-    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.name, 28), 4.2, 4.2);
-    y += 5.1;
+    drawLabelPrefix('1.', `Nama Lengkap ${roleLabel}`, y + 3.1);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.name, boxCounts.parentName), stdW, stdH);
+    y += 4.95;
 
-    drawLabelPrefix('2.', `NIK ${roleLabel} (16 Digit)`, y + 3.2);
-    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.nik, 16), 4.2, 4.2);
-    y += 5.1;
+    drawLabelPrefix('2.', `NIK ${roleLabel} (16 Digit)`, y + 3.1);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.nik, boxCounts.nik), stdW, stdH);
+    y += 4.95;
 
-    drawLabelPrefix('3.', 'Tempat, Tanggal Lahir', y + 3.1);
-    let tx = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : parent.birthPlace, 15), 4.0, 3.99);
-    doc.text(',', tx + 1.2, y + 3.1, { align: 'center' });
-    tx = drawCharBoxRow(tx + 2.5, y + 0.2, parent.ttlParts.dayChars, 4.0, 3.99);
-    doc.text('-', tx + 1.2, y + 3.1, { align: 'center' });
-    tx = drawCharBoxRow(tx + 2.5, y + 0.2, parent.ttlParts.monthChars, 4.0, 3.99);
-    doc.text('-', tx + 1.2, y + 3.1, { align: 'center' });
-    drawCharBoxRow(tx + 2.5, y + 0.2, parent.ttlParts.yearChars, 4.0, 3.99);
-    y += 5.0;
+    drawLabelPrefix('3.', 'Tempat, Tanggal Lahir', y + 3.0);
+    let tx = drawCharBoxRow(C_VAL_X, y + 0.2, textToCharBoxes(isBlank ? '' : parent.birthPlace, boxCounts.parentBirthPlace), parentTtlW, parentTtlH);
+    doc.text(',', tx + 1.1, y + 3.0, { align: 'center' });
+    tx = drawCharBoxRow(tx + 2.3, y + 0.2, parent.ttlParts.dayChars, parentTtlW, parentTtlH);
+    doc.text('-', tx + 1.1, y + 3.0, { align: 'center' });
+    tx = drawCharBoxRow(tx + 2.3, y + 0.2, parent.ttlParts.monthChars, parentTtlW, parentTtlH);
+    doc.text('-', tx + 1.1, y + 3.0, { align: 'center' });
+    drawCharBoxRow(tx + 2.3, y + 0.2, parent.ttlParts.yearChars, parentTtlW, parentTtlH);
+    y += 4.9;
 
-    drawLabelPrefix('4.', 'Pendidikan Terakhir', y + 3.2);
-    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.education, 20), 4.2, 4.2);
-    y += 5.1;
+    drawLabelPrefix('4.', 'Pendidikan Terakhir', y + 3.1);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.education, boxCounts.parentEducation), stdW, stdH);
+    y += 4.95;
 
-    drawLabelPrefix('5.', 'Pekerjaan Utama', y + 3.2);
-    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.occupation, 24), 4.2, 4.2);
-    y += 5.1;
+    drawLabelPrefix('5.', 'Pekerjaan Utama', y + 3.1);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.occupation, boxCounts.parentOccupation), stdW, stdH);
+    y += 4.95;
 
-    drawLabelPrefix('6.', 'Penghasilan per Bulan', y + 3.2);
-    drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(parent.income, '< Rp 1'), '< Rp 1.000.000', 8.5);
+    drawLabelPrefix('6.', 'Penghasilan per Bulan', y + 3.1);
+    drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(parent.income, '< Rp 1'), '< Rp 1.000.000', 8.4);
     drawCheckbox(
       C_VAL_X + 31,
-      y + 3.2,
+      y + 3.1,
       !isBlank && (isMatchOption(parent.income, '1 - 3') || isMatchOption(parent.income, '1 – 3')),
       'Rp 1 - 3 Juta',
-      8.5
+      8.4
     );
     drawCheckbox(
       C_VAL_X + 61,
-      y + 3.2,
+      y + 3.1,
       !isBlank && (isMatchOption(parent.income, '3 - 5') || isMatchOption(parent.income, '3 – 5')),
       'Rp 3 - 5 Juta',
-      8.5
+      8.4
     );
-    drawCheckbox(C_VAL_X + 91, y + 3.2, !isBlank && isMatchOption(parent.income, '> Rp 5'), '> Rp 5.000.000', 8.5);
-    y += 5.0;
+    drawCheckbox(C_VAL_X + 91, y + 3.1, !isBlank && isMatchOption(parent.income, '> Rp 5'), '> Rp 5.000.000', 8.4);
+    y += 4.9;
 
-    drawLabelPrefix('7.', `No. HP / WhatsApp ${roleLabel}`, y + 3.2);
-    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.phone, 13), 4.2, 4.2);
-    y += 5.1;
+    drawLabelPrefix('7.', `No. HP / WhatsApp ${roleLabel}`, y + 3.1);
+    drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : parent.phone, boxCounts.phone), stdW, stdH);
+    y += 4.95;
 
-    drawLabelPrefix('8.', `Status ${roleLabel}`, y + 3.2);
-    drawCheckbox(C_VAL_X, y + 3.2, !isBlank && isMatchOption(parent.status, 'Masih Hidup'), 'Masih Hidup', 8.5);
-    drawCheckbox(C_VAL_X + 34, y + 3.2, !isBlank && isMatchOption(parent.status, 'Meninggal'), 'Sudah Meninggal', 8.5);
-    y += 5.6;
+    drawLabelPrefix('8.', `Status ${roleLabel}`, y + 3.1);
+    drawCheckbox(C_VAL_X, y + 3.1, !isBlank && isMatchOption(parent.status, 'Masih Hidup'), 'Masih Hidup', 8.4);
+    drawCheckbox(C_VAL_X + 34, y + 3.1, !isBlank && isMatchOption(parent.status, 'Meninggal'), 'Sudah Meninggal', 8.4);
+    y += 5.5;
   };
 
   drawParentFullBlock('I. Data Ayah Kandung', 'Ayah', {
@@ -721,21 +742,21 @@ function appendFourSheetF4Bundle(
   doc.text('III. Data Wali (Diisi apabila calon murid tidak tinggal bersama orang tua kandung)', M_L, y + 3.8);
   y += 5.1;
 
-  drawLabelPrefix('1.', 'Nama Lengkap Wali', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_name, 28), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('1.', 'Nama Lengkap Wali', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_name, boxCounts.parentName), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('2.', 'Hubungan Keluarga', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_relation, 20), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('2.', 'Hubungan Keluarga', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_relation, boxCounts.guardianRelation), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('3.', 'Pekerjaan Wali', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_occupation, 24), 4.2, 4.2);
-  y += 5.1;
+  drawLabelPrefix('3.', 'Pekerjaan Wali', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_occupation, boxCounts.parentOccupation), stdW, stdH);
+  y += 4.95;
 
-  drawLabelPrefix('4.', 'No. HP / WhatsApp Wali', y + 3.2);
-  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_phone, 13), 4.2, 4.2);
-  y += 7.0;
+  drawLabelPrefix('4.', 'No. HP / WhatsApp Wali', y + 3.1);
+  drawCharBoxRow(C_VAL_X, y + 0.25, textToCharBoxes(isBlank ? '' : r.guardian_phone, boxCounts.phone), stdW, stdH);
+  y += 6.8;
 
   // BAGIAN E (2 borderless columns, 5 items)
   drawBanner('E. KELENGKAPAN BERKAS PENDAFTARAN (DIISI OLEH PANITIA)');

@@ -13,6 +13,57 @@ import {
 } from '@/lib/spmb/constants';
 import type { SpmbDocKey } from '@/lib/spmb/storage';
 
+export const F4_TABLE_COLS = {
+  noMm: 5.5,
+  labelMm: 50.5,
+  sepMm: 3.0,
+  valueMm: 126.0, // 5.5 + 50.5 + 3.0 + 126.0 = 185.0mm printable width
+} as const;
+
+export const F4_BOX_SPEC = {
+  stdW: 3.76,
+  stdH: 3.96,
+  streetW: 3.68,
+  streetH: 3.9,
+  villageW: 3.58,
+  villageH: 3.9,
+  regionW: 3.46,
+  regionH: 3.9,
+  parentTtlW: 3.68,
+  parentTtlH: 3.9,
+  metricW: 3.72,
+  metricH: 3.84,
+  counts: {
+    studentNamePerRow: 33, // 2 rows = 66 chars
+    nickname: 20,
+    nisn: 10,
+    nik: 16,
+    kk: 16,
+    birthPlace: 28,
+    childCount: 2,
+    addressStreet: 29,
+    addressRtRw: 3,
+    addressVillage: 18,
+    addressDistrict: 15,
+    addressRegency: 15,
+    phone: 14,
+    prevSchoolName: 33,
+    prevSchoolNpsn: 8,
+    prevSchoolAddress: 33,
+    graduationYear: 4,
+    diplomaSerial: 24,
+    heightWeight: 3,
+    headBlood: 2,
+    distanceKm: 4,
+    hafalanJuz: 2,
+    parentName: 33,
+    parentBirthPlace: 20,
+    parentEducation: 24,
+    parentOccupation: 30,
+    guardianRelation: 24,
+  },
+} as const;
+
 export interface F4PrintAcademicMeta {
   code: string;
   prefix_year: string;
