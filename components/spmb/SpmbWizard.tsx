@@ -530,6 +530,20 @@ export function SpmbWizard({
             }
           : undefined,
     });
+    const refreshedRes = await fetch('/api/spmb/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        registration_no: submittedBundle.registrant.registration_no,
+        verification_code: submittedBundle.registrant.parent_wa_phone.slice(-4),
+      }),
+    }).catch(() => null);
+    const refreshedJson = refreshedRes
+      ? ((await refreshedRes.json().catch(() => null)) as { bundle?: SpmbRegistrantBundle } | null)
+      : null;
+    if (refreshedJson?.bundle) {
+      setSubmittedBundle(refreshedJson.bundle);
+    }
     setFailedUploads((prev) => prev.filter((x) => x.kind !== item.kind));
   };
 

@@ -340,8 +340,10 @@ export function formatPaymentSummaryText(
   fallbackStatus: string,
   nominalDefault: number
 ): string {
+  const effectiveAmount = Math.max(0, Number(payment?.amount_rp || nominalDefault || 0));
+  const amountLabel = effectiveAmount > 0 ? formatRupiahId(effectiveAmount).replace(',-', '') : '';
   if (!payment) {
-    return `Status: ${fallbackStatus || 'MENUNGGU_PEMBAYARAN'} (Rp ${nominalDefault.toLocaleString('id-ID')})`;
+    return `Status: ${fallbackStatus || 'MENUNGGU_PEMBAYARAN'}${amountLabel ? ` (${amountLabel})` : ''}`;
   }
   if (payment.method === 'TRANSFER_BANK') {
     const meta = [
@@ -351,9 +353,10 @@ export function formatPaymentSummaryText(
     ]
       .filter(Boolean)
       .join(' ');
-    return `TRANSFER BANK (${meta}) | Status: ${payment.verification_status}`;
+    const detail = [amountLabel, meta].filter(Boolean).join(', ');
+    return `TRANSFER BANK (${detail}) | Status: ${payment.verification_status || fallbackStatus}`;
   }
-  return `BAYAR TUNAI DI SEKOLAH | Keterangan: ${payment.cash_payment_note || '-'} | Status: ${payment.verification_status || fallbackStatus}`;
+  return `BAYAR TUNAI DI SEKOLAH${amountLabel ? ` (${amountLabel})` : ''} | Keterangan: ${payment.cash_payment_note || '-'} | Status: ${payment.verification_status || fallbackStatus}`;
 }
 
 function extractOtherNote(valStr: string | null | undefined, standardLabels: string[]): string {
