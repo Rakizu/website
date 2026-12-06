@@ -89,33 +89,87 @@ export const Navbar = ({
   const mainTopCapRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const desktopNavRef = useRef<HTMLElement>(null);
+  const highlightOverlayRef = useRef<HTMLDivElement>(null);
+  const highlightStateRef = useRef({ left: 0, right: 0, visible: false });
   const suppressFocusOpenRef = useRef(false);
   const isAnimating = useRef(false);
   const [isCurtainActive, setIsCurtainActive] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
-  const [hoveredNavLabel, setHoveredNavLabel] = useState<string | null>(null);
-  const [navHighlight, setNavHighlight] = useState({
-    left: 0,
-    right: 0,
-    visible: false,
-  });
   const pathname = usePathname();
   const router = useRouter();
   const isHiddenRoute = pathname?.startsWith('/admin') || pathname?.startsWith('/spmb');
 
-  const moveHighlightTo = useCallback((itemEl: HTMLElement | null, label: string) => {
-    const navEl = desktopNavRef.current;
-    if (!navEl || !itemEl) return;
-    const left = itemEl.offsetLeft;
-    const right = Math.max(0, navEl.clientWidth - (left + itemEl.offsetWidth));
-    setHoveredNavLabel(label);
-    setNavHighlight({ left, right, visible: true });
+  const applyHighlightClip = useCallback((left: number, right: number) => {
+    const overlay = highlightOverlayRef.current;
+    if (!overlay) return;
+    overlay.style.clipPath = `inset(4px ${right}px 4px ${left}px round 9999px)`;
   }, []);
 
+  const moveHighlightTo = useCallback((itemEl: HTMLElement | null) => {
+    const navEl = desktopNavRef.current;
+    const overlay = highlightOverlayRef.current;
+    if (!navEl || !itemEl || !overlay) return;
+
+    const targetLeft = itemEl.offsetLeft;
+    const targetRight = Math.max(0, navEl.clientWidth - (targetLeft + itemEl.offsetWidth));
+    const state = highlightStateRef.current;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    gsap.killTweensOf(state);
+    gsap.killTweensOf(overlay);
+    overlay.style.willChange = 'clip-path, opacity';
+
+    if (!state.visible || reducedMotion) {
+      // Snap directly to the target item before revealing so it never jumps across the bar on entry
+      state.left = targetLeft;
+      state.right = targetRight;
+      state.visible = true;
+      applyHighlightClip(targetLeft, targetRight);
+      if (reducedMotion) {
+        gsap.set(overlay, { opacity: 1 });
+        overlay.style.willChange = '';
+      } else {
+        gsap.to(overlay, { opacity: 1, duration: 0.16, ease: 'power2.out', overwrite: 'auto' });
+      }
+      return;
+    }
+
+    gsap.set(overlay, { opacity: 1 });
+    gsap.to(state, {
+      left: targetLeft,
+      right: targetRight,
+      duration: 0.34,
+      ease: 'power3.out',
+      overwrite: 'auto',
+      onUpdate: () => applyHighlightClip(state.left, state.right),
+    });
+  }, [applyHighlightClip]);
+
   const clearHighlight = useCallback(() => {
-    setHoveredNavLabel(null);
-    setNavHighlight((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+    const overlay = highlightOverlayRef.current;
+    const state = highlightStateRef.current;
+    if (!overlay || !state.visible) return;
+    state.visible = false;
+    gsap.killTweensOf(state);
+    gsap.killTweensOf(overlay);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      gsap.set(overlay, { opacity: 0 });
+      overlay.style.willChange = '';
+    } else {
+      gsap.to(overlay, {
+        opacity: 0,
+        duration: 0.18,
+        ease: 'power2.out',
+        overwrite: 'auto',
+        onComplete: () => {
+          if (!highlightStateRef.current.visible && highlightOverlayRef.current) {
+            highlightOverlayRef.current.style.willChange = '';
+          }
+        },
+      });
+    }
   }, []);
 
   const setScrolledAttr = useCallback((scrolled: boolean) => {
@@ -135,7 +189,6 @@ export const Navbar = ({
   }, [isMobileMenuOpen]);
 
   useEffect(() => {
-    if (!activeDropdown && !hoveredNavLabel) return;
     const close = () => {
       setActiveDropdown(null);
       clearHighlight();
@@ -166,7 +219,16 @@ export const Navbar = ({
       window.removeEventListener('blur', close);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [activeDropdown, hoveredNavLabel, clearHighlight]);
+  }, [clearHighlight]);
+
+  useEffect(() => {
+    const state = highlightStateRef.current;
+    const overlay = highlightOverlayRef.current;
+    return () => {
+      gsap.killTweensOf(state);
+      if (overlay) gsap.killTweensOf(overlay);
+    };
+  }, []);
 
   useGSAP(() => {
     if (isHiddenRoute) return;
@@ -616,20 +678,27 @@ export const Navbar = ({
             }}
             className={`relative pointer-events-auto flex items-center gap-1 h-[46px] px-1.5 rounded-full transition-[background-color,box-shadow] duration-500 ${navCapsuleClass}`}
           >
-            <span
+            {/* Clipped Royal Navy + Cream duplicate layer for zero-flicker pixel-synced text transition */}
+            <div
+              ref={highlightOverlayRef}
               aria-hidden="true"
               data-nav-highlight="true"
-              style={{
-                clipPath: `inset(0px ${navHighlight.right}px 0px ${navHighlight.left}px round 9999px)`,
-              }}
-              className={`pointer-events-none absolute inset-y-1.5 inset-x-0 bg-navy shadow-[inset_0_1px_0_rgba(227,193,121,0.22)] transition-[clip-path,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                navHighlight.visible ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
+              style={{ clipPath: 'inset(4px 100% 4px 0px round 9999px)' }}
+              className="pointer-events-none select-none absolute inset-0 z-20 flex items-center gap-1 px-1.5 rounded-full bg-navy text-cream opacity-0"
+            >
+              {visibleNavLinks.map((link) => (
+                <span
+                  key={`hl-${link.label}`}
+                  data-nav-highlight-item={link.label}
+                  className="flex items-center px-4 py-1.5 text-sm font-heading font-semibold uppercase tracking-[0.11em] whitespace-nowrap"
+                >
+                  {link.label}
+                </span>
+              ))}
+            </div>
             {visibleNavLinks.map((link) => {
               const hasChildren = Boolean(link.children?.length);
               const isDropdownOpen = hasChildren && activeDropdown === link.label;
-              const isHighlighted = hoveredNavLabel === link.label || isDropdownOpen;
 
               return (
                 <div
@@ -637,7 +706,7 @@ export const Navbar = ({
                   data-nav-item={link.label}
                   onMouseEnter={(e) => {
                     setActiveDropdown(hasChildren ? link.label : null);
-                    moveHighlightTo(e.currentTarget, link.label);
+                    moveHighlightTo(e.currentTarget);
                   }}
                   onMouseLeave={() => {
                     if (hasChildren) {
@@ -650,7 +719,7 @@ export const Navbar = ({
                       return;
                     }
                     if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) {
-                      moveHighlightTo(e.currentTarget, link.label);
+                      moveHighlightTo(e.currentTarget);
                       setActiveDropdown(hasChildren ? link.label : null);
                     } else if (!hasChildren) {
                       setActiveDropdown(null);
@@ -665,17 +734,15 @@ export const Navbar = ({
                       clearHighlight();
                     }
                   }}
-                  className="relative z-10 group/navitem"
+                  className="relative group/navitem"
                 >
                   <a
                     href={link.href}
                     data-dropdown-trigger={hasChildren ? 'true' : undefined}
                     onClick={(e) => handleNav(e, link.href)}
-                    className={`relative z-10 flex items-center px-4 py-1.5 text-sm font-heading font-semibold uppercase tracking-[0.11em] transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-navy focus-visible:outline-offset-2 rounded-full ${
-                      isHighlighted ? 'text-cream' : 'text-ink/85 hover:text-cream'
-                    }`}
+                    className="relative flex items-center px-4 py-1.5 text-sm font-heading font-semibold uppercase tracking-[0.11em] whitespace-nowrap text-ink/85 cursor-pointer focus-visible:outline-2 focus-visible:outline-navy focus-visible:outline-offset-2 rounded-full"
                   >
-                    <span className="relative z-10">{link.label}</span>
+                    <span>{link.label}</span>
                   </a>
 
                   {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}

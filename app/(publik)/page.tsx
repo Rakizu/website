@@ -57,7 +57,7 @@ export default async function Home() {
       : sekolah.kuota;
 
   return (
-    <main className="bg-canvas text-ink min-h-screen" data-theme="light">
+    <main className="bg-canvas text-ink min-h-[100dvh]" data-theme="light">
       <GatePageV4
         schoolName={sekolah.nama}
         eyebrowText={sekolah.eyebrowText}

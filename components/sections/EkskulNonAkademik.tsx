@@ -55,54 +55,63 @@ const ColumnDriftOverlay = ({
   const flipDummyRef = useRef<HTMLDivElement>(null);
   
   const marqueeTlRef = useRef<gsap.core.Timeline | null>(null);
+  const clipStateRef = useRef({ top: 0, right: 0, bottom: 0, left: 0, radius: 0 });
   const isClosingRef = useRef<boolean>(false);
+
+  const applyDummyClip = (el: HTMLElement, s: { top: number; right: number; bottom: number; left: number; radius: number }) => {
+    el.style.clipPath = `inset(${s.top}px ${s.right}px ${s.bottom}px ${s.left}px round ${s.radius}px)`;
+  };
 
   useGSAP(() => {
     if (!overlayRef.current || !flipDummyRef.current || !flipTargetRef.current || !track2ContainerRef.current) return;
-    const tl = gsap.timeline();
-
-    // 1. Initial State
-    gsap.set(overlayRef.current, { backgroundColor: 'transparent' });
-    tl.to(overlayRef.current, { backgroundColor: '#050B1C', duration: 0.9, ease: "power2.inOut" }, 0);
-
-    // Siapkan dummy elemen untuk memenuhi layar penuh
-    gsap.set(flipDummyRef.current, {
-      position: "fixed", 
-      top: 0, left: 0,
-      width: "100vw", height: "100vh",
-      borderRadius: 0, 
-      zIndex: 50, 
-      opacity: 1
-    });
-
-    gsap.set('.dummy-dark-overlay', { opacity: 0.3 });
-    gsap.set('.dummy-content', { opacity: 1, scale: 1 });
-
+    const dummy = flipDummyRef.current;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tracks = [track1Ref.current, track2Ref.current, track3Ref.current];
-    gsap.set(tracks, { opacity: 1 }); // Track harus terlihat, konten yang disembunyikan
-
     const gridItems = gsap.utils.toArray('.grid-item-animate');
     const allTargets = gsap.utils.toArray('.flip-target');
-    
-    // Sembunyikan semua item di dalam grid
-    gsap.set([gridItems, allTargets], { opacity: 0 });
 
-    // Posisikan awal track2 untuk Marquee turun
+    gsap.set(tracks, { opacity: 1 });
     gsap.set(track2Ref.current, { yPercent: -50 });
 
-    // 2. Kalkulasi Offset agar flipTarget berada tepat di tengah layar
     const targetRect = flipTargetRef.current.getBoundingClientRect();
     const viewportCenterY = window.innerHeight / 2;
     const targetCenterY = targetRect.top + targetRect.height / 2;
     const offset = viewportCenterY - targetCenterY;
-    
-    // Offset container tengah agar gambar benar-benar di tengah layar
     gsap.set(track2ContainerRef.current, { y: offset });
 
-    // Ambil ulang Rect yang final setelah di-offset
-    const finalRect = flipTargetRef.current.getBoundingClientRect();
+    if (reducedMotion) {
+      gsap.set(overlayRef.current, { backgroundColor: '#050B1C' });
+      gsap.set(dummy, { opacity: 0 });
+      gsap.set([gridItems, allTargets], { opacity: 1, scale: 1, x: 0, y: 0, rotation: 0 });
+      gsap.set(contentRef.current, { opacity: 1, y: 0 });
+      return;
+    }
 
-    // Cosmic Grid Assembly Setup (Added subtle rotation and offset for organic feel)
+    const finalRect = flipTargetRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const clipState = clipStateRef.current;
+    clipState.top = 0;
+    clipState.right = 0;
+    clipState.bottom = 0;
+    clipState.left = 0;
+    clipState.radius = 0;
+
+    const tl = gsap.timeline();
+
+    // 1. Initial State (GPU-composited clip-path, zero layout reflow)
+    gsap.set(overlayRef.current, { backgroundColor: 'transparent' });
+    tl.to(overlayRef.current, { backgroundColor: '#050B1C', duration: 0.9, ease: 'power2.inOut' }, 0);
+
+    dummy.style.willChange = 'clip-path, opacity';
+    gsap.set(dummy, { opacity: 1 });
+    applyDummyClip(dummy, clipState);
+
+    gsap.set('.dummy-dark-overlay', { opacity: 0.3 });
+    gsap.set('.dummy-content', { opacity: 1, scale: 1 });
+    gsap.set([gridItems, allTargets], { opacity: 0 });
+
+    // Cosmic Grid Assembly Setup
     gsap.set(gridItems, {
       scale: 1.4,
       opacity: 0,
@@ -111,159 +120,177 @@ const ColumnDriftOverlay = ({
       rotation: () => gsap.utils.random(-8, 8),
     });
 
-    // 3. Animasi FLIP dari fullscreen menuju kotak grid
-    tl.to(flipDummyRef.current, {
-      top: finalRect.top,
-      left: finalRect.left,
-      width: finalRect.width,
-      height: finalRect.height,
-      borderRadius: 24, // Sesuai dengan rounded-3xl
-      duration: 1.3,
-      ease: "power3.inOut"
-    }, 0);
-    
-    // Fade out konten dummy dan overlay gelap
-    tl.to('.dummy-dark-overlay', { opacity: 0, duration: 0.7, ease: "power2.inOut" }, 0);
-    tl.to('.dummy-content', { opacity: 0, scale: 0.95, duration: 0.45, ease: "power2.inOut" }, 0);
-
-    // 3.5 Cosmic Assembly (Foto lain mendarat organik)
-    tl.to(gridItems, {
-      scale: 1,
-      opacity: 1,
-      x: 0,
-      y: 0,
-      rotation: 0,
-      duration: 1.1,
-      stagger: { amount: 0.35, from: "center" },
-      ease: "power3.out"
-    }, 0.15);
-
-    // 4. Fade In header teks & tombol close
-    tl.fromTo(contentRef.current,
-      { opacity: 0, y: -20 },
-      { opacity: 1, y: 0, duration: 0.7, ease: "power2.out" },
-      0.5
+    // 3. GPU Clip-Path FLIP from fullscreen into target grid card
+    tl.to(
+      clipState,
+      {
+        top: Math.max(0, finalRect.top),
+        right: Math.max(0, vw - finalRect.right),
+        bottom: Math.max(0, vh - finalRect.bottom),
+        left: Math.max(0, finalRect.left),
+        radius: 24,
+        duration: 1.2,
+        ease: 'power3.inOut',
+        onUpdate: () => applyDummyClip(dummy, clipState),
+      },
+      0
     );
 
-    // 5. The Swap & Play: Tepat saat durasi FLIP (1.3s) selesai
+    tl.to('.dummy-dark-overlay', { opacity: 0, duration: 0.7, ease: 'power2.inOut' }, 0);
+    tl.to('.dummy-content', { opacity: 0, scale: 0.95, duration: 0.45, ease: 'power2.inOut' }, 0);
+
+    tl.to(
+      gridItems,
+      {
+        scale: 1,
+        opacity: 1,
+        x: 0,
+        y: 0,
+        rotation: 0,
+        duration: 1.05,
+        stagger: { amount: 0.35, from: 'center' },
+        ease: 'power3.out',
+      },
+      0.15
+    );
+
+    tl.fromTo(
+      contentRef.current,
+      { opacity: 0, y: -20 },
+      { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' },
+      0.45
+    );
+
+    // 5. Swap dummy to real card & start vertical marquee
     tl.add(() => {
-      // Tukar opacity seketika saat dummy mendarat sempurna
       gsap.set(allTargets, { opacity: 1 });
-      gsap.set(flipDummyRef.current, { opacity: 0 });
+      gsap.set(dummy, { opacity: 0 });
+      dummy.style.willChange = '';
 
-      // Mulai Marquee secara perlahan
       const driftTl = gsap.timeline({ repeat: -1 });
-      
-      // Col 1: Ke atas
-      driftTl.fromTo(track1Ref.current, 
-        { yPercent: 0 }, { yPercent: -50, ease: "none", duration: 40 }
-      , 0);
-      
-      // Col 2: Ke bawah
-      driftTl.fromTo(track2Ref.current, 
-        { yPercent: -50 }, { yPercent: 0, ease: "none", duration: 45 }
-      , 0);
-      
-      // Col 3: Ke atas
-      driftTl.fromTo(track3Ref.current, 
-        { yPercent: 0 }, { yPercent: -50, ease: "none", duration: 35 }
-      , 0);
-
+      driftTl.fromTo(track1Ref.current, { yPercent: 0 }, { yPercent: -50, ease: 'none', duration: 40 }, 0);
+      driftTl.fromTo(track2Ref.current, { yPercent: -50 }, { yPercent: 0, ease: 'none', duration: 45 }, 0);
+      driftTl.fromTo(track3Ref.current, { yPercent: 0 }, { yPercent: -50, ease: 'none', duration: 35 }, 0);
       marqueeTlRef.current = driftTl;
-    }, 1.3);
-
+    }, 1.2);
   }, []);
 
   const handleClose = () => {
     if (isClosingRef.current) return;
     if (!overlayRef.current || !flipDummyRef.current) return;
     isClosingRef.current = true;
-    
-    // Hentikan semua animasi di track dan marquee
+    const dummy = flipDummyRef.current;
+
     if (marqueeTlRef.current) {
       marqueeTlRef.current.pause();
       marqueeTlRef.current.kill();
     }
-    gsap.killTweensOf([track1Ref.current, track2Ref.current, track3Ref.current, flipDummyRef.current, overlayRef.current, contentRef.current]);
+    gsap.killTweensOf([
+      clipStateRef.current,
+      track1Ref.current,
+      track2Ref.current,
+      track3Ref.current,
+      dummy,
+      overlayRef.current,
+      contentRef.current,
+    ]);
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      onClose();
+      return;
+    }
 
     const gridItems = gsap.utils.toArray('.grid-item-animate');
     const allTargets = gsap.utils.toArray('.flip-target');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
 
-    // 2. Tentukan posisi awal dummy saat menutup (Drift-safe coordinate)
     let startRect: { top: number; left: number; width: number; height: number } | null = null;
     if (flipTargetRef.current) {
       const rect = flipTargetRef.current.getBoundingClientRect();
-      // Pastikan elemen masih terlihat di dalam viewport
-      if (rect.bottom > 80 && rect.top < window.innerHeight - 80) {
+      if (rect.bottom > 80 && rect.top < vh - 80) {
         startRect = { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
       }
     }
 
-    // Fallback: Jika target sudah hanyut ke luar layar, gunakan area tengah kolom 2
     if (!startRect && track2ContainerRef.current) {
       const col2Rect = track2ContainerRef.current.getBoundingClientRect();
-      const h = Math.min(window.innerHeight * 0.7, 520);
+      const h = Math.min(vh * 0.7, 520);
       startRect = {
-        top: (window.innerHeight - h) / 2,
+        top: (vh - h) / 2,
         left: col2Rect.left,
         width: col2Rect.width,
-        height: h
+        height: h,
       };
     }
 
     if (!startRect) {
       startRect = {
-        top: window.innerHeight * 0.15,
-        left: window.innerWidth * 0.35,
-        width: window.innerWidth * 0.3,
-        height: window.innerHeight * 0.7
+        top: vh * 0.15,
+        left: vw * 0.35,
+        width: vw * 0.3,
+        height: vh * 0.7,
       };
     }
 
-    // Pasang dummy kembali ke posisi grid tersebut
-    gsap.set(flipDummyRef.current, {
-      top: startRect.top, 
-      left: startRect.left,
-      width: startRect.width, 
-      height: startRect.height,
-      opacity: 1,
-      borderRadius: 24
-    });
+    const clipState = clipStateRef.current;
+    clipState.top = Math.max(0, startRect.top);
+    clipState.left = Math.max(0, startRect.left);
+    clipState.right = Math.max(0, vw - (startRect.left + startRect.width));
+    clipState.bottom = Math.max(0, vh - (startRect.top + startRect.height));
+    clipState.radius = 24;
 
-    // Sembunyikan target asli dan tukar kembali ke dummy
+    dummy.style.willChange = 'clip-path, opacity';
+    applyDummyClip(dummy, clipState);
+    gsap.set(dummy, { opacity: 1 });
     gsap.set(allTargets, { opacity: 0 });
 
-    const tl = gsap.timeline({ onComplete: onClose });
+    const tl = gsap.timeline({
+      onComplete: () => {
+        dummy.style.willChange = '';
+        onClose();
+      },
+    });
 
-    // Grid Disassembly
-    tl.to(gridItems, {
-      scale: 1.2,
-      opacity: 0,
-      duration: 0.5,
-      stagger: { amount: 0.2, from: "center" },
-      ease: "power2.in"
-    }, 0);
+    tl.to(
+      gridItems,
+      {
+        scale: 1.2,
+        opacity: 0,
+        duration: 0.45,
+        stagger: { amount: 0.2, from: 'center' },
+        ease: 'power2.in',
+      },
+      0
+    );
 
-    tl.to(contentRef.current, { opacity: 0, y: -20, duration: 0.3, ease: "power2.in" }, 0);
-    
-    // Mekar kembali ke Fullscreen
-    tl.to(flipDummyRef.current, {
-      top: 0, left: 0,
-      width: "100vw", height: "100vh", 
-      borderRadius: 0,
-      duration: 1.1,
-      ease: "power3.inOut"
-    }, 0.1);
-    
-    // Fade in kembali konten dummy dan overlay gelap untuk seamless transition ke parent
-    tl.to('.dummy-dark-overlay', { opacity: 0.3, duration: 0.8, ease: "power2.inOut" }, 0.25);
-    tl.fromTo('.dummy-content', 
+    tl.to(contentRef.current, { opacity: 0, y: -20, duration: 0.3, ease: 'power2.in' }, 0);
+
+    tl.to(
+      clipState,
+      {
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        radius: 0,
+        duration: 1.0,
+        ease: 'power3.inOut',
+        onUpdate: () => applyDummyClip(dummy, clipState),
+      },
+      0.1
+    );
+
+    tl.to('.dummy-dark-overlay', { opacity: 0.3, duration: 0.75, ease: 'power2.inOut' }, 0.25);
+    tl.fromTo(
+      '.dummy-content',
       { opacity: 0, scale: 0.95 },
-      { opacity: 1, scale: 1, duration: 0.7, ease: "power2.out" },
+      { opacity: 1, scale: 1, duration: 0.65, ease: 'power2.out' },
       0.35
     );
 
-    tl.to(overlayRef.current, { backgroundColor: 'transparent', duration: 1.1, ease: "power3.inOut" }, 0.1);
+    tl.to(overlayRef.current, { backgroundColor: 'transparent', duration: 1.0, ease: 'power3.inOut' }, 0.1);
   };
 
   const handleCloseRef = useRef(handleClose);
@@ -310,8 +337,8 @@ const ColumnDriftOverlay = ({
   return (
     <div ref={overlayRef} className="fixed inset-0 z-50 overflow-hidden flex flex-col justify-center items-center pointer-events-auto">
       
-      {/* Elemen Dummy Fullscreen */}
-      <div ref={flipDummyRef} className="absolute overflow-hidden shadow-2xl will-change-transform transform-gpu pointer-events-none opacity-0 flex items-center justify-center">
+      {/* Elemen Dummy Fullscreen (GPU clip-path FLIP, zero layout thrash) */}
+      <div ref={flipDummyRef} className="fixed inset-0 z-50 overflow-hidden shadow-2xl pointer-events-none opacity-0 flex items-center justify-center">
         <Image src={mainImage} alt={ekskul.nama} fill className="object-cover" priority />
         <div className="dummy-dark-overlay absolute inset-0 bg-black" />
         
@@ -340,7 +367,7 @@ const ColumnDriftOverlay = ({
         </button>
       </div>
 
-      <div className="w-full max-w-7xl mx-auto h-[100vh] px-4 md:px-8 flex gap-4 md:gap-8 items-start justify-center overflow-hidden pointer-events-none">
+      <div className="w-full max-w-7xl mx-auto h-[100dvh] px-4 md:px-8 flex gap-4 md:gap-8 items-start justify-center overflow-hidden pointer-events-none">
         
         {/* Kolom 1 - Ke Atas */}
         <div className="flex-1 relative h-full">
@@ -385,6 +412,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTitleRef = useRef<HTMLDivElement>(null);
   const [activeEkskulId, setActiveEkskulId] = useState<string | null>(null);
+  const activeModalOpenRef = useRef(false);
 
   const wrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -405,16 +433,79 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
       const count = wrappers.length;
       const scrollDistance = (count - 1) * window.innerWidth;
       const span = Math.max(1, count - 1);
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      // Single timeline + CSS sticky track collapses 38 nested ScrollTriggers to 1, eliminating pin reflow and CLS
+      let snapTimer: ReturnType<typeof setTimeout> | null = null;
+      let snapUnlockTimer: ReturnType<typeof setTimeout> | null = null;
+      let isSnapping = false;
+      const clearPendingSnap = () => {
+        if (snapTimer) {
+          clearTimeout(snapTimer);
+          snapTimer = null;
+        }
+        if (snapUnlockTimer) {
+          clearTimeout(snapUnlockTimer);
+          snapUnlockTimer = null;
+        }
+        isSnapping = false;
+      };
+
+      // Single timeline + CSS sticky track collapses nested ScrollTriggers to 1, eliminating pin reflow and CLS
       const masterTl = gsap.timeline({
         scrollTrigger: {
           trigger: sectionRef.current,
           start: 'top top',
           end: 'bottom bottom',
           scrub: true,
+          onUpdate: (self) => {
+            if (reducedMotion || count <= 1 || activeModalOpenRef.current || isSnapping) return;
+            if (!self.isActive || self.progress <= 0.015 || self.progress >= 0.985) {
+              if (snapTimer) {
+                clearTimeout(snapTimer);
+                snapTimer = null;
+              }
+              return;
+            }
+            if (snapTimer) clearTimeout(snapTimer);
+            snapTimer = setTimeout(() => {
+              if (!self.isActive || activeModalOpenRef.current) return;
+              const step = 1 / (count - 1);
+              const nearestProgress = Math.round(self.progress / step) * step;
+              if (Math.abs(self.progress - nearestProgress) < 0.008) return;
+              const targetY = self.start + nearestProgress * (self.end - self.start);
+              isSnapping = true;
+              const finishSnap = () => {
+                if (snapUnlockTimer) {
+                  clearTimeout(snapUnlockTimer);
+                  snapUnlockTimer = null;
+                }
+                isSnapping = false;
+              };
+              snapUnlockTimer = setTimeout(finishSnap, 550);
+              const lenis = (
+                window as unknown as {
+                  __lenis?: {
+                    scrollTo: (target: number, opts?: { duration?: number; onComplete?: () => void }) => void;
+                  };
+                }
+              ).__lenis;
+              if (lenis) {
+                lenis.scrollTo(targetY, {
+                  duration: 0.45,
+                  onComplete: finishSnap,
+                });
+              } else {
+                window.scrollTo({ top: targetY, behavior: 'smooth' });
+              }
+            }, 220);
+          },
         },
       });
+
+      window.addEventListener('wheel', clearPendingSnap, { passive: true });
+      window.addEventListener('touchstart', clearPendingSnap, { passive: true });
+      window.addEventListener('pointerdown', clearPendingSnap, { passive: true });
+      window.addEventListener('keydown', clearPendingSnap);
 
       masterTl.to(trackRef.current, { x: -scrollDistance, ease: 'none', duration: span }, 0);
       if (bgTitleRef.current) {
@@ -447,12 +538,21 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
           masterTl.to(content, { opacity: 0, y: -50, ease: 'power2.in', duration: 0.35 }, i);
         }
       });
+
+      return () => {
+        clearPendingSnap();
+        window.removeEventListener('wheel', clearPendingSnap);
+        window.removeEventListener('touchstart', clearPendingSnap);
+        window.removeEventListener('pointerdown', clearPendingSnap);
+        window.removeEventListener('keydown', clearPendingSnap);
+      };
     });
 
     return () => mm.revert();
   }, { scope: sectionRef, dependencies: [ekskul.length] });
 
   useEffect(() => {
+    activeModalOpenRef.current = Boolean(activeEkskulId);
     const lenis = (window as unknown as { __lenis?: { stop: () => void; start: () => void } }).__lenis;
     if (activeEkskulId) {
       document.body.classList.add('overflow-hidden');
