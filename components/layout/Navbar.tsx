@@ -94,9 +94,29 @@ export const Navbar = ({
   const [isCurtainActive, setIsCurtainActive] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [hoveredNavLabel, setHoveredNavLabel] = useState<string | null>(null);
+  const [navHighlight, setNavHighlight] = useState({
+    left: 0,
+    right: 0,
+    visible: false,
+  });
   const pathname = usePathname();
   const router = useRouter();
   const isHiddenRoute = pathname?.startsWith('/admin') || pathname?.startsWith('/spmb');
+
+  const moveHighlightTo = useCallback((itemEl: HTMLElement | null, label: string) => {
+    const navEl = desktopNavRef.current;
+    if (!navEl || !itemEl) return;
+    const left = itemEl.offsetLeft;
+    const right = Math.max(0, navEl.clientWidth - (left + itemEl.offsetWidth));
+    setHoveredNavLabel(label);
+    setNavHighlight({ left, right, visible: true });
+  }, []);
+
+  const clearHighlight = useCallback(() => {
+    setHoveredNavLabel(null);
+    setNavHighlight((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+  }, []);
 
   const setScrolledAttr = useCallback((scrolled: boolean) => {
     if (!navRef.current) return;
@@ -115,8 +135,11 @@ export const Navbar = ({
   }, [isMobileMenuOpen]);
 
   useEffect(() => {
-    if (!activeDropdown) return;
-    const close = () => setActiveDropdown(null);
+    if (!activeDropdown && !hoveredNavLabel) return;
+    const close = () => {
+      setActiveDropdown(null);
+      clearHighlight();
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       const activeEl = document.activeElement;
@@ -124,6 +147,7 @@ export const Navbar = ({
         ? activeEl.closest('[data-nav-item]')?.querySelector<HTMLAnchorElement>('[data-dropdown-trigger="true"]')
         : null;
       setActiveDropdown(null);
+      clearHighlight();
       if (panelTrigger && activeEl !== panelTrigger) {
         suppressFocusOpenRef.current = true;
         panelTrigger.focus();
@@ -142,7 +166,7 @@ export const Navbar = ({
       window.removeEventListener('blur', close);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [activeDropdown]);
+  }, [activeDropdown, hoveredNavLabel, clearHighlight]);
 
   useGSAP(() => {
     if (isHiddenRoute) return;
@@ -536,6 +560,7 @@ export const Navbar = ({
   const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     setActiveDropdown(null);
+    clearHighlight();
     e.currentTarget.blur();
     if (href === '/') {
       setScrolledAttr(false);
@@ -585,18 +610,35 @@ export const Navbar = ({
           <nav 
             ref={desktopNavRef}
             aria-label="Navigasi utama"
-            onMouseLeave={() => setActiveDropdown(null)}
-            className={`pointer-events-auto flex items-center gap-1 h-[46px] px-2 rounded-full transition-[background-color,box-shadow] duration-500 ${navCapsuleClass}`}
+            onMouseLeave={() => {
+              setActiveDropdown(null);
+              clearHighlight();
+            }}
+            className={`relative pointer-events-auto flex items-center gap-1 h-[46px] px-1.5 rounded-full transition-[background-color,box-shadow] duration-500 ${navCapsuleClass}`}
           >
+            <span
+              aria-hidden="true"
+              data-nav-highlight="true"
+              style={{
+                clipPath: `inset(0px ${navHighlight.right}px 0px ${navHighlight.left}px round 9999px)`,
+              }}
+              className={`pointer-events-none absolute inset-y-1.5 inset-x-0 bg-navy shadow-[inset_0_1px_0_rgba(227,193,121,0.22)] transition-[clip-path,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                navHighlight.visible ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
             {visibleNavLinks.map((link) => {
               const hasChildren = Boolean(link.children?.length);
               const isDropdownOpen = hasChildren && activeDropdown === link.label;
+              const isHighlighted = hoveredNavLabel === link.label || isDropdownOpen;
 
               return (
                 <div
                   key={link.label}
                   data-nav-item={link.label}
-                  onMouseEnter={() => setActiveDropdown(hasChildren ? link.label : null)}
+                  onMouseEnter={(e) => {
+                    setActiveDropdown(hasChildren ? link.label : null);
+                    moveHighlightTo(e.currentTarget, link.label);
+                  }}
                   onMouseLeave={() => {
                     if (hasChildren) {
                       setActiveDropdown((prev) => (prev === link.label ? null : prev));
@@ -607,34 +649,33 @@ export const Navbar = ({
                       suppressFocusOpenRef.current = false;
                       return;
                     }
-                    if (!hasChildren) {
-                      setActiveDropdown(null);
-                      return;
-                    }
                     if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) {
-                      setActiveDropdown(link.label);
+                      moveHighlightTo(e.currentTarget, link.label);
+                      setActiveDropdown(hasChildren ? link.label : null);
+                    } else if (!hasChildren) {
+                      setActiveDropdown(null);
                     }
                   }}
                   onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    const nextTarget = e.relatedTarget as Node | null;
+                    if (!e.currentTarget.contains(nextTarget)) {
                       setActiveDropdown((prev) => (prev === link.label ? null : prev));
                     }
+                    if (!desktopNavRef.current?.contains(nextTarget)) {
+                      clearHighlight();
+                    }
                   }}
-                  className="relative group/navitem"
+                  className="relative z-10 group/navitem"
                 >
                   <a
                     href={link.href}
                     data-dropdown-trigger={hasChildren ? 'true' : undefined}
                     onClick={(e) => handleNav(e, link.href)}
-                    className="relative flex items-center px-3.5 py-2 text-sm font-heading font-semibold uppercase tracking-[0.11em] transition-colors duration-200 text-ink/80 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 rounded-full"
+                    className={`relative z-10 flex items-center px-4 py-1.5 text-sm font-heading font-semibold uppercase tracking-[0.11em] transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-navy focus-visible:outline-offset-2 rounded-full ${
+                      isHighlighted ? 'text-cream' : 'text-ink/85 hover:text-cream'
+                    }`}
                   >
                     <span className="relative z-10">{link.label}</span>
-                    <span
-                      aria-hidden="true"
-                      className={`absolute bottom-1.5 left-4 right-4 h-px bg-gold origin-left transition-transform duration-300 ease-out ${
-                        isDropdownOpen ? 'scale-x-100' : 'scale-x-0 group-hover/navitem:scale-x-100'
-                      }`}
-                    />
                   </a>
 
                   {/* Desktop Dropdown Panel (solid card surface to uphold glass dose cap) */}
@@ -653,7 +694,7 @@ export const Navbar = ({
                             key={child.label}
                             href={child.href}
                             onClick={(e) => handleNav(e, child.href)}
-                            className="px-4 py-2.5 text-sm font-heading font-semibold tracking-[0.08em] uppercase text-ink/85 hover:text-ink hover:bg-muted/70 rounded-sm transition-colors duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
+                            className="px-4 py-2.5 text-sm font-heading font-semibold tracking-[0.08em] uppercase text-ink/85 hover:bg-navy hover:text-cream focus-visible:bg-navy focus-visible:text-cream rounded-sm transition-[background-color,color] duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-navy"
                           >
                             {child.label}
                           </a>
@@ -679,7 +720,7 @@ export const Navbar = ({
             </span>
             <span
               aria-hidden="true"
-              className="absolute inset-0 bg-navy translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
+              className="absolute inset-0 bg-royale translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.19,1,0.22,1)]"
             />
           </a>
 
