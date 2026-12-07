@@ -142,3 +142,124 @@ export function getAdminNavItems(role: CmsNavRole, hasSpmbAccess = false): Admin
     ? [...PUBLISHER_CMS_ITEMS, { href: '/spmb/panitia', label: 'Portal SPMB' }]
     : [...PUBLISHER_CMS_ITEMS];
 }
+
+export type AdminNavIconKey =
+  | 'artikel'
+  | 'studio-foto'
+  | 'guru'
+  | 'prestasi'
+  | 'ekskul'
+  | 'fasilitas'
+  | 'identitas'
+  | 'konten'
+  | 'tim'
+  | 'spmb'
+  | 'profil'
+  | 'panduan';
+
+export interface AdminGroupedNavItem extends AdminNavItem {
+  icon: AdminNavIconKey;
+  description: string;
+}
+
+export interface AdminNavGroup {
+  id: string;
+  label: string;
+  items: AdminGroupedNavItem[];
+}
+
+export function getGroupedAdminNav(
+  role: CmsNavRole,
+  hasSpmbAccess = false
+): AdminNavGroup[] {
+  const isPublisher = role === 'publisher';
+
+  const groups: AdminNavGroup[] = [
+    {
+      id: 'redaksi-media',
+      label: 'Redaksi & Media',
+      items: [
+        {
+          href: '/admin/artikel',
+          label: 'Artikel',
+          icon: 'artikel',
+          description: 'Tulis berita, opini, & kabar terbaru sekolah',
+        },
+        {
+          href: '/admin/studio-foto',
+          label: 'Studio Foto',
+          icon: 'studio-foto',
+          description: 'Hapus background, edit foto, & pustaka WebP',
+        },
+      ],
+    },
+  ];
+
+  if (isPublisher) {
+    groups.push(
+      {
+        id: 'data-sekolah',
+        label: 'Data Sekolah',
+        items: [
+          { href: '/admin/guru', label: 'Pendidik', icon: 'guru', description: 'Profil guru & staf pengajar' },
+          { href: '/admin/prestasi', label: 'Prestasi', icon: 'prestasi', description: 'Catatan kejuaraan siswa' },
+          { href: '/admin/ekskul', label: 'Ekskul', icon: 'ekskul', description: 'Program minat & galeri kegiatan' },
+          { href: '/admin/fasilitas', label: 'Fasilitas', icon: 'fasilitas', description: 'Ruang belajar & sarana sekolah' },
+        ],
+      },
+      {
+        id: 'tampilan-website',
+        label: 'Tampilan Website',
+        items: [
+          { href: '/admin/identitas', label: 'Identitas', icon: 'identitas', description: 'Logo, foto Hero & 4 pilar motto' },
+          { href: '/admin/konten', label: 'Konten', icon: 'konten', description: 'Visi-misi, kurikulum & footer' },
+        ],
+      }
+    );
+  }
+
+  const accessItems: AdminGroupedNavItem[] = [];
+  if (isPublisher) {
+    accessItems.push({
+      href: '/admin/tim',
+      label: 'Tim & Akun',
+      icon: 'tim',
+      description: 'Kelola akun operator & peran CMS',
+    });
+    if (hasSpmbAccess) {
+      accessItems.push({
+        href: '/spmb/panitia',
+        label: 'Portal SPMB',
+        icon: 'spmb',
+        description: 'Panel panitia penerimaan siswa baru',
+      });
+    }
+  }
+  accessItems.push(
+    { href: '/admin/profil', label: 'Profil Saya', icon: 'profil', description: 'Nama pena & ganti kata sandi' },
+    { href: '/admin/panduan', label: 'Panduan', icon: 'panduan', description: 'Petunjuk operasional CMS' }
+  );
+
+  groups.push({ id: 'pengaturan-akses', label: 'Pengaturan & Akses', items: accessItems });
+  return groups;
+}
+
+export function resolveAdminPageMeta(pathname: string): {
+  title: string;
+  groupLabel: string;
+  description: string;
+} {
+  const groups = getGroupedAdminNav('publisher', true);
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
+        return { title: item.label, groupLabel: group.label, description: item.description };
+      }
+    }
+  }
+  return {
+    title: 'Studio CMS',
+    groupLabel: 'Portal Admin',
+    description: 'Pengelolaan konten resmi sekolah',
+  };
+}
