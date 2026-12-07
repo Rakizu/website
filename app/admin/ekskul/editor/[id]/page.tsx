@@ -3,6 +3,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
+import { FolderOpen, Scissors } from 'lucide-react';
+import { convertRawFileToWebP } from '@/lib/studio/io/webp-exporter';
+import { CmsPhotoUploadField } from '@/components/admin/photo-studio/CmsPhotoUploadField';
+import { PhotoStudioModal } from '@/components/admin/photo-studio/PhotoStudioModal';
+import { CmsMediaPickerModal } from '@/components/admin/photo-studio/CmsMediaPickerModal';
 
 export default function AdminEkskulEditor() {
   const router = useRouter();
@@ -12,6 +17,8 @@ export default function AdminEkskulEditor() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [editingGalleryUrl, setEditingGalleryUrl] = useState<string | null>(null);
+  const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
   const [formData, setFormData] = useState({
     nama: '',
     kategori: 'Non-Akademik',
@@ -21,7 +28,6 @@ export default function AdminEkskulEditor() {
   });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const mainFileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchEkskul = useCallback(async () => {
     setIsLoading(true);
@@ -84,10 +90,12 @@ export default function AdminEkskulEditor() {
       const newUrls: string[] = [];
 
       for (const file of files) {
+        const slug = formData.nama || id || 'ekskul';
+        const webpFile = await convertRawFileToWebP(file, 'ekskul', slug);
         const data = new FormData();
-        data.append('file', file);
+        data.append('file', webpFile);
         data.append('domain', 'ekskul');
-        data.append('entitySlug', formData.nama || id || 'ekskul');
+        data.append('entitySlug', slug);
 
         const res = await fetch('/api/upload', {
           method: 'POST',
@@ -120,41 +128,6 @@ export default function AdminEkskulEditor() {
     } finally {
       setIsLoading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleMainFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-    setIsLoading(true);
-    setUploadError(null);
-    try {
-      const file = e.target.files[0];
-      const data = new FormData();
-      data.append('file', file);
-      data.append('domain', 'ekskul');
-      data.append('entitySlug', formData.nama || id || 'ekskul');
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: data,
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json.url) {
-        setFormData(prev => ({
-          ...prev,
-          mainImage: json.url,
-          galleryImages: prev.galleryImages.includes(json.url)
-            ? prev.galleryImages
-            : [json.url, ...prev.galleryImages],
-        }));
-      } else {
-        setUploadError(json?.message || 'Gagal mengunggah foto sampul.');
-      }
-    } catch {
-      setUploadError('Gagal mengunggah foto sampul.');
-    } finally {
-      setIsLoading(false);
-      if (mainFileInputRef.current) mainFileInputRef.current.value = '';
     }
   };
 
@@ -267,13 +240,24 @@ export default function AdminEkskulEditor() {
                 </h2>
                 <p className="text-xs font-medium text-slate-500 mt-1">Unggah beberapa foto sekaligus. Pilih 1 (bintang) sebagai sampul.</p>
               </div>
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-bold rounded-full hover:bg-slate-200 transition-colors flex items-center gap-2"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Upload Foto
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGalleryPickerOpen(true)}
+                  className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold rounded-full hover:bg-slate-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-[#8C6419]" />
+                  <span>Dari Pustaka</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-bold rounded-full hover:bg-slate-200 transition-colors flex items-center gap-2 cursor-pointer"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  Upload Foto
+                </button>
+              </div>
               <input 
                 type="file" multiple accept="image/*" className="hidden"
                 ref={fileInputRef} onChange={handleFileUpload}
@@ -286,45 +270,30 @@ export default function AdminEkskulEditor() {
               </div>
             )}
 
-            <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-800">Foto Sampul Utama</h3>
-                  <p className="text-xs text-slate-500">Ditampilkan pada kartu utama di halaman beranda.</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => mainFileInputRef.current?.click()}
-                    className="min-h-[40px] px-4 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  >
-                    {formData.mainImage ? 'Ganti Sampul' : 'Upload Sampul'}
-                  </button>
-                  {formData.mainImage && (
-                    <button
-                      type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, mainImage: '' }))}
-                      className="min-h-[40px] px-3 py-1.5 rounded-full bg-white border border-red-200 text-xs font-bold text-red-700 hover:bg-red-50 cursor-pointer"
-                    >
-                      Hapus Sampul
-                    </button>
-                  )}
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  ref={mainFileInputRef}
-                  onChange={handleMainFileUpload}
+            <div className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">Foto Sampul Utama</h3>
+                <p className="text-xs text-slate-500">Ditampilkan pada kartu utama di halaman beranda.</p>
+              </div>
+              <div className="max-w-sm">
+                <CmsPhotoUploadField
+                  value={formData.mainImage}
+                  onChange={(url) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      mainImage: url,
+                      galleryImages:
+                        url && !prev.galleryImages.includes(url)
+                          ? [url, ...prev.galleryImages]
+                          : prev.galleryImages,
+                    }))
+                  }
+                  domain="ekskul"
+                  entitySlug={formData.nama || id || 'ekskul'}
+                  aspectClass="aspect-video"
+                  emptyLabel="Pilih atau Edit Sampul Ekskul"
                 />
               </div>
-              {formData.mainImage ? (
-                <div className="relative h-44 w-full sm:w-80 rounded-xl overflow-hidden border border-slate-200 bg-white">
-                  <Image src={formData.mainImage} alt={formData.nama || 'Sampul ekskul'} fill className="object-cover" />
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500">Belum ada foto sampul yang dipilih.</p>
-              )}
             </div>
 
             {formData.galleryImages.length === 0 ? (
@@ -348,19 +317,29 @@ export default function AdminEkskulEditor() {
                       <Image src={url} alt={`Gallery ${i}`} fill className="object-cover" />
                       
                       {/* Overlay Controls */}
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                      <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 p-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingGalleryUrl(url)}
+                          className="px-3 py-1.5 bg-[#1B45B4] text-white text-[11px] font-bold rounded-full hover:bg-[#1C429E] transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
+                        >
+                          <Scissors className="w-3 h-3" />
+                          <span>Edit Studio</span>
+                        </button>
                         {!isMain && (
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => setAsMain(url)}
-                            className="px-3 py-1.5 bg-white/90 text-slate-800 text-[11px] font-bold rounded-full hover:bg-amber-400 hover:text-amber-900 transition-colors shadow-sm flex items-center gap-1"
+                            className="px-3 py-1.5 bg-white/90 text-slate-800 text-[11px] font-bold rounded-full hover:bg-amber-400 hover:text-amber-900 transition-colors shadow-sm flex items-center gap-1 cursor-pointer"
                           >
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                             Jadikan Sampul
                           </button>
                         )}
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => removeImage(url)}
-                          className="w-8 h-8 bg-white/90 text-red-500 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors shadow-sm"
+                          className="w-8 h-8 bg-white/90 text-red-500 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors shadow-sm cursor-pointer"
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         </button>
@@ -389,6 +368,37 @@ export default function AdminEkskulEditor() {
           </div>
         </div>
       </div>
+
+      <PhotoStudioModal
+        isOpen={Boolean(editingGalleryUrl)}
+        source={editingGalleryUrl}
+        domain="ekskul"
+        entitySlug={formData.nama || id || 'ekskul'}
+        onClose={() => setEditingGalleryUrl(null)}
+        onSave={(newUrl) => {
+          const prevUrl = editingGalleryUrl;
+          setFormData((prev) => ({
+            ...prev,
+            mainImage: prev.mainImage === prevUrl ? newUrl : prev.mainImage,
+            galleryImages: prev.galleryImages.map((item) => (item === prevUrl ? newUrl : item)),
+          }));
+        }}
+      />
+
+      <CmsMediaPickerModal
+        isOpen={galleryPickerOpen}
+        defaultDomain="ekskul"
+        onClose={() => setGalleryPickerOpen(false)}
+        onSelect={(asset) =>
+          setFormData((prev) => ({
+            ...prev,
+            mainImage: prev.mainImage || asset.optimizedUrl,
+            galleryImages: prev.galleryImages.includes(asset.optimizedUrl)
+              ? prev.galleryImages
+              : [...prev.galleryImages, asset.optimizedUrl],
+          }))
+        }
+      />
     </div>
   );
 }

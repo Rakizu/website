@@ -1,16 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { CmsPhotoUploadField } from '@/components/admin/photo-studio/CmsPhotoUploadField';
 import type {
   IdentitasPayload,
   PillarId,
   SekolahIdentitas,
   TargetLulusanCmsItem,
 } from '@/lib/validators/identitas';
-
-type UploadTarget = 'heroImage' | 'logo' | PillarId;
 
 type BannerState = {
   type: 'success' | 'error';
@@ -22,9 +20,6 @@ interface IdentitasStudioClientProps {
   userRole: 'publisher' | 'writer';
 }
 
-const ALLOWED_CLIENT_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-
 export function IdentitasStudioClient({
   initialData,
   userRole,
@@ -35,7 +30,6 @@ export function IdentitasStudioClient({
     JSON.stringify(initialData)
   );
   const [isSaving, setIsSaving] = useState(false);
-  const [activeUpload, setActiveUpload] = useState<UploadTarget | null>(null);
   const [banner, setBanner] = useState<BannerState>(null);
 
   const isPublisher = userRole === 'publisher';
@@ -67,75 +61,6 @@ export function IdentitasStudioClient({
         item.id === pillarId ? { ...item, [key]: value } : item
       ),
     }));
-  };
-
-  const handleUploadImage = async (
-    target: UploadTarget,
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !isPublisher) return;
-
-    if (!ALLOWED_CLIENT_TYPES.has(file.type)) {
-      setBanner({
-        type: 'error',
-        message: 'Format berkas harus berupa gambar PNG, JPG, atau WebP.',
-      });
-      return;
-    }
-
-    if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
-      setBanner({
-        type: 'error',
-        message: 'Ukuran gambar maksimal 5 MB.',
-      });
-      return;
-    }
-
-    setBanner(null);
-    setActiveUpload(target);
-
-    try {
-      const slotName =
-        target === 'heroImage' ? 'hero' : target === 'logo' ? 'logo' : `pilar-${target}`;
-      const body = new FormData();
-      body.append('file', file);
-      body.append('domain', 'identitas');
-      body.append('slot', slotName);
-      body.append('entitySlug', slotName);
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body,
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success || !json.url) {
-        throw new Error(json.message || 'Gagal mengunggah gambar ke CMS.');
-      }
-
-      if (target === 'heroImage') {
-        updateSekolahField('heroImage', json.url);
-      } else if (target === 'logo') {
-        updateSekolahField('logo', json.url);
-      } else {
-        updatePillarField(target, 'image', json.url);
-      }
-
-      setBanner({
-        type: 'success',
-        message:
-          'Gambar berhasil diunggah ke penyimpanan CMS. Klik Simpan Perubahan untuk menerbitkan.',
-      });
-    } catch (error) {
-      setBanner({
-        type: 'error',
-        message: error instanceof Error ? error.message : 'Gagal mengunggah gambar.',
-      });
-    } finally {
-      setActiveUpload(null);
-    }
   };
 
   const handleSave = async () => {
@@ -197,7 +122,7 @@ export function IdentitasStudioClient({
             <button
               type="button"
               onClick={handleSave}
-              disabled={!isPublisher || isSaving || activeUpload !== null}
+              disabled={!isPublisher || isSaving}
               className="min-h-[44px] px-6 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-full hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
             >
               {isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}
@@ -414,45 +339,20 @@ export function IdentitasStudioClient({
           <div className="bg-white rounded-[24px] border border-slate-200 p-6 shadow-sm space-y-6">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Foto Utama Halaman Hero</h2>
-              <p className="text-xs font-medium text-slate-600 mt-1">
-                Format PNG, JPG, atau WebP maksimal 5 MB. Tersimpan di CMS uploads.
+              <p className="text-xs font-medium text-slate-600 mt-1 mb-4">
+                Otomatis distandarisasi ke WebP ringan. Gunakan Studio untuk Auto-Enhance atau potong 16:9.
               </p>
 
-              <div className="mt-4 relative w-full aspect-[16/10] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                <Image
-                  src={formData.sekolah.heroImage}
-                  alt={formData.sekolah.heroAlt}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 360px"
-                  className="object-cover"
-                />
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="text-xs font-mono text-slate-600 truncate">
-                  {formData.sekolah.heroImage}
-                </span>
-                <div className="shrink-0">
-                  <input
-                    id="upload-hero-image"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    disabled={!isPublisher || activeUpload !== null}
-                    onChange={(e) => handleUploadImage('heroImage', e)}
-                    className="peer sr-only"
-                  />
-                  <label
-                    htmlFor="upload-hero-image"
-                    className={`min-h-[44px] inline-flex items-center px-4 rounded-full border border-slate-500 bg-white text-xs font-bold text-slate-800 hover:bg-slate-50 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 peer-focus-visible:outline-offset-2 transition-colors ${
-                      !isPublisher || activeUpload !== null
-                        ? 'opacity-50 pointer-events-none'
-                        : 'cursor-pointer'
-                    }`}
-                  >
-                    {activeUpload === 'heroImage' ? 'Mengunggah...' : 'Ganti Foto Hero'}
-                  </label>
-                </div>
-              </div>
+              <CmsPhotoUploadField
+                value={formData.sekolah.heroImage}
+                onChange={(url) => updateSekolahField('heroImage', url)}
+                domain="identitas"
+                slot="hero"
+                entitySlug="hero"
+                aspectClass="aspect-[16/10]"
+                disabled={!isPublisher}
+                emptyLabel="Pilih atau Edit Foto Hero"
+              />
 
               <div className="mt-4">
                 <label
@@ -472,42 +372,19 @@ export function IdentitasStudioClient({
               </div>
             </div>
 
-            <div className="pt-5 border-t border-slate-200">
+            <div className="pt-5 border-t border-slate-200 space-y-3">
               <h3 className="text-sm font-bold text-slate-900">Logo Sekolah (Gate &amp; Navbar)</h3>
-              <div className="mt-3 flex items-center gap-4">
-                <div className="relative w-20 h-20 rounded-2xl border border-slate-200 bg-slate-50 shrink-0 overflow-hidden">
-                  <Image
-                    src={formData.sekolah.logo}
-                    alt={`Logo ${formData.sekolah.nama}`}
-                    fill
-                    sizes="80px"
-                    className="object-contain p-2"
-                  />
-                </div>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <p className="text-xs font-mono text-slate-600 truncate">
-                    {formData.sekolah.logo}
-                  </p>
-                  <input
-                    id="upload-logo-image"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    disabled={!isPublisher || activeUpload !== null}
-                    onChange={(e) => handleUploadImage('logo', e)}
-                    className="peer sr-only"
-                  />
-                  <label
-                    htmlFor="upload-logo-image"
-                    className={`inline-flex items-center min-h-[44px] px-4 rounded-full border border-slate-500 bg-white text-xs font-bold text-slate-800 hover:bg-slate-50 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 peer-focus-visible:outline-offset-2 transition-colors ${
-                      !isPublisher || activeUpload !== null
-                        ? 'opacity-50 pointer-events-none'
-                        : 'cursor-pointer'
-                    }`}
-                  >
-                    {activeUpload === 'logo' ? 'Mengunggah...' : 'Ganti Logo'}
-                  </label>
-                </div>
-              </div>
+              <CmsPhotoUploadField
+                value={formData.sekolah.logo}
+                onChange={(url) => updateSekolahField('logo', url)}
+                domain="identitas"
+                slot="logo"
+                entitySlug="logo"
+                aspectClass="aspect-[16/7]"
+                disabled={!isPublisher}
+                containPreview
+                emptyLabel="Pilih atau Edit Logo Transparan"
+              />
             </div>
           </div>
         </section>
@@ -526,7 +403,6 @@ export function IdentitasStudioClient({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {formData.targetLulusan.map((pillar) => {
-              const uploadInputId = `upload-pillar-${pillar.id}`;
               return (
                 <article
                   key={pillar.id}
@@ -542,35 +418,18 @@ export function IdentitasStudioClient({
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-5 items-start">
-                    <div className="w-full sm:w-[144px] shrink-0 flex flex-col gap-2.5">
-                      <div className="relative w-full h-[184px] rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden">
-                        <Image
-                          src={pillar.image}
-                          alt={pillar.alt}
-                          fill
-                          sizes="144px"
-                          className="object-contain object-bottom p-2"
-                        />
-                      </div>
-
-                      <input
-                        id={uploadInputId}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        disabled={!isPublisher || activeUpload !== null}
-                        onChange={(e) => handleUploadImage(pillar.id, e)}
-                        className="peer sr-only"
+                    <div className="w-full sm:w-[200px] shrink-0">
+                      <CmsPhotoUploadField
+                        value={pillar.image}
+                        onChange={(url) => updatePillarField(pillar.id, 'image', url)}
+                        domain="identitas"
+                        slot={`pilar-${pillar.id}`}
+                        entitySlug={`pilar-${pillar.id}`}
+                        aspectClass="aspect-[3/4]"
+                        disabled={!isPublisher}
+                        containPreview
+                        emptyLabel={`Pilih Foto ${pillar.judul}`}
                       />
-                      <label
-                        htmlFor={uploadInputId}
-                        className={`w-full min-h-[44px] inline-flex items-center justify-center px-3 rounded-full border border-slate-500 bg-white text-xs font-bold text-slate-800 hover:bg-slate-50 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600 peer-focus-visible:outline-offset-2 transition-colors ${
-                          !isPublisher || activeUpload !== null
-                            ? 'opacity-50 pointer-events-none'
-                            : 'cursor-pointer'
-                        }`}
-                      >
-                        {activeUpload === pillar.id ? 'Mengunggah...' : 'Ganti Foto'}
-                      </label>
                     </div>
 
                     <div className="w-full flex-1 space-y-4">

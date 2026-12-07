@@ -4,11 +4,14 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { use } from 'react';
 import { ImageEditorModal } from '@/components/admin/ImageEditorModal';
+import { CmsMediaPickerModal } from '@/components/admin/photo-studio/CmsMediaPickerModal';
 import { RichToolbar } from '@/components/admin/RichToolbar';
 import { ArticleLivePreview } from '@/components/admin/ArticleLivePreview';
 import { SeoSocialPreviewModal } from '@/components/admin/SeoSocialPreviewModal';
-import { 
-  Sparkles, 
+import { convertRawFileToWebP } from '@/lib/studio/io/webp-exporter';
+import {
+  Scissors,
+  FolderOpen,
   Crop, 
   PenTool, 
   Columns, 
@@ -52,6 +55,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
   const [isUploading, setIsUploading] = useState(false);
   const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
   const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
+  const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [isSeoModalOpen, setIsSeoModalOpen] = useState(false);
   const [isZenMode, setIsZenMode] = useState(false);
   const [tagInput, setTagInput] = useState('');
@@ -371,12 +375,14 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
     }
 
     setIsUploading(true);
-    const data = new FormData();
-    data.append('file', file);
-    data.append('domain', 'artikel-cover');
-    data.append('entitySlug', formData.judul || id || 'artikel');
-
     try {
+      const slug = formData.judul || id || 'artikel';
+      const standardizedFile = await convertRawFileToWebP(file, 'artikel-cover', slug);
+      const data = new FormData();
+      data.append('file', standardizedFile);
+      data.append('domain', 'artikel-cover');
+      data.append('entitySlug', slug);
+
       const res = await fetch('/api/upload', {
         method: 'POST',
         body: data,
@@ -987,10 +993,20 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
                 
                 <button
                   type="button"
+                  onClick={() => setIsMediaPickerOpen(true)}
+                  disabled={isUploading}
+                  className="flex-shrink-0 flex items-center justify-center w-[30px] h-[30px] rounded-full bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 transition-colors shadow-sm disabled:opacity-50"
+                  title="Pilih dari Pustaka Studio Foto"
+                  aria-label="Pilih dari Pustaka Studio Foto"
+                >
+                  <FolderOpen size={13} />
+                </button>
+                <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
                   className="flex-shrink-0 flex items-center justify-center w-[30px] h-[30px] rounded-full bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-sm disabled:opacity-50"
-                  title="Unggah dari perangkat"
+                  title="Unggah & kompres otomatis ke WebP"
                 >
                   {isUploading ? (
                     <svg className="animate-spin w-3.5 h-3.5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
@@ -1017,7 +1033,7 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
                         onClick={() => setIsImageEditorOpen(true)}
                         className="px-3.5 py-2 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow-lg hover:bg-slate-50 transition-all flex items-center gap-1.5 hover:scale-105 active:scale-95"
                       >
-                        <Sparkles size={13} className="text-amber-500" />
+                        <Scissors size={13} className="text-[#1B45B4]" />
                         <span>Buka Studio Gambar</span>
                       </button>
                     </div>
@@ -1086,6 +1102,13 @@ export default function ArticleEditor({ params }: { params: Promise<{ id: string
         uploadSlug={formData.judul || id}
         onClose={() => setIsImageEditorOpen(false)}
         onSave={(newImageUrl) => setFormData(prev => ({ ...prev, image: newImageUrl }))}
+      />
+
+      <CmsMediaPickerModal
+        isOpen={isMediaPickerOpen}
+        defaultDomain="artikel-cover"
+        onClose={() => setIsMediaPickerOpen(false)}
+        onSelect={(asset) => setFormData(prev => ({ ...prev, image: asset.optimizedUrl }))}
       />
 
       {/* SEO & Social Share Previewer Modal */}

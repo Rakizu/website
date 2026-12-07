@@ -127,6 +127,7 @@ export async function proxy(request: NextRequest) {
       cmsRole === 'writer' &&
       !effectivePath.startsWith('/admin/login') &&
       !effectivePath.startsWith('/admin/artikel') &&
+      !effectivePath.startsWith('/admin/studio-foto') &&
       !effectivePath.startsWith('/admin/profil') &&
       !effectivePath.startsWith('/admin/panduan')
     ) {

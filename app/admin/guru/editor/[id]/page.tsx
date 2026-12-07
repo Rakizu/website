@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import Image from 'next/image';
+import { CmsPhotoUploadField } from '@/components/admin/photo-studio/CmsPhotoUploadField';
 
 export default function AdminGuruEditor() {
   const router = useRouter();
@@ -17,8 +17,6 @@ export default function AdminGuruEditor() {
     quote: '',
     image: ''
   });
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchGuru = useCallback(async () => {
     setIsLoading(true);
@@ -69,41 +67,6 @@ export default function AdminGuruEditor() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-    setIsLoading(true);
-    
-    try {
-      const file = e.target.files[0];
-      const data = new FormData();
-      data.append('file', file);
-      data.append('domain', 'guru');
-      data.append('entitySlug', formData.nama || id || 'pendidik');
-      
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: data,
-      });
-      
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json.url) {
-        setFormData(prev => ({ ...prev, image: json.url }));
-      } else {
-        alert(json?.message || 'Gagal mengunggah foto');
-      }
-    } catch (error) {
-      console.error(error);
-      alert('Gagal mengunggah foto');
-    } finally {
-      setIsLoading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const removeImage = () => {
-    setFormData(prev => ({ ...prev, image: '' }));
   };
 
   return (
@@ -187,43 +150,15 @@ export default function AdminGuruEditor() {
               Foto Pendidik
             </h2>
             <p className="text-xs font-medium text-slate-500 mb-6">Unggah foto beresolusi tinggi dengan rasio potrait (3:4).</p>
-            
-            <input 
-              type="file" accept="image/*" className="hidden"
-              ref={fileInputRef} onChange={handleFileUpload}
-            />
 
-            {formData.image === '' ? (
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full flex-1 min-h-[350px] border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 bg-slate-50/50 hover:bg-slate-50 hover:border-blue-400 transition-colors cursor-pointer group"
-              >
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-100 mb-4 group-hover:scale-110 transition-transform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                </div>
-                <p className="text-sm font-bold text-slate-600">Klik untuk memilih foto</p>
-              </div>
-            ) : (
-              <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden border-2 border-slate-200 group">
-                <Image src={formData.image} alt="Foto Pendidik" fill className="object-cover" />
-                
-                {/* Overlay Controls */}
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-3">
-                  <button 
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-4 py-2 bg-white/90 text-slate-800 text-xs font-bold rounded-full hover:bg-white transition-colors shadow-sm"
-                  >
-                    Ganti Foto
-                  </button>
-                  <button 
-                    onClick={removeImage}
-                    className="px-4 py-2 bg-red-500/90 text-white text-xs font-bold rounded-full hover:bg-red-500 transition-colors shadow-sm"
-                  >
-                    Hapus Foto
-                  </button>
-                </div>
-              </div>
-            )}
+            <CmsPhotoUploadField
+              value={formData.image}
+              onChange={(url) => setFormData((prev) => ({ ...prev, image: url }))}
+              domain="guru"
+              entitySlug={formData.nama || id || 'pendidik'}
+              aspectClass="aspect-[3/4]"
+              emptyLabel="Pilih atau Edit Foto Pendidik"
+            />
           </div>
         </div>
       </div>

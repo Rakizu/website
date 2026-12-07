@@ -20,8 +20,11 @@ import {
   FileText,
   AlignLeft,
   AlignCenter,
-  AlignRight
+  AlignRight,
+  FolderOpen
 } from 'lucide-react';
+import { PhotoStudioModal } from '@/components/admin/photo-studio/PhotoStudioModal';
+import { CmsMediaPickerModal } from '@/components/admin/photo-studio/CmsMediaPickerModal';
 
 interface RichToolbarProps {
   content: string;
@@ -44,7 +47,18 @@ export function RichToolbar({
   articleSlug = 'artikel',
 }: RichToolbarProps) {
   const inlineFileInputRef = useRef<HTMLInputElement>(null);
-  const [isUploadingInline, setIsUploadingInline] = useState(false);
+  const [studioInlineFile, setStudioInlineFile] = useState<File | null>(null);
+  const [pickerInlineOpen, setPickerInlineOpen] = useState(false);
+
+  const insertInlineImageToArticle = (url: string, altText: string) => {
+    const cleanAlt = altText || 'Dokumentasi artikel';
+    if (isVisualMode) {
+      const imgSnippet = `<figure class="my-6 block"><img src="${url}" alt="${cleanAlt}" class="w-full rounded-2xl shadow-md max-h-[480px] object-cover" /><figcaption class="text-center text-xs text-slate-500 italic mt-2">Keterangan foto: ${cleanAlt}</figcaption></figure><p><br></p>`;
+      insertHtmlSnippet(imgSnippet);
+    } else {
+      applyMarkdownFormatting(`\n\n![${cleanAlt}](${url})\n*Keterangan gambar...*\n\n`);
+    }
+  };
 
   // 1. WYSIWYG Visual Command Execution
   const executeVisualCommand = (command: string, value: string | undefined = undefined) => {
@@ -96,9 +110,10 @@ export function RichToolbar({
     }, 10);
   };
 
-  // 3. Inline Image Upload Handler
-  const handleInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // 3. Inline Image Picker -> Open Studio Modal before inserting
+  const handleInlineImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (inlineFileInputRef.current) inlineFileInputRef.current.value = '';
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
@@ -106,36 +121,7 @@ export function RichToolbar({
       return;
     }
 
-    setIsUploadingInline(true);
-    const data = new FormData();
-    data.append('file', file);
-    data.append('domain', 'artikel-inline');
-    data.append('entitySlug', articleSlug || file.name.replace(/\.[^.]+$/, ''));
-
-    try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: data,
-      });
-      const json = await res.json();
-
-      if (json.success && json.url) {
-        if (isVisualMode) {
-          const imgSnippet = `<figure class="my-6 block"><img src="${json.url}" alt="${file.name.split('.')[0]}" class="w-full rounded-2xl shadow-md max-h-[480px] object-cover" /><figcaption class="text-center text-xs text-slate-500 italic mt-2">Keterangan foto: ${file.name.split('.')[0]}</figcaption></figure><p><br></p>`;
-          insertHtmlSnippet(imgSnippet);
-        } else {
-          applyMarkdownFormatting(`\n\n![${file.name.split('.')[0]}](${json.url})\n*Keterangan gambar...*\n\n`);
-        }
-      } else {
-        alert('Gagal mengunggah gambar inline: ' + json.message);
-      }
-    } catch (error) {
-      console.error(error);
-      alert('Terjadi kesalahan saat mengunggah.');
-    } finally {
-      setIsUploadingInline(false);
-      if (inlineFileInputRef.current) inlineFileInputRef.current.value = '';
-    }
+    setStudioInlineFile(file);
   };
 
   // Clean Telemetry: Calculate plain text words and reading time without HTML tags
@@ -347,25 +333,27 @@ export function RichToolbar({
         </div>
 
         {/* Sisipkan Foto Inline */}
-        <button
-          type="button"
-          disabled={isUploadingInline}
-          onClick={() => inlineFileInputRef.current?.click()}
-          className="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center gap-1.5 text-xs font-bold shadow-2xs cursor-pointer disabled:opacity-50"
-          title="Unggah dan sisipkan foto ke artikel"
-        >
-          {isUploadingInline ? (
-            <>
-              <svg className="animate-spin h-3.5 w-3.5 text-amber-400" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
-              <span>Mengunggah...</span>
-            </>
-          ) : (
-            <>
-              <ImagePlus size={14} className="text-amber-400" />
-              <span>Sisipkan Foto</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => inlineFileInputRef.current?.click()}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center gap-1.5 text-xs font-bold shadow-2xs cursor-pointer"
+            title="Pilih foto lalu edit di Studio Foto sebelum disisipkan"
+          >
+            <ImagePlus size={14} className="text-amber-400" />
+            <span>Sisipkan Foto</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPickerInlineOpen(true)}
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition-all flex items-center gap-1 text-xs font-bold cursor-pointer"
+            title="Pilih foto inline dari Pustaka Studio Foto"
+          >
+            <FolderOpen size={13} className="text-[#8C6419]" />
+            <span className="hidden sm:inline">Pustaka</span>
+          </button>
+        </div>
 
         <input 
           type="file" 
@@ -373,6 +361,30 @@ export function RichToolbar({
           ref={inlineFileInputRef} 
           onChange={handleInlineImageUpload}
           className="hidden" 
+        />
+
+        <PhotoStudioModal
+          isOpen={Boolean(studioInlineFile)}
+          source={studioInlineFile}
+          domain="artikel-inline"
+          entitySlug={articleSlug || 'artikel-inline'}
+          onClose={() => setStudioInlineFile(null)}
+          onSave={(url) => {
+            const alt = studioInlineFile?.name.replace(/\.[^.]+$/, '') || 'Dokumentasi';
+            insertInlineImageToArticle(url, alt);
+          }}
+        />
+
+        <CmsMediaPickerModal
+          isOpen={pickerInlineOpen}
+          defaultDomain="artikel-inline"
+          onClose={() => setPickerInlineOpen(false)}
+          onSelect={(asset) =>
+            insertInlineImageToArticle(
+              asset.optimizedUrl,
+              asset.entitySlug || 'Dokumentasi artikel'
+            )
+          }
         />
       </div>
 

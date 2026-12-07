@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import Image from 'next/image';
+import { CmsPhotoUploadField } from '@/components/admin/photo-studio/CmsPhotoUploadField';
 
 export default function AdminPrestasiEditor() {
   const router = useRouter();
@@ -19,8 +19,6 @@ export default function AdminPrestasiEditor() {
     kutipan: '',
     image: ''
   });
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchPrestasi = useCallback(async () => {
     try {
@@ -70,42 +68,6 @@ export default function AdminPrestasiEditor() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-    setIsLoading(true);
-    
-    try {
-      const file = e.target.files[0];
-      const data = new FormData();
-      data.append('file', file);
-      data.append('domain', 'prestasi');
-      data.append('entitySlug', formData.judul || formData.nama || id || 'prestasi');
-      if (/^\d{4}$/.test(formData.tahun || '')) data.append('year', formData.tahun);
-      
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: data,
-      });
-      
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json.url) {
-        setFormData({ ...formData, image: json.url });
-      } else {
-        alert(json?.message || 'Gagal mengunggah gambar');
-      }
-    } catch (error) {
-      console.error(error);
-      alert('Gagal mengunggah gambar');
-    } finally {
-      setIsLoading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const removeImage = () => {
-    setFormData({ ...formData, image: '' });
   };
 
   return (
@@ -214,37 +176,16 @@ export default function AdminPrestasiEditor() {
               <svg className="text-slate-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
               Foto Siswa
             </h2>
-            
-            <input 
-              type="file" accept="image/*" className="hidden"
-              ref={fileInputRef} onChange={handleFileUpload}
-            />
 
-            {!formData.image ? (
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full aspect-[3/4] border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 bg-slate-50/50 hover:bg-slate-50 hover:border-blue-400 transition-colors cursor-pointer group"
-              >
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-100 mb-4 group-hover:scale-110 transition-transform">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                </div>
-                <p className="text-sm font-bold text-slate-600">Unggah Foto Siswa</p>
-                <p className="text-xs font-medium mt-1">Rekomendasi rasio 3:4</p>
-              </div>
-            ) : (
-              <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden border-2 border-slate-200 group">
-                <Image src={formData.image} alt="Preview" fill className="object-cover" />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                  <button 
-                    onClick={removeImage}
-                    className="w-10 h-10 bg-white/90 text-red-500 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors shadow-sm"
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                  </button>
-                  <span className="text-white text-xs font-bold mt-2 tracking-wider uppercase">Hapus Foto</span>
-                </div>
-              </div>
-            )}
+            <CmsPhotoUploadField
+              value={formData.image}
+              onChange={(url) => setFormData((prev) => ({ ...prev, image: url }))}
+              domain="prestasi"
+              entitySlug={formData.judul || formData.nama || id || 'prestasi'}
+              year={formData.tahun}
+              aspectClass="aspect-[3/4]"
+              emptyLabel="Unggah Foto Siswa / Prestasi"
+            />
           </div>
         </div>
       </div>

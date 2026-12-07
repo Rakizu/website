@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { CmsPhotoUploadField } from '@/components/admin/photo-studio/CmsPhotoUploadField';
 import type {
   FooterConfigCms,
   KontenPayload,
@@ -23,15 +23,11 @@ type BannerState = {
   message: string;
 } | null;
 
-const ALLOWED_CLIENT_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-
 export function KontenStudioClient({ initialData, userRole }: KontenStudioClientProps) {
   const router = useRouter();
   const [formData, setFormData] = useState<KontenPayload>(initialData);
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(initialData));
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [banner, setBanner] = useState<BannerState>(null);
 
   const isPublisher = userRole === 'publisher';
@@ -163,52 +159,6 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
     }));
   };
 
-  const handleVisiImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !isPublisher) return;
-
-    if (!ALLOWED_CLIENT_TYPES.has(file.type)) {
-      setBanner({
-        type: 'error',
-        message: 'Format berkas harus berupa gambar PNG, JPG, atau WebP.',
-      });
-      return;
-    }
-
-    if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
-      setBanner({ type: 'error', message: 'Ukuran gambar maksimal 5 MB.' });
-      return;
-    }
-
-    setBanner(null);
-    setIsUploading(true);
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('domain', 'konten');
-      body.append('slot', 'visimisi');
-      body.append('entitySlug', 'visimisi');
-      const res = await fetch('/api/upload', { method: 'POST', body });
-      const json = await res.json();
-      if (!res.ok || !json.success || !json.url) {
-        throw new Error(json.message || 'Gagal mengunggah gambar.');
-      }
-      updateVisiField('image', json.url);
-      setBanner({
-        type: 'success',
-        message: 'Foto Visi & Misi berhasil diunggah. Klik Simpan Perubahan untuk menerbitkan.',
-      });
-    } catch (error) {
-      setBanner({
-        type: 'error',
-        message: error instanceof Error ? error.message : 'Gagal mengunggah gambar.',
-      });
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const handleSave = async () => {
     if (!isPublisher) return;
     setBanner(null);
@@ -263,7 +213,7 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
             <button
               type="button"
               onClick={handleSave}
-              disabled={!isPublisher || isSaving || isUploading}
+              disabled={!isPublisher || isSaving}
               className="min-h-[44px] px-6 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-full hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
             >
               {isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}
@@ -384,15 +334,16 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
 
           <div className="bg-white rounded-[24px] border border-slate-200 p-6 shadow-sm flex flex-col gap-4">
             <h3 className="text-base font-bold text-slate-900">Foto Pendamping Visi</h3>
-            <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
-              <Image
-                src={formData.visiMisi.image}
-                alt={formData.visiMisi.imageAlt}
-                fill
-                unoptimized
-                className="object-cover"
-              />
-            </div>
+            <CmsPhotoUploadField
+              value={formData.visiMisi.image}
+              onChange={(url) => updateVisiField('image', url)}
+              domain="konten"
+              slot="visimisi"
+              entitySlug="visimisi"
+              aspectClass="aspect-[4/5]"
+              disabled={!isPublisher}
+              emptyLabel="Pilih atau Edit Foto Visi"
+            />
             <div>
               <label htmlFor="visi-image-url" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                 URL / Path Gambar
@@ -419,20 +370,6 @@ export function KontenStudioClient({ initialData, userRole }: KontenStudioClient
                 className="w-full min-h-[42px] px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50"
               />
             </div>
-            <label
-              className={`min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer ${
-                !isPublisher || isUploading ? 'opacity-50 pointer-events-none' : ''
-              }`}
-            >
-              {isUploading ? 'Mengunggah...' : 'Unggah Foto Baru'}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                disabled={!isPublisher || isUploading}
-                onChange={handleVisiImageUpload}
-              />
-            </label>
           </div>
         </section>
 

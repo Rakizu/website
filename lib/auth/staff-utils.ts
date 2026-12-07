@@ -117,6 +117,7 @@ const PUBLISHER_CMS_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/fasilitas', label: 'Fasilitas' },
   { href: '/admin/identitas', label: 'Identitas' },
   { href: '/admin/konten', label: 'Konten' },
+  { href: '/admin/studio-foto', label: 'Studio Foto' },
   { href: '/admin/tim', label: 'Tim & Akun' },
   { href: '/admin/profil', label: 'Profil Saya' },
   { href: '/admin/panduan', label: 'Panduan' },
@@ -124,6 +125,7 @@ const PUBLISHER_CMS_ITEMS: readonly AdminNavItem[] = [
 
 const WRITER_CMS_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/artikel', label: 'Artikel' },
+  { href: '/admin/studio-foto', label: 'Studio Foto' },
   { href: '/admin/profil', label: 'Profil Saya' },
   { href: '/admin/panduan', label: 'Panduan' },
 ];

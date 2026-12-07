@@ -136,4 +136,17 @@ export const CMS_GUIDE_SECTIONS: GuideSection[] = [
       'Tombol Lihat Tur Pengenalan Lagi di atas selalu tersedia kapan saja bila staf baru ingin mengulang pengenalan cepat.',
     ],
   },
+  {
+    id: 'studio-foto-kanonik',
+    title: '7. Studio Foto Khusus, Penamaan Kanonik & Standar WebP',
+    audience: 'all',
+    summary:
+      'Menu Studio Foto (/admin/studio-foto) menyediakan alat edit cepat (Hapus Background papan catur, Perbaiki Otomatis, Potong/Muatkan Utuh, Sensor Mozaik, dan Logo Sekolah) sekaligus pustaka hasil edit yang terhubung langsung ke seluruh form CMS.',
+    bullets: [
+      'Di halaman /admin/studio-foto: tentukan Tujuan Modul CMS dan Nama Subjek terlebih dahulu agar sistem membentuk path kanonik Cloudinary secara otomatis (contoh: smpit-tj/web/guru/guru-ustadz-ahmad-xxxx.webp).',
+      'Seluruh hasil Studio Foto distandarisasi ke format WebP ringan (mendukung latar transparan dan kompresi aman di bawah batas 5 MB).',
+      'Hasil yang sudah disimpan di Studio Foto otomatis tampil di tombol Dari Pustaka pada setiap form editor (Artikel, Pendidik, Prestasi, Fasilitas, Ekskul, Identitas, dan Konten) tanpa perlu mengunggah ulang.',
+      'Akun Writer melihat dan mengelola aset domain artikel saja; akun Publisher mengelola seluruh 11 domain media sekolah.',
+    ],
+  },
 ];
