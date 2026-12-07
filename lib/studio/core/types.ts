@@ -5,7 +5,7 @@ export type StudioToolId = 'cutout' | 'autofix' | 'crop' | 'tone' | 'privacy';
 
 export type BackgroundMode = 'original' | 'transparent' | 'solid' | 'gradient' | 'bokeh';
 
-export type BgEngineQuality = 'pro' | 'fast' | 'classic';
+export type BgEngineQuality = 'cloud' | 'fast' | 'classic';
 
 export type AspectPresetId = 'free' | '16:9' | '4:3' | '1:1' | '3:4' | '4:5';
 

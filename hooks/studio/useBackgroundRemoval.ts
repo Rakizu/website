@@ -96,7 +96,11 @@ export function useBackgroundRemoval(
           if (runTokenRef.current !== token) return;
           setState((prev) =>
             prev.key === key && prev.quality === quality
-              ? { ...prev, progressText: p.label, progressPercent: p.percent }
+              ? {
+                  ...prev,
+                  progressText: p.label,
+                  progressPercent: Math.max(prev.progressPercent, p.percent),
+                }
               : prev
           );
         });
@@ -123,7 +127,7 @@ export function useBackgroundRemoval(
           error:
             err instanceof Error
               ? err.message
-              : 'Gagal memisahkan latar belakang. Coba mode Cepat (FP16).',
+              : 'Gagal memisahkan latar belakang. Coba mode AI Lokal atau Klasik.',
           bundle: null,
         });
         return null;

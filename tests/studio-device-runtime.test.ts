@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classifyDeviceCapabilities } from '@/lib/studio/ai/device-runtime';
+import { createMonotonicProgress } from '@/lib/studio/ai/progress-tracker';
+
+test('monotonic progress tracker never moves backward across multi-stream resets and eases smoothly', async () => {
+  const seen: number[] = [];
+  const tracker = createMonotonicProgress((p) => seen.push(p.percent));
+  try {
+    tracker.setPhase('Mengunggah...', 15, 35);
+    tracker.reportStream('fetch:wasm', 100, 100, 'WASM');
+    tracker.reportStream('fetch:model', 0, 1000, 'Model');
+    tracker.reportStream('fetch:model', 300, 1000, 'Model');
+    tracker.setPhase('Memproses...', 75, 92);
+    await new Promise((res) => setTimeout(res, 280));
+    tracker.complete('Selesai');
+  } finally {
+    tracker.stop();
+  }
+
+  assert.ok(seen.length >= 5);
+  assert.equal(seen[seen.length - 1], 100);
+  for (let i = 1; i < seen.length; i += 1) {
+    assert.ok(seen[i] >= seen[i - 1], `progress moved backward: ${seen[i - 1]} -> ${seen[i]}`);
+  }
+});
 
 test('iPhone iOS routes AI Pro to lightweight 42MB WASM q8 with memory warning', () => {
   const res = classifyDeviceCapabilities({

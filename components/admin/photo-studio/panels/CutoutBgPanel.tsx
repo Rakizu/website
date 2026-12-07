@@ -25,16 +25,21 @@ interface CutoutBgPanelProps {
 
 const subscribeNoop = () => () => {};
 
-const ENGINE_OPTIONS: readonly { id: BgEngineQuality; label: string; hint: string }[] = [
-  { id: 'pro', label: 'AI Pro', hint: 'BRIA RMBG-1.4 + Ketajaman Tepi 3D' },
-  { id: 'fast', label: 'AI Cepat', hint: 'FP16 Ringan + Crisp Matte' },
-  { id: 'classic', label: 'Klasik', hint: 'Magic Wand Tanpa AI (Logo/Polos)' },
+const ENGINE_OPTIONS: readonly {
+  id: BgEngineQuality;
+  label: string;
+  hint: string;
+  defaultCrispness: number;
+}[] = [
+  { id: 'cloud', label: 'Cloud HD', hint: 'Server GPU Cloudinary HD (Stabil & Semua HP)', defaultCrispness: 0 },
+  { id: 'fast', label: 'AI Lokal', hint: 'ISNet FP16 Gratis Tanpa Kuota', defaultCrispness: 45 },
+  { id: 'classic', label: 'Klasik', hint: 'Magic Wand Tanpa AI (Logo & Polos)', defaultCrispness: 45 },
 ];
 
 const ENGINE_BADGES: Record<BgEngineQuality, string> = {
-  pro: 'Engine aktif: BRIA RMBG-1.4 Pro + Color-Vector Snap',
-  fast: 'Engine aktif: AI Cepat FP16 + Color-Vector Snap',
-  classic: 'Engine aktif: Klasik Magic Wand (Tanpa AI)',
+  cloud: 'Engine aktif: Cloud HD (Cloudinary AI GPU)',
+  fast: 'Engine aktif: AI Lokal (ISNet FP16 Tanpa Kuota)',
+  classic: 'Engine aktif: Klasik Magic Wand (Instan Tanpa AI)',
 };
 
 export function CutoutBgPanel({
@@ -54,11 +59,7 @@ export function CutoutBgPanel({
 }: CutoutBgPanelProps) {
   const isOriginal = background.mode === 'original' || !hasCutout;
   const activeHint = ENGINE_OPTIONS.find((o) => o.id === background.engineQuality)?.hint || '';
-  const deviceNotice = useSyncExternalStore(
-    subscribeNoop,
-    getSyncDeviceNotice,
-    () => null
-  );
+  const deviceNotice = useSyncExternalStore(subscribeNoop, getSyncDeviceNotice, () => null);
 
   return (
     <div className="space-y-3.5">
@@ -72,7 +73,9 @@ export function CutoutBgPanel({
             <button
               key={mode.id}
               type="button"
-              onClick={() => onChangeBg({ engineQuality: mode.id })}
+              onClick={() =>
+                onChangeBg({ engineQuality: mode.id, edgeCrispness: mode.defaultCrispness })
+              }
               aria-pressed={background.engineQuality === mode.id}
               className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
                 background.engineQuality === mode.id
@@ -100,9 +103,9 @@ export function CutoutBgPanel({
           </div>
         </button>
 
-        {deviceNotice && background.engineQuality !== 'classic' && (
+        {deviceNotice && background.engineQuality === 'fast' && (
           <div className="p-2 rounded-lg bg-[#F8F7F4] border border-[#0B1E4D]/12 text-[11px] text-[#4D5B7C]">
-            {deviceNotice}
+            Di HP/tablet, pilih mode <strong>Cloud HD</strong> agar lebih ringan dan stabil.
           </div>
         )}
 

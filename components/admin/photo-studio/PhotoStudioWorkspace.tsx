@@ -117,6 +117,7 @@ export function PhotoStudioWorkspace({
             aiRunning={session.bgAi.status === 'running'}
             aiProgressText={session.bgAi.progressText}
             aiProgressPercent={session.bgAi.progressPercent}
+            aiEngineQuality={session.history.state.background.engineQuality}
             stateSnapshot={session.history.state}
             onUpdateState={session.history.applyEdit}
             onCommitSnapshot={session.history.commitDragSnapshot}

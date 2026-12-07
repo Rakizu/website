@@ -110,16 +110,16 @@ export function createInitialStudioState(
   return {
     background: {
       mode: 'original',
-      engineQuality: 'pro',
+      engineQuality: 'cloud',
       colorHex: '#FFFFFF',
       gradientColors: ['#F8F7F4', '#DCE3F0'],
       bokehStrength: 16,
       softShadow: true,
       edgeTighten: 0,
-      edgeCrispness: 75,
+      edgeCrispness: 0,
       wandTolerance: 24,
       wandContiguous: true,
-      decontaminateStrength: 90,
+      decontaminateStrength: 85,
       maskStrokes: [],
     },
     framing: {

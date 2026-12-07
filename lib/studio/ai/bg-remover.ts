@@ -1,11 +1,13 @@
 'use client';
 
 import type { BgEngineQuality } from '@/lib/studio/core/types';
-import { runBiRefNetMask } from './birefnet-engine';
+import { runCloudinaryCloudCutout } from './cloud-bg-client';
+import { runImglyFp16Mask } from './local-isnet-client';
 import { runClassicalMagicWand } from './classical-magic-wand';
 import { refineCrispCutoutMask } from './crisp-edge-matting';
 import { decontaminateForegroundHalo } from './color-decontamination';
 import { applyMaskStrokes, type MaskBrushStroke } from './mask-brush';
+import { createMonotonicProgress } from './progress-tracker';
 
 const MAX_BUNDLE_CACHE = 6;
 const bundleSessionCache = new Map<string, CutoutMaskBundle>();
@@ -20,6 +22,7 @@ export interface CutoutMaskBundle {
   height: number;
   srcRgba: Uint8ClampedArray;
   baseAlpha: Uint8ClampedArray;
+  preCleanedRgba: Uint8ClampedArray | null;
   engineUsed: BgEngineQuality;
   fallbackReason: string | null;
 }
@@ -37,53 +40,17 @@ function rememberBundle(key: string, bundle: CutoutMaskBundle): void {
   }
 }
 
-export function getCachedCutoutBundle(sourceKey: string, quality: BgEngineQuality): CutoutMaskBundle | null {
+export function getCachedCutoutBundle(
+  sourceKey: string,
+  quality: BgEngineQuality
+): CutoutMaskBundle | null {
   return bundleSessionCache.get(cacheKey(sourceKey, quality)) || null;
-}
-
-async function runImglyFp16Mask(
-  sourceCanvas: HTMLCanvasElement,
-  onProgress?: (p: BgRemovalProgress) => void
-): Promise<Uint8ClampedArray> {
-  const inputBlob = await new Promise<Blob | null>((resolve) =>
-    sourceCanvas.toBlob((b) => resolve(b), 'image/png')
-  );
-  if (!inputBlob) throw new Error('Gagal membaca piksel gambar.');
-
-  const { removeBackground } = await import('@imgly/background-removal');
-  return removeBackground(inputBlob, {
-    model: 'isnet_fp16',
-    output: { format: 'image/png', quality: 1 },
-    progress: (key: string, current: number, total: number) => {
-      const ratio = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0.45;
-      onProgress?.({
-        label: key.includes('fetch') ? 'Menyiapkan model cepat FP16...' : 'Memisahkan subjek dari latar...',
-        percent: Math.round(14 + ratio * 78),
-      });
-    },
-  }).then(async (resultBlob) => {
-    const bitmap = await createImageBitmap(resultBlob);
-    const c = document.createElement('canvas');
-    c.width = sourceCanvas.width;
-    c.height = sourceCanvas.height;
-    const ctx = c.getContext('2d');
-    if (!ctx) {
-      bitmap.close();
-      throw new Error('Kanvas browser tidak tersedia.');
-    }
-    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
-    bitmap.close();
-    const data = ctx.getImageData(0, 0, c.width, c.height).data;
-    const alpha = new Uint8ClampedArray(c.width * c.height);
-    for (let i = 0; i < alpha.length; i += 1) alpha[i] = data[i * 4 + 3];
-    return alpha;
-  });
 }
 
 export async function removeBackgroundLocally(
   sourceCanvas: HTMLCanvasElement,
   sourceKey: string,
-  quality: BgEngineQuality = 'pro',
+  quality: BgEngineQuality = 'cloud',
   onProgress?: (progress: BgRemovalProgress) => void
 ): Promise<CutoutMaskBundle> {
   const key = cacheKey(sourceKey, quality);
@@ -99,31 +66,49 @@ export async function removeBackgroundLocally(
   if (!ctx) throw new Error('Kanvas sumber tidak terbaca.');
   const srcRgba = new Uint8ClampedArray(ctx.getImageData(0, 0, width, height).data);
 
-  let baseAlpha: Uint8ClampedArray;
-  let engineUsed: BgEngineQuality = quality;
-  let fallbackReason: string | null = null;
+  const tracker = createMonotonicProgress(onProgress);
+  try {
+    let baseAlpha: Uint8ClampedArray;
+    let preCleanedRgba: Uint8ClampedArray | null = null;
+    let engineUsed: BgEngineQuality = quality;
+    let fallbackReason: string | null = null;
 
-  if (quality === 'classic') {
-    onProgress?.({ label: 'Menjalankan Magic Wand Klasik (presisi 1px)...', percent: 65 });
-    baseAlpha = runClassicalMagicWand(srcRgba, width, height);
-  } else if (quality === 'pro') {
-    try {
-      baseAlpha = await runBiRefNetMask(sourceCanvas, onProgress);
-    } catch {
-      fallbackReason = 'BRIA RMBG-1.4 Pro gagal dimuat di perangkat ini, memakai AI Cepat FP16.';
-      onProgress?.({ label: 'Beralih ke mode cadangan FP16...', percent: 25 });
-      baseAlpha = await runImglyFp16Mask(sourceCanvas, onProgress);
-      engineUsed = 'fast';
+    if (quality === 'classic') {
+      tracker.setPhase('Memisahkan warna latar instan...', 42, 92);
+      baseAlpha = runClassicalMagicWand(srcRgba, width, height);
+    } else if (quality === 'cloud') {
+      try {
+        const cloud = await runCloudinaryCloudCutout(sourceCanvas, tracker);
+        baseAlpha = cloud.baseAlpha;
+        preCleanedRgba = cloud.preCleanedRgba;
+      } catch (err) {
+        fallbackReason =
+          err instanceof Error
+            ? `${err.message} Otomatis beralih ke AI Lokal (ISNet).`
+            : 'Cloud HD sedang tidak tersedia, otomatis beralih ke AI Lokal (ISNet).';
+        tracker.setPhase('Beralih mulus ke AI Lokal (ISNet)...', 38, 75);
+        baseAlpha = await runImglyFp16Mask(sourceCanvas, tracker);
+        engineUsed = 'fast';
+      }
+    } else {
+      baseAlpha = await runImglyFp16Mask(sourceCanvas, tracker);
     }
-  } else {
-    baseAlpha = await runImglyFp16Mask(sourceCanvas, onProgress);
-  }
 
-  onProgress?.({ label: 'Menajamkan tepi & membersihkan anti-halo...', percent: 96 });
-  const bundle: CutoutMaskBundle = { width, height, srcRgba, baseAlpha, engineUsed, fallbackReason };
-  rememberBundle(key, bundle);
-  onProgress?.({ label: 'Tepi tajam & bersih siap digunakan', percent: 100 });
-  return bundle;
+    const bundle: CutoutMaskBundle = {
+      width,
+      height,
+      srcRgba,
+      baseAlpha,
+      preCleanedRgba,
+      engineUsed,
+      fallbackReason,
+    };
+    rememberBundle(key, bundle);
+    tracker.complete('Potongan HD siap digunakan');
+    return bundle;
+  } finally {
+    tracker.stop();
+  }
 }
 
 export function buildRefinedCutoutCanvas(
@@ -137,35 +122,51 @@ export function buildRefinedCutoutCanvas(
     maskStrokes: MaskBrushStroke[];
   }
 ): HTMLCanvasElement {
-  const { width, height, srcRgba, engineUsed } = bundle;
-  const workingAlpha =
-    engineUsed === 'classic'
-      ? runClassicalMagicWand(srcRgba, width, height, {
-          tolerance: options.wandTolerance ?? 24,
-          contiguous: options.wandContiguous ?? true,
-        })
-      : bundle.baseAlpha;
+  const { width, height, srcRgba, preCleanedRgba, engineUsed } = bundle;
+  const crispness = options.edgeCrispness ?? (engineUsed === 'cloud' ? 0 : 45);
+  let cleanRgba: Uint8ClampedArray;
 
-  const brushedAlpha = applyMaskStrokes(workingAlpha, width, height, options.maskStrokes);
-  const refinedAlpha = refineCrispCutoutMask(srcRgba, brushedAlpha, width, height, {
-    crispness: options.edgeCrispness ?? (engineUsed === 'classic' ? 45 : 75),
-    tighten: options.edgeTighten,
-  });
-  const cleanRgba = decontaminateForegroundHalo(
-    srcRgba,
-    refinedAlpha,
-    width,
-    height,
-    options.decontaminateStrength / 100
-  );
+  if (engineUsed === 'cloud' && preCleanedRgba && crispness === 0 && options.edgeTighten === 0) {
+    const brushedAlpha = applyMaskStrokes(bundle.baseAlpha, width, height, options.maskStrokes);
+    cleanRgba = new Uint8ClampedArray(preCleanedRgba.length);
+    for (let i = 0; i < width * height; i += 1) {
+      const idx = i * 4;
+      const restored = brushedAlpha[i] > bundle.baseAlpha[i] + 15;
+      cleanRgba[idx] = restored ? srcRgba[idx] : preCleanedRgba[idx];
+      cleanRgba[idx + 1] = restored ? srcRgba[idx + 1] : preCleanedRgba[idx + 1];
+      cleanRgba[idx + 2] = restored ? srcRgba[idx + 2] : preCleanedRgba[idx + 2];
+      cleanRgba[idx + 3] = brushedAlpha[i];
+    }
+  } else {
+    const workingAlpha =
+      engineUsed === 'classic'
+        ? runClassicalMagicWand(srcRgba, width, height, {
+            tolerance: options.wandTolerance ?? 24,
+            contiguous: options.wandContiguous ?? true,
+          })
+        : bundle.baseAlpha;
+    const brushedAlpha = applyMaskStrokes(workingAlpha, width, height, options.maskStrokes);
+    const refinedAlpha =
+      crispness === 0 && options.edgeTighten === 0
+        ? brushedAlpha
+        : refineCrispCutoutMask(srcRgba, brushedAlpha, width, height, {
+            crispness,
+            tighten: options.edgeTighten,
+          });
+    const baseRgb = engineUsed === 'cloud' && preCleanedRgba ? preCleanedRgba : srcRgba;
+    cleanRgba = decontaminateForegroundHalo(
+      baseRgb,
+      refinedAlpha,
+      width,
+      height,
+      options.decontaminateStrength / 100
+    );
+  }
 
   const outCanvas = document.createElement('canvas');
   outCanvas.width = width;
   outCanvas.height = height;
   const ctx = outCanvas.getContext('2d');
-  if (ctx) {
-    const imgData = new ImageData(new Uint8ClampedArray(cleanRgba), width, height);
-    ctx.putImageData(imgData, 0, 0);
-  }
+  if (ctx) ctx.putImageData(new ImageData(new Uint8ClampedArray(cleanRgba), width, height), 0, 0);
   return outCanvas;
 }

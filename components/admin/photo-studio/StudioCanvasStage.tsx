@@ -1,8 +1,9 @@
 import React, { useState, type RefObject } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
-import type { FramingSpec, PrivacyBox, StudioToolId } from '@/lib/studio/core/types';
+import type { BgEngineQuality, FramingSpec, PrivacyBox, StudioToolId } from '@/lib/studio/core/types';
 import { useCanvasGesture } from '@/hooks/studio/useCanvasGesture';
 import { StudioCanvasOverlays } from './StudioCanvasOverlays';
+import { StudioProgressOverlay } from './StudioProgressOverlay';
 
 const HELPER_TEXT: Record<StudioToolId, string> = {
   cutout: 'Klik Hapus Background untuk memisahkan subjek, lalu pilih warna pas foto atau transparan.',
@@ -28,6 +29,7 @@ interface StudioCanvasStageProps {
   aiRunning: boolean;
   aiProgressText: string;
   aiProgressPercent: number;
+  aiEngineQuality: BgEngineQuality;
   stateSnapshot: Parameters<typeof useCanvasGesture>[0]['state'];
   onUpdateState: Parameters<typeof useCanvasGesture>[0]['onUpdateState'];
   onCommitSnapshot: Parameters<typeof useCanvasGesture>[0]['onCommitSnapshot'];
@@ -50,6 +52,7 @@ export function StudioCanvasStage({
   aiRunning,
   aiProgressText,
   aiProgressPercent,
+  aiEngineQuality,
   stateSnapshot,
   onUpdateState,
   onCommitSnapshot,
@@ -112,29 +115,12 @@ export function StudioCanvasStage({
         </div>
       </div>
 
-      {aiRunning && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="absolute inset-0 bg-[#040A1A]/65 flex items-center justify-center p-4 z-20"
-        >
-          <div className="w-full max-w-xs rounded-xl bg-[#FDFCFA] border border-[#0B1E4D]/20 p-4 space-y-2.5 shadow-lg">
-            <div className="flex items-center justify-between text-xs font-bold text-[#0B1E4D]">
-              <span>{aiProgressText || 'Memproses latar belakang...'}</span>
-              <span>{aiProgressPercent}%</span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-[#E6EAF2] overflow-hidden">
-              <div
-                className="h-full bg-[#1B45B4] transition-all duration-200"
-                style={{ width: `${Math.max(8, aiProgressPercent)}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-[#4D5B7C]">
-              Berjalan lokal di browser Anda. Pemakaian pertama mengunduh model sekali saja.
-            </p>
-          </div>
-        </div>
-      )}
+      <StudioProgressOverlay
+        visible={aiRunning}
+        label={aiProgressText}
+        percent={aiProgressPercent}
+        engineQuality={aiEngineQuality}
+      />
 
       <div className="flex items-center justify-between gap-3 px-4 py-2 bg-[#FDFCFA] border-t border-[#0B1E4D]/12 text-xs text-[#4D5B7C]">
         <p className="truncate">{HELPER_TEXT[activeTool]}</p>
