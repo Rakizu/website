@@ -3,11 +3,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { Mic, Play, Plus, Square, Wand2 } from 'lucide-react';
-import { encodeStereoWav16 } from '@/lib/excat/export/export-apart';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { startMicVoiceoverRecording, type MicRecordingSession } from '@/lib/excat/media/mic-recorder';
-import { playPcmPreview } from '@/lib/excat/media/realtime-audio';
-import { SFX_CATALOG, synthesizeSfxById, type SfxCategory } from '@/lib/excat/media/sfx-library';
+import { loadOrganicSfxFile, previewOrganicSfx } from '@/lib/excat/media/organic-sfx-loader';
+import { SFX_CATALOG, type SfxCategory, type SfxPresetItem } from '@/lib/excat/media/sfx-library';
 import { ExcatTtsSubPanel } from './ExcatTtsSubPanel';
 
 interface ExcatAudioTabProps {
@@ -65,12 +64,9 @@ export function ExcatAudioTab({
     }
   };
 
-  const insertSfx = (id: string, name: string) => {
-    const pcm = synthesizeSfxById(id, 48_000);
-    const wav = encodeStereoWav16(pcm, pcm, 48_000);
-    const copy = new Uint8Array(wav.byteLength);
-    copy.set(wav);
-    onInsertAudioFile(new File([copy], `${name.toLowerCase().replace(/\s+/g, '-')}.wav`, { type: 'audio/wav' }));
+  const insertSfx = async (item: SfxPresetItem, name: string) => {
+    const file = await loadOrganicSfxFile(item, name);
+    onInsertAudioFile(file);
   };
 
   const items = SFX_CATALOG.filter((s) => cat === 'all' || s.category === cat);
@@ -124,13 +120,13 @@ export function ExcatAudioTab({
               <div key={item.id} className="px-2 py-1.5 rounded bg-[#202026] border border-white/8 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-medium text-white truncate">{label}</div>
-                  <div className="text-[9px] font-mono text-[#A1A1AA]">{item.durationSec.toFixed(2)}s</div>
+                  <div className="text-[9px] font-mono text-[#A1A1AA]">{item.durationSec.toFixed(2)}s · {item.license ?? 'CC0-1.0'}</div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button type="button" onClick={() => playPcmPreview(synthesizeSfxById(item.id))} aria-label={`Play ${label}`} className="w-6 h-6 rounded bg-[#0E0E11] hover:bg-[#2B2B33] text-[#E4E4E7] inline-flex items-center justify-center cursor-pointer">
+                  <button type="button" onClick={() => { void previewOrganicSfx(item); }} aria-label={`Play ${label}`} className="w-6 h-6 rounded bg-[#0E0E11] hover:bg-[#2B2B33] text-[#E4E4E7] inline-flex items-center justify-center cursor-pointer">
                     <Play className="w-3 h-3" aria-hidden="true" />
                   </button>
-                  <button type="button" onClick={() => insertSfx(item.id, label)} aria-label={`Insert ${label}`} className="w-6 h-6 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] inline-flex items-center justify-center cursor-pointer">
+                  <button type="button" onClick={() => { void insertSfx(item, label); }} aria-label={`Insert ${label}`} className="w-6 h-6 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] inline-flex items-center justify-center cursor-pointer">
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>

@@ -2,6 +2,7 @@
 
 import type { ExcatDocument } from '../core/types';
 import { collectAudioClipSpecs, type AudioClipRenderSpec } from './audio-graph';
+import { buildWebAudioVoiceChain } from './web-audio-chain';
 
 export interface StereoLevels {
   readonly leftNorm: number;
@@ -13,7 +14,9 @@ export class ExcatRealtimeAudioEngine {
   private analyserL: AnalyserNode | null = null;
   private analyserR: AnalyserNode | null = null;
   private bufferCache = new WeakMap<Float32Array, AudioBuffer>();
+  private irCache = new Map<string, AudioBuffer>();
   private activeNodes: AudioNode[] = [];
+  private activeOscs: OscillatorNode[] = [];
   private activeSources: AudioBufferSourceNode[] = [];
   private wasPlaying = false;
   private lastSignature = '';
@@ -50,17 +53,20 @@ export class ExcatRealtimeAudioEngine {
       try { s.stop(); } catch { /* ignore */ }
       try { s.disconnect(); } catch { /* ignore */ }
     }
+    for (const o of this.activeOscs) {
+      try { o.stop(); } catch { /* ignore */ }
+      try { o.disconnect(); } catch { /* ignore */ }
+    }
     for (const n of this.activeNodes) {
       try { n.disconnect(); } catch { /* ignore */ }
     }
     this.activeSources = [];
+    this.activeOscs = [];
     this.activeNodes = [];
   }
 
   private scheduleClip(ctx: AudioContext, spec: AudioClipRenderSpec, pcm: Float32Array, playheadSec: number, shuttleAbs: number): void {
-    const clipEnd = spec.startSec + spec.durationSec;
-    if (clipEnd <= playheadSec) return;
-
+    if (spec.startSec + spec.durationSec <= playheadSec) return;
     const whenOffset = Math.max(0, spec.startSec - playheadSec) / shuttleAbs;
     const alreadyInSec = Math.max(0, playheadSec - spec.startSec);
     const offsetSec = spec.sourceInSec + alreadyInSec * spec.rate;
@@ -75,26 +81,8 @@ export class ExcatRealtimeAudioEngine {
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = Math.max(0, Math.min(2, spec.volume));
-
-    let head: AudioNode = src;
-    if (spec.voiceCleanup) {
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 80;
-      head.connect(hp);
-      head = hp;
-      this.activeNodes.push(hp);
-    }
-    if (spec.voiceEffect === 'telephone') {
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1100;
-      bp.Q.value = 2.0;
-      head.connect(bp);
-      head = bp;
-      this.activeNodes.push(bp);
-    }
-    head.connect(gainNode);
+    const chain = buildWebAudioVoiceChain(ctx, src, spec.voiceEffect, spec.voiceCleanup, this.irCache);
+    chain.tail.connect(gainNode);
     gainNode.connect(ctx.destination);
     if (this.analyserL && this.analyserR) {
       gainNode.connect(this.analyserL);
@@ -103,7 +91,8 @@ export class ExcatRealtimeAudioEngine {
 
     src.start(ctx.currentTime + whenOffset, offsetSec, Math.min(remSec, buf.duration - offsetSec));
     this.activeSources.push(src);
-    this.activeNodes.push(gainNode);
+    this.activeOscs.push(...chain.oscs);
+    this.activeNodes.push(...chain.nodes, gainNode);
   }
 
   sync(doc: ExcatDocument, playheadSec: number, playing: boolean, shuttleRate: number, pcmMap: Map<string, Float32Array>): void {
@@ -113,9 +102,8 @@ export class ExcatRealtimeAudioEngine {
       this.lastPlayheadSec = playheadSec;
       return;
     }
-
     const specs = collectAudioClipSpecs(doc);
-    const sig = `${doc.activeSequenceId}:${specs.map((s) => `${s.clipId}@${s.startSec}:${s.volume}:${s.voiceEffect}`).join('|')}`;
+    const sig = `${doc.activeSequenceId}:${specs.map((s) => `${s.clipId}@${s.startSec}:${s.volume}:${s.voiceEffect}:${s.voiceCleanup}`).join('|')}`;
     const jumped = Math.abs(playheadSec - this.lastPlayheadSec) > 0.28;
     if (!this.wasPlaying || sig !== this.lastSignature || jumped) {
       const ctx = this.ensureContext();

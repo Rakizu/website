@@ -5,9 +5,9 @@ import { ticksToSeconds } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
 import { timeStretchPcm } from './pitch-stretch';
 import {
+  applyStudioVoiceChainOffline,
   computeAutoDuckGain,
   parseVoiceEffectKind,
-  processVoiceEffectSample,
   type SpeechTimeRange,
   type VoiceEffectKind,
 } from './voice-fx-presets';
@@ -71,19 +71,6 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
   return specs.sort((a, b) => a.startSec - b.startSec);
 }
 
-function applyHighPass80Hz(buf: Float32Array, sampleRate: number): void {
-  const dt = 1 / Math.max(1, sampleRate);
-  const rc = 1 / (2 * Math.PI * 80);
-  const alpha = rc / (rc + dt);
-  let prevIn = 0, prevOut = 0;
-  for (let i = 0; i < buf.length; i += 1) {
-    const next = alpha * (prevOut + buf[i] - prevIn);
-    prevIn = buf[i];
-    prevOut = next;
-    buf[i] = next;
-  }
-}
-
 export function mixAudioBuffersOffline(
   specs: readonly AudioClipRenderSpec[],
   pcmByMediaId: Readonly<Record<string, Float32Array>>,
@@ -110,7 +97,7 @@ export function mixAudioBuffersOffline(
     const effRate = spec.rate * pitchMul;
     let stretched = Math.abs(effRate - 1) > 1e-4 ? timeStretchPcm(slice, effRate, sampleRate) : slice;
     if (spec.voiceIsolation) stretched = isolateVocalPcm(stretched, sampleRate, spec.voiceIsolation);
-    if (spec.voiceCleanup) applyHighPass80Hz(stretched, sampleRate);
+    stretched = applyStudioVoiceChainOffline(stretched, sampleRate, spec.voiceEffect, spec.voiceCleanup);
 
     const outStartIdx = Math.max(0, Math.floor(spec.startSec * sampleRate));
     const outSamples = Math.min(stretched.length, Math.round(spec.durationSec * sampleRate), totalSamples - outStartIdx);
@@ -122,7 +109,7 @@ export function mixAudioBuffersOffline(
       if (fadeInSamples > 0 && i < fadeInSamples) gain *= i / fadeInSamples;
       if (fadeOutSamples > 0 && outSamples - 1 - i < fadeOutSamples) gain *= (outSamples - 1 - i) / fadeOutSamples;
       if (spec.autoDuck && speechRanges.length > 0) gain *= computeAutoDuckGain(spec.startSec + i / sampleRate, speechRanges);
-      const s = processVoiceEffectSample(stretched, i, sampleRate, gain, spec.voiceEffect);
+      const s = stretched[i] * gain;
       left[outStartIdx + i] += s;
       right[outStartIdx + i] += s;
     }
