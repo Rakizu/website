@@ -79,7 +79,11 @@ export function AdminShell({
     return <main className="flex-1 flex flex-col relative w-full">{children}</main>;
   }
 
-  const isStudioRoute = pathname === '/admin/studio-foto' || pathname.startsWith('/admin/studio-foto/');
+  const isStudioRoute =
+    pathname === '/admin/studio-foto' ||
+    pathname.startsWith('/admin/studio-foto/') ||
+    pathname === '/admin/studio-video' ||
+    pathname.startsWith('/admin/studio-video/');
   if (isStudioRoute) {
     return (
       <div className="w-full h-[100dvh] flex flex-col bg-[#F8F7F4] text-[#141D33] overflow-hidden">

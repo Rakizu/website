@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: MIT
+
+import {
+  AudioBufferSource,
+  BufferTarget,
+  CanvasSource,
+  MovOutputFormat,
+  Mp4OutputFormat,
+  Output,
+  WebMOutputFormat,
+} from 'mediabunny';
+import { asLen, frameToTicks, ticksPerFrame, ticksToSeconds, type TickLen } from '../core/ticks';
+import type { ExcatDocument } from '../core/types';
+import { collectAudioClipSpecs, mixAudioBuffersOffline } from '../media/audio-graph';
+import type { MediaFramePool } from '../media/frame-decoder';
+import { renderFramePlanCanvas2D } from '../render/canvas2d-compositor';
+import { planFrame, type PlannedLayer } from '../render/frame-planner';
+import { estimateVideoBitrateBps, type ExportVideoSpec } from './export-capabilities';
+
+export interface ExportProgressEvent {
+  readonly frame: number;
+  readonly totalFrames: number;
+  readonly percent: number;
+  readonly stage: 'video' | 'audio' | 'mux';
+}
+
+export function computeSequenceDuration(doc: ExcatDocument, sequenceId?: string): TickLen {
+  const seq = doc.sequences[sequenceId ?? doc.activeSequenceId];
+  if (!seq) return asLen(0);
+  let maxEnd = 0;
+  for (const clip of Object.values(seq.clips)) {
+    const end = clip.start + clip.length;
+    if (end > maxEnd) maxEnd = end;
+  }
+  return asLen(Math.max(ticksPerFrame(seq.frame.rate), maxEnd));
+}
+
+function createExportCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
+  if (typeof document !== 'undefined') {
+    const el = document.createElement('canvas');
+    el.width = width;
+    el.height = height;
+    return el;
+  }
+  throw new Error('No Canvas surface available for video export in this environment');
+}
+
+function createOutputFormat(container: ExportVideoSpec['container']) {
+  if (container === 'mov') return new MovOutputFormat();
+  if (container === 'webm') return new WebMOutputFormat();
+  return new Mp4OutputFormat();
+}
+
+export async function exportTimelineVideo(params: {
+  readonly doc: ExcatDocument;
+  readonly framePool: MediaFramePool;
+  readonly spec: ExportVideoSpec;
+  readonly sequenceId?: string;
+  readonly pcmByMediaId?: Readonly<Record<string, Float32Array>>;
+  readonly signal?: AbortSignal;
+  readonly onProgress?: (ev: ExportProgressEvent) => void;
+}): Promise<{
+  readonly blob: Blob;
+  readonly mimeType: string;
+  readonly width: number;
+  readonly height: number;
+  readonly totalFrames: number;
+}> {
+  const { doc, framePool, spec, sequenceId, pcmByMediaId, signal, onProgress } = params;
+  const durTicks = computeSequenceDuration(doc, sequenceId);
+  const fpsVal = spec.fps.num / spec.fps.den;
+  const durSec = Math.max(1 / fpsVal, ticksToSeconds(durTicks));
+  const totalFrames = Math.max(1, Math.round(durSec * fpsVal));
+  const frameDurSec = 1 / fpsVal;
+
+  const canvas = createExportCanvas(spec.width, spec.height);
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  if (!ctx) throw new Error('Unable to acquire 2D context for export');
+
+  const target = new BufferTarget();
+  const output = new Output({ format: createOutputFormat(spec.container), target });
+  const videoSource = new CanvasSource(canvas, {
+    codec: spec.codec,
+    bitrate: estimateVideoBitrateBps(spec),
+    keyFrameInterval: 2,
+  });
+  output.addVideoTrack(videoSource, { frameRate: fpsVal });
+
+  let audioBuffer: AudioBuffer | null = null;
+  let audioSource: AudioBufferSource | null = null;
+  if (spec.includeAudio && pcmByMediaId && typeof AudioBuffer !== 'undefined') {
+    const audioSpecs = collectAudioClipSpecs(doc, sequenceId);
+    if (audioSpecs.length > 0) {
+      const sampleRate = 48_000;
+      const mixed = mixAudioBuffersOffline(audioSpecs, pcmByMediaId, durSec, sampleRate);
+      audioBuffer = new AudioBuffer({ length: mixed.left.length, numberOfChannels: 2, sampleRate });
+      audioBuffer.copyToChannel(new Float32Array(mixed.left), 0);
+      audioBuffer.copyToChannel(new Float32Array(mixed.right), 1);
+      audioSource = new AudioBufferSource({ codec: spec.container === 'webm' ? 'opus' : 'aac', bitrate: 192_000 });
+      output.addAudioTrack(audioSource);
+    }
+  }
+
+  await output.start();
+  let lastPct = 0;
+
+  try {
+    for (let f = 0; f < totalFrames; f += 1) {
+      if (signal?.aborted) throw new Error('Export cancelled');
+      const at = frameToTicks(f, spec.fps);
+      const rawPlan = planFrame(doc, at, { sequenceId });
+      const plan = { ...rawPlan, width: spec.width, height: spec.height };
+
+      const frameMap = new Map<string, CanvasImageSource>();
+      for (const layer of plan.layers) {
+        if (layer.kind === 'media' && layer.mediaId) {
+          // Always resolve original full-resolution source during export.
+          const img = await framePool.getFrame(layer.mediaId, ticksToSeconds(layer.sourceTime), 'original');
+          if (img) frameMap.set(layer.clipId, img);
+        }
+      }
+      renderFramePlanCanvas2D(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null);
+      await videoSource.add(f * frameDurSec, frameDurSec);
+
+      const pct = Math.max(lastPct, Math.min(92, Math.round(((f + 1) / totalFrames) * 92)));
+      lastPct = pct;
+      onProgress?.({ frame: f + 1, totalFrames, percent: pct, stage: 'video' });
+    }
+
+    if (audioSource && audioBuffer) {
+      onProgress?.({ frame: totalFrames, totalFrames, percent: 95, stage: 'audio' });
+      await audioSource.add(audioBuffer);
+    }
+
+    onProgress?.({ frame: totalFrames, totalFrames, percent: 98, stage: 'mux' });
+    await output.finalize();
+  } catch (err) {
+    await output.cancel().catch(() => undefined);
+    throw err;
+  }
+
+  if (!target.buffer) throw new Error('Exporter finalized with empty output buffer');
+  const mimeType = await output.getMimeType().catch(() => `video/${spec.container}`);
+  onProgress?.({ frame: totalFrames, totalFrames, percent: 100, stage: 'mux' });
+  return {
+    blob: new Blob([target.buffer], { type: mimeType }),
+    mimeType,
+    width: spec.width,
+    height: spec.height,
+    totalFrames,
+  };
+}

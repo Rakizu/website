@@ -8,6 +8,7 @@ import {
   Compass,
   ExternalLink,
   FileText,
+  Film,
   GraduationCap,
   LayoutTemplate,
   Scissors,
@@ -21,6 +22,7 @@ import type { AdminGroupedNavItem, AdminNavIconKey } from '@/lib/auth/staff-util
 const ICON_MAP: Record<AdminNavIconKey, React.ComponentType<{ className?: string }>> = {
   artikel: FileText,
   'studio-foto': Scissors,
+  'studio-video': Film,
   guru: GraduationCap,
   prestasi: Trophy,
   ekskul: Compass,

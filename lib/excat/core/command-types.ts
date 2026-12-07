@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+
+import type { Tick, TickLen } from './ticks';
+import type {
+  CanvasFrameSpec,
+  ClipKind,
+  CropRect,
+  Keyframe,
+  LaneKind,
+  MediaAsset,
+  SpeedSpec,
+  TitleSpec,
+  Transform2D,
+  WordStyleRange,
+} from './types';
+
+export type ExcatCommand =
+  | { readonly op: 'mediaAdd'; readonly asset: MediaAsset }
+  | { readonly op: 'laneAdd'; readonly sequenceId?: string; readonly kind: LaneKind; readonly name?: string }
+  | {
+      readonly op: 'laneToggle';
+      readonly sequenceId?: string;
+      readonly laneId: string;
+      readonly field: 'muted' | 'hidden' | 'locked';
+      readonly value: boolean;
+    }
+  | {
+      readonly op: 'clipAdd';
+      readonly sequenceId?: string;
+      readonly laneId: string;
+      readonly kind: ClipKind;
+      readonly mediaId: string | null;
+      readonly start: Tick;
+      readonly length: TickLen;
+      readonly sourceIn?: Tick;
+      readonly title?: TitleSpec;
+    }
+  | {
+      readonly op: 'clipTrim';
+      readonly sequenceId?: string;
+      readonly clipId: string;
+      readonly edge: 'start' | 'end';
+      readonly to: Tick;
+    }
+  | { readonly op: 'clipSplit'; readonly sequenceId?: string; readonly clipIds: readonly string[]; readonly at: Tick }
+  | {
+      readonly op: 'clipMove';
+      readonly sequenceId?: string;
+      readonly clipIds: readonly string[];
+      readonly delta: number;
+      readonly laneId?: string;
+    }
+  | {
+      readonly op: 'clipRemove';
+      readonly sequenceId?: string;
+      readonly clipIds: readonly string[];
+      readonly ripple?: boolean;
+    }
+  | { readonly op: 'clipSetTransform'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<Transform2D> }
+  | { readonly op: 'clipSetCrop'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<CropRect> }
+  | { readonly op: 'clipSetSpeed'; readonly sequenceId?: string; readonly clipId: string; readonly speed: SpeedSpec }
+  | {
+      readonly op: 'clipSetAudio';
+      readonly sequenceId?: string;
+      readonly clipId: string;
+      readonly volume?: number;
+      readonly fadeIn?: TickLen;
+      readonly fadeOut?: TickLen;
+    }
+  | { readonly op: 'keyframeSet'; readonly sequenceId?: string; readonly clipId: string; readonly prop: string; readonly key: Keyframe }
+  | { readonly op: 'keyframeClear'; readonly sequenceId?: string; readonly clipId: string; readonly prop: string; readonly at?: number }
+  | {
+      readonly op: 'effectAdd';
+      readonly sequenceId?: string;
+      readonly clipId: string;
+      readonly effectId: string;
+      readonly params: Readonly<Record<string, number | string | boolean>>;
+    }
+  | {
+      readonly op: 'effectUpdate';
+      readonly sequenceId?: string;
+      readonly clipId: string;
+      readonly fxId: string;
+      readonly params?: Readonly<Record<string, number | string | boolean>>;
+      readonly enabled?: boolean;
+    }
+  | { readonly op: 'effectRemove'; readonly sequenceId?: string; readonly clipId: string; readonly fxId: string }
+  | { readonly op: 'titleSet'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<TitleSpec> }
+  | {
+      readonly op: 'titleStyleWords';
+      readonly sequenceId?: string;
+      readonly clipId: string;
+      readonly from: number;
+      readonly to: number;
+      readonly style: Omit<WordStyleRange, 'from' | 'to'>;
+    }
+  | {
+      readonly op: 'markerSet';
+      readonly sequenceId?: string;
+      readonly at: Tick;
+      readonly label: string;
+      readonly kind: 'note' | 'beat';
+    }
+  | { readonly op: 'markerRemove'; readonly sequenceId?: string; readonly markerId: string }
+  | { readonly op: 'sequenceSetFrame'; readonly sequenceId?: string; readonly frame: Partial<CanvasFrameSpec> }
+  | {
+      readonly op: 'sequenceSetLinkage';
+      readonly sequenceId?: string;
+      readonly magnetic?: boolean;
+      readonly linkedAudio?: boolean;
+    };
+
+export type ExcatCommandOp = ExcatCommand['op'];

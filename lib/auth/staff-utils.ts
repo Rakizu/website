@@ -118,6 +118,7 @@ const PUBLISHER_CMS_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/identitas', label: 'Identitas' },
   { href: '/admin/konten', label: 'Konten' },
   { href: '/admin/studio-foto', label: 'Studio Foto' },
+  { href: '/admin/studio-video', label: 'Studio Video' },
   { href: '/admin/tim', label: 'Tim & Akun' },
   { href: '/admin/profil', label: 'Profil Saya' },
   { href: '/admin/panduan', label: 'Panduan' },
@@ -126,6 +127,7 @@ const PUBLISHER_CMS_ITEMS: readonly AdminNavItem[] = [
 const WRITER_CMS_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/artikel', label: 'Artikel' },
   { href: '/admin/studio-foto', label: 'Studio Foto' },
+  { href: '/admin/studio-video', label: 'Studio Video' },
   { href: '/admin/profil', label: 'Profil Saya' },
   { href: '/admin/panduan', label: 'Panduan' },
 ];
@@ -146,6 +148,7 @@ export function getAdminNavItems(role: CmsNavRole, hasSpmbAccess = false): Admin
 export type AdminNavIconKey =
   | 'artikel'
   | 'studio-foto'
+  | 'studio-video'
   | 'guru'
   | 'prestasi'
   | 'ekskul'
@@ -190,6 +193,12 @@ export function getGroupedAdminNav(
           label: 'Studio Foto',
           icon: 'studio-foto',
           description: 'Hapus background, edit foto, & pustaka WebP',
+        },
+        {
+          href: '/admin/studio-video',
+          label: 'Studio Video',
+          icon: 'studio-video',
+          description: 'Edit video multi-track EXCat, LUT, caption & ekspor MP4',
         },
       ],
     },
