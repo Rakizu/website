@@ -23,7 +23,13 @@ export function useBackgroundRemoval(
   sourceKey: string | null,
   bgSpec: Pick<
     BackgroundSpec,
-    'engineQuality' | 'edgeTighten' | 'decontaminateStrength' | 'maskStrokes'
+    | 'engineQuality'
+    | 'edgeTighten'
+    | 'edgeCrispness'
+    | 'wandTolerance'
+    | 'wandContiguous'
+    | 'decontaminateStrength'
+    | 'maskStrokes'
   >
 ) {
   const [state, setState] = useState<RemovalState>({
@@ -52,12 +58,18 @@ export function useBackgroundRemoval(
     if (!activeBundle || typeof document === 'undefined') return null;
     return buildRefinedCutoutCanvas(activeBundle, {
       edgeTighten: bgSpec.edgeTighten,
+      edgeCrispness: bgSpec.edgeCrispness,
+      wandTolerance: bgSpec.wandTolerance,
+      wandContiguous: bgSpec.wandContiguous,
       decontaminateStrength: bgSpec.decontaminateStrength,
       maskStrokes: bgSpec.maskStrokes,
     });
   }, [
     activeBundle,
     bgSpec.edgeTighten,
+    bgSpec.edgeCrispness,
+    bgSpec.wandTolerance,
+    bgSpec.wandContiguous,
     bgSpec.decontaminateStrength,
     bgSpec.maskStrokes,
   ]);
@@ -127,6 +139,7 @@ export function useBackgroundRemoval(
     error,
     cutoutCanvas,
     engineUsed: activeBundle?.engineUsed || bgSpec.engineQuality,
+    fallbackReason: activeBundle?.fallbackReason || null,
     runRemoval,
   };
 }

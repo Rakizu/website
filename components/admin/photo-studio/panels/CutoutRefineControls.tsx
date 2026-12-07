@@ -1,9 +1,42 @@
 import React from 'react';
 import { Eraser, Paintbrush, RotateCcw } from 'lucide-react';
-import type { BackgroundSpec } from '@/lib/studio/core/types';
+import type { BackgroundSpec, BgEngineQuality } from '@/lib/studio/core/types';
+
+interface RefineSliderProps {
+  id: string;
+  label: string;
+  valueText: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (v: number) => void;
+}
+
+function RefineSlider({ id, label, valueText, min, max, step, value, onChange }: RefineSliderProps) {
+  return (
+    <div>
+      <div className="flex justify-between text-xs mb-1">
+        <label htmlFor={id} className="font-semibold text-[#141D33]">{label}</label>
+        <span className="font-mono text-[#4D5B7C]">{valueText}</span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-[#1B45B4] cursor-pointer"
+      />
+    </div>
+  );
+}
 
 interface CutoutRefineControlsProps {
   background: BackgroundSpec;
+  activeEngineUsed: BgEngineQuality;
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
   onSetBrushMode: (mode: 'erase' | 'restore' | null) => void;
@@ -13,6 +46,7 @@ interface CutoutRefineControlsProps {
 
 export function CutoutRefineControls({
   background,
+  activeEngineUsed,
   maskBrushMode,
   maskBrushRadius,
   onSetBrushMode,
@@ -21,45 +55,62 @@ export function CutoutRefineControls({
 }: CutoutRefineControlsProps) {
   return (
     <div className="pt-3 border-t border-[#0B1E4D]/12 space-y-3">
-      <div>
-        <div className="flex justify-between text-xs mb-1">
-          <label htmlFor="anti-halo-slider" className="font-semibold text-[#141D33]">
-            Anti-Halo Tepi (Adobe Style)
+      {activeEngineUsed === 'classic' && (
+        <div className="p-2.5 rounded-lg bg-[#F8F7F4] border border-[#0B1E4D]/12 space-y-2.5">
+          <RefineSlider
+            id="wand-tolerance-slider"
+            label="Toleransi Warna Latar"
+            valueText={`${background.wandTolerance}`}
+            min={5}
+            max={65}
+            step={1}
+            value={background.wandTolerance}
+            onChange={(wandTolerance) => onChangeBg({ wandTolerance })}
+          />
+          <label className="flex items-center justify-between text-xs font-semibold text-[#141D33] cursor-pointer">
+            <span>Lindungi Area Putih Dalam</span>
+            <input
+              type="checkbox"
+              checked={background.wandContiguous}
+              onChange={(e) => onChangeBg({ wandContiguous: e.target.checked })}
+              className="accent-[#1B45B4] w-4 h-4 cursor-pointer"
+            />
           </label>
-          <span className="font-mono text-[#4D5B7C]">{background.decontaminateStrength}%</span>
         </div>
-        <input
-          id="anti-halo-slider"
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={background.decontaminateStrength}
-          onChange={(e) => onChangeBg({ decontaminateStrength: Number(e.target.value) })}
-          className="w-full accent-[#1B45B4] cursor-pointer"
-        />
-      </div>
+      )}
 
-      <div>
-        <div className="flex justify-between text-xs mb-1">
-          <label htmlFor="edge-tighten-slider" className="font-semibold text-[#141D33]">
-            Rapatkan / Lembutkan Tepi
-          </label>
-          <span className="font-mono text-[#4D5B7C]">
-            {background.edgeTighten > 0 ? `+${background.edgeTighten}` : background.edgeTighten}
-          </span>
-        </div>
-        <input
-          id="edge-tighten-slider"
-          type="range"
-          min={-30}
-          max={30}
-          step={2}
-          value={background.edgeTighten}
-          onChange={(e) => onChangeBg({ edgeTighten: Number(e.target.value) })}
-          className="w-full accent-[#1B45B4] cursor-pointer"
-        />
-      </div>
+      <RefineSlider
+        id="edge-crispness-slider"
+        label="Ketajaman Tepi (Anti-Kabut)"
+        valueText={`${background.edgeCrispness}%`}
+        min={0}
+        max={100}
+        step={5}
+        value={background.edgeCrispness}
+        onChange={(edgeCrispness) => onChangeBg({ edgeCrispness })}
+      />
+
+      <RefineSlider
+        id="anti-halo-slider"
+        label="Anti-Halo Tepi (Adobe Style)"
+        valueText={`${background.decontaminateStrength}%`}
+        min={0}
+        max={100}
+        step={5}
+        value={background.decontaminateStrength}
+        onChange={(decontaminateStrength) => onChangeBg({ decontaminateStrength })}
+      />
+
+      <RefineSlider
+        id="edge-tighten-slider"
+        label="Rapatkan / Mundurkan Tepi"
+        valueText={background.edgeTighten > 0 ? `+${background.edgeTighten}` : `${background.edgeTighten}`}
+        min={-30}
+        max={30}
+        step={2}
+        value={background.edgeTighten}
+        onChange={(edgeTighten) => onChangeBg({ edgeTighten })}
+      />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -90,7 +141,6 @@ export function CutoutRefineControls({
             <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Hapus Sisa</span>
           </button>
-
           <button
             type="button"
             onClick={() => onSetBrushMode(maskBrushMode === 'restore' ? null : 'restore')}
@@ -107,22 +157,16 @@ export function CutoutRefineControls({
         </div>
 
         {maskBrushMode && (
-          <div>
-            <div className="flex justify-between text-[11px] mb-1">
-              <label htmlFor="brush-size" className="font-semibold text-[#4D5B7C]">Ukuran Kuas</label>
-              <span className="font-mono text-[#0B1E4D]">{Math.round(maskBrushRadius * 100)}%</span>
-            </div>
-            <input
-              id="brush-size"
-              type="range"
-              min={0.015}
-              max={0.09}
-              step={0.005}
-              value={maskBrushRadius}
-              onChange={(e) => onSetBrushRadius(Number(e.target.value))}
-              className="w-full accent-[#1B45B4] cursor-pointer"
-            />
-          </div>
+          <RefineSlider
+            id="brush-size"
+            label="Ukuran Kuas"
+            valueText={`${Math.round(maskBrushRadius * 100)}%`}
+            min={0.015}
+            max={0.09}
+            step={0.005}
+            value={maskBrushRadius}
+            onChange={onSetBrushRadius}
+          />
         )}
       </div>
     </div>

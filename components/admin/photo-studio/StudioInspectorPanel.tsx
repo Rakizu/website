@@ -1,6 +1,7 @@
 import React from 'react';
 import type {
   AspectPresetId,
+  BgEngineQuality,
   OutputEstimate,
   StudioAssets,
   StudioEditState,
@@ -21,6 +22,8 @@ interface StudioInspectorPanelProps {
   estimate: OutputEstimate | null;
   aiStatus: BgRemovalStatus;
   aiError: string | null;
+  activeEngineUsed: BgEngineQuality;
+  fallbackReason: string | null;
   privacyDrawEnabled: boolean;
   privacyStyle: 'mosaic' | 'blur';
   maskBrushMode: 'erase' | 'restore' | null;
@@ -41,6 +44,8 @@ export function StudioInspectorPanel({
   estimate,
   aiStatus,
   aiError,
+  activeEngineUsed,
+  fallbackReason,
   privacyDrawEnabled,
   privacyStyle,
   maskBrushMode,
@@ -65,6 +70,8 @@ export function StudioInspectorPanel({
             hasCutout={Boolean(assets?.cutoutCanvas)}
             aiStatus={aiStatus}
             aiError={aiError}
+            activeEngineUsed={activeEngineUsed}
+            fallbackReason={fallbackReason}
             maskBrushMode={maskBrushMode}
             maskBrushRadius={maskBrushRadius}
             onSetBrushMode={onSetBrushMode}

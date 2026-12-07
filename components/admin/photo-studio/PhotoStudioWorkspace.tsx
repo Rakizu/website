@@ -136,6 +136,8 @@ export function PhotoStudioWorkspace({
           estimate={estimate}
           aiStatus={session.bgAi.status}
           aiError={session.bgAi.error}
+          activeEngineUsed={session.bgAi.engineUsed}
+          fallbackReason={session.bgAi.fallbackReason}
           privacyDrawEnabled={privacyDrawEnabled}
           privacyStyle={privacyStyle}
           maskBrushMode={maskBrushMode}

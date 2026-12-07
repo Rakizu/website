@@ -29,7 +29,7 @@ export function decontaminateForegroundHalo(
   for (let i = 0; i < n; i += 1) {
     const a = alpha[i];
     const idx = i * 4;
-    if (a >= 238) {
+    if (a >= 244) {
       const w = a / 255;
       fgR[i] = srcRgba[idx] * w;
       fgG[i] = srcRgba[idx + 1] * w;
@@ -44,7 +44,7 @@ export function decontaminateForegroundHalo(
   let estB = fgB;
   let estW = weight;
 
-  for (const r of [6, 3]) {
+  for (const r of [4, 2]) {
     const sumR = fastBoxMean(estR, width, height, r);
     const sumG = fastBoxMean(estG, width, height, r);
     const sumB = fastBoxMean(estB, width, height, r);
@@ -81,7 +81,7 @@ export function decontaminateForegroundHalo(
     const a = alpha[i];
     out[idx + 3] = a;
 
-    if (a === 0 || a >= 242 || estW[i] <= 0.01) {
+    if (a === 0 || a >= 250 || estW[i] <= 0.01) {
       out[idx] = srcRgba[idx];
       out[idx + 1] = srcRgba[idx + 1];
       out[idx + 2] = srcRgba[idx + 2];

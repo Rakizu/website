@@ -11,6 +11,8 @@ interface CutoutBgPanelProps {
   hasCutout: boolean;
   aiStatus: BgRemovalStatus;
   aiError: string | null;
+  activeEngineUsed: BgEngineQuality;
+  fallbackReason: string | null;
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
   onSetBrushMode: (mode: 'erase' | 'restore' | null) => void;
@@ -20,11 +22,25 @@ interface CutoutBgPanelProps {
   onChangeBg: (patch: Partial<BackgroundSpec>) => void;
 }
 
+const ENGINE_OPTIONS: readonly { id: BgEngineQuality; label: string; hint: string }[] = [
+  { id: 'pro', label: 'AI Pro', hint: 'BiRefNet + Ketajaman Tepi 3D' },
+  { id: 'fast', label: 'AI Cepat', hint: 'FP16 Ringan + Crisp Matte' },
+  { id: 'classic', label: 'Klasik', hint: 'Magic Wand Tanpa AI (Logo/Polos)' },
+];
+
+const ENGINE_BADGES: Record<BgEngineQuality, string> = {
+  pro: 'Engine aktif: BiRefNet Pro + Color-Vector Snap',
+  fast: 'Engine aktif: AI Cepat FP16 + Color-Vector Snap',
+  classic: 'Engine aktif: Klasik Magic Wand (Tanpa AI)',
+};
+
 export function CutoutBgPanel({
   background,
   hasCutout,
   aiStatus,
   aiError,
+  activeEngineUsed,
+  fallbackReason,
   maskBrushMode,
   maskBrushRadius,
   onSetBrushMode,
@@ -34,6 +50,7 @@ export function CutoutBgPanel({
   onChangeBg,
 }: CutoutBgPanelProps) {
   const isOriginal = background.mode === 'original' || !hasCutout;
+  const activeHint = ENGINE_OPTIONS.find((o) => o.id === background.engineQuality)?.hint || '';
 
   return (
     <div className="space-y-3.5">
@@ -42,19 +59,14 @@ export function CutoutBgPanel({
           1. Hapus &amp; Ganti Latar
         </h3>
 
-        <div className="grid grid-cols-2 gap-1.5">
-          {(
-            [
-              { id: 'pro', label: 'Detail Halus (BiRefNet)' },
-              { id: 'fast', label: 'Cepat (FP16)' },
-            ] as readonly { id: BgEngineQuality; label: string }[]
-          ).map((mode) => (
+        <div className="grid grid-cols-3 gap-1">
+          {ENGINE_OPTIONS.map((mode) => (
             <button
               key={mode.id}
               type="button"
               onClick={() => onChangeBg({ engineQuality: mode.id })}
               aria-pressed={background.engineQuality === mode.id}
-              className={`py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer ${
+              className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
                 background.engineQuality === mode.id
                   ? 'bg-[#0B1E4D] text-white border-[#0B1E4D]'
                   : 'bg-[#FDFCFA] text-[#4D5B7C] border-[#0B1E4D]/15 hover:text-[#141D33]'
@@ -74,13 +86,23 @@ export function CutoutBgPanel({
           <CheckerboardSplitPreview />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-[#0B1E4D]">
-              {hasCutout ? 'Proses Ulang Hapus BG' : 'Hapus Background Otomatis'}
+              {hasCutout ? 'Proses Ulang Hapus BG' : 'Hapus Background'}
             </div>
-            <div className="text-[11px] text-[#4D5B7C]">
-              Auto-Trimap + Anti-Halo Photoshop
-            </div>
+            <div className="text-[11px] text-[#4D5B7C]">{activeHint}</div>
           </div>
         </button>
+
+        {hasCutout && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-[#E6EAF2]/70 border border-[#0B1E4D]/10 text-[11px] font-medium text-[#0B1E4D]">
+            {ENGINE_BADGES[activeEngineUsed]}
+          </div>
+        )}
+
+        {fallbackReason && (
+          <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+            {fallbackReason}
+          </div>
+        )}
 
         {aiError && (
           <div role="alert" className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
@@ -100,6 +122,7 @@ export function CutoutBgPanel({
           />
           <CutoutRefineControls
             background={background}
+            activeEngineUsed={activeEngineUsed}
             maskBrushMode={maskBrushMode}
             maskBrushRadius={maskBrushRadius}
             onSetBrushMode={onSetBrushMode}
