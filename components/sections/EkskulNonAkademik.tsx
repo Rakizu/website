@@ -310,27 +310,27 @@ const ColumnDriftOverlay = ({
   const dImages = getDriftImages(ekskul);
   const col1Items = [dImages[0], dImages[1], dImages[2], dImages[3]].map((src, i) => (
     <div key={i} className="grid-item-animate relative w-full h-[40vh] md:h-[60vh] rounded-3xl overflow-hidden shrink-0">
-      <Image src={src} alt="Kegiatan" fill className="object-cover" />
+      <Image src={src} alt="Kegiatan" fill decoding="async" sizes="(max-width: 768px) 38vw, 480px" className="object-cover" />
     </div>
   ));
   
   const renderCol2Set = (isTarget = false) => (
     <>
       <div className="grid-item-animate relative w-full h-[40vh] md:h-[60vh] rounded-3xl overflow-hidden shrink-0">
-        <Image src={dImages[4]} alt="Kegiatan" fill className="object-cover" />
+        <Image src={dImages[4]} alt="Kegiatan" fill decoding="async" sizes="(max-width: 768px) 38vw, 480px" className="object-cover" />
       </div>
       <div ref={isTarget ? flipTargetRef : null} className="flip-target relative w-full h-[50vh] md:h-[70vh] shrink-0 rounded-3xl overflow-hidden shadow-2xl">
-        <Image src={mainImage} alt={ekskul.nama} fill className="object-cover" priority />
+        <Image src={mainImage} alt={ekskul.nama} fill decoding="async" sizes="(max-width: 768px) 38vw, 480px" className="object-cover" priority />
       </div>
       <div className="grid-item-animate relative w-full h-[40vh] md:h-[60vh] rounded-3xl overflow-hidden shrink-0">
-        <Image src={dImages[5]} alt="Kegiatan" fill className="object-cover" />
+        <Image src={dImages[5]} alt="Kegiatan" fill decoding="async" sizes="(max-width: 768px) 38vw, 480px" className="object-cover" />
       </div>
     </>
   );
 
   const col3Items = [dImages[6], dImages[7], dImages[8], dImages[0]].map((src, i) => (
     <div key={i} className="grid-item-animate relative w-full h-[40vh] md:h-[60vh] rounded-3xl overflow-hidden shrink-0">
-      <Image src={src} alt="Kegiatan" fill className="object-cover" />
+      <Image src={src} alt="Kegiatan" fill decoding="async" sizes="(max-width: 768px) 38vw, 480px" className="object-cover" />
     </div>
   ));
 
@@ -339,7 +339,7 @@ const ColumnDriftOverlay = ({
       
       {/* Elemen Dummy Fullscreen (GPU clip-path FLIP, zero layout thrash) */}
       <div ref={flipDummyRef} className="fixed inset-0 z-50 overflow-hidden shadow-2xl pointer-events-none opacity-0 flex items-center justify-center">
-        <Image src={mainImage} alt={ekskul.nama} fill className="object-cover" priority />
+        <Image src={mainImage} alt={ekskul.nama} fill sizes="100vw" className="object-cover" priority />
         <div className="dummy-dark-overlay absolute inset-0 bg-black" />
         
         <div className="dummy-content relative z-10 flex flex-col items-center justify-center text-center max-w-3xl px-6 pointer-events-none">
@@ -412,6 +412,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTitleRef = useRef<HTMLDivElement>(null);
   const [activeEkskulId, setActiveEkskulId] = useState<string | null>(null);
+  const [warmDeck, setWarmDeck] = useState(false);
   const activeModalOpenRef = useRef(false);
 
   const wrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -420,6 +421,22 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
   const darkOverlayRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const trackHeightCss = `calc(100dvh + ${Math.max(1, ekskul.length) * 1500}px)`;
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || warmDeck) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setWarmDeck(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '1800px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [warmDeck]);
 
   useGSAP(() => {
     if (ekskul.length === 0) return;
@@ -457,6 +474,11 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
           start: 'top top',
           end: 'bottom bottom',
           scrub: true,
+          onToggle: (self) => {
+            const wc = self.isActive ? 'transform' : '';
+            if (trackRef.current) trackRef.current.style.willChange = wc;
+            if (bgTitleRef.current) bgTitleRef.current.style.willChange = wc;
+          },
           onUpdate: (self) => {
             if (reducedMotion || count <= 1 || activeModalOpenRef.current || isSnapping) return;
             if (!self.isActive || self.progress <= 0.015 || self.progress >= 0.985) {
@@ -612,7 +634,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
             <div key={e.id} ref={el => { wrapperRefs.current[i] = el; }} className="w-screen min-h-[100dvh] flex items-center justify-center shrink-0 relative">
               <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full overflow-hidden origin-center rounded-3xl md:rounded-[2.5rem] border border-white/10 bg-navy">
                 {e.mainImage ? (
-                  <Image src={e.mainImage} alt={e.nama} fill loading="eager" className="object-cover" sizes="100vw" priority={i === 0} />
+                  <Image src={e.mainImage} alt={e.nama} fill decoding="async" loading={warmDeck ? 'eager' : 'lazy'} className="object-cover" sizes="100vw" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-navy via-dark-ink-2 to-navy/85" />
                 )}

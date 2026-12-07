@@ -20,7 +20,7 @@ export const DEFAULT_SEKOLAH_IDENTITAS: SekolahIdentitas = {
   kuota: 60,
   eyebrowText: 'MEMBANGUN GENERASI',
   regionTag: 'Sulawesi Selatan',
-  heroImage: '/uploads/hero-courtyard-v1.png',
+  heroImage: '/uploads/hero-courtyard-v1.webp',
   heroAlt: 'Siswa SMP IT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah',
   logo: '/uploads/school-logo.png',
 };

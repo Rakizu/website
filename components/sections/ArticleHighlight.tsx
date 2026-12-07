@@ -122,9 +122,9 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel, cop
                         src={a.image}
                         alt={a.judul}
                         fill
-                        loading="eager"
+                        decoding="async"
                         className="object-cover grayscale-[0.5] group-hover:grayscale-0 transition-[filter] duration-700 ease-[cubic-bezier(0.19,1,0.22,1)]"
-                        sizes="(max-width: 768px) 100vw, 25vw"
+                        sizes="(max-width: 768px) 92vw, 25vw"
                       />
                     </div>
                   ) : (

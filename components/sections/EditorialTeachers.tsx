@@ -33,15 +33,16 @@ export const EditorialTeachers: React.FC<EditorialTeachersProps> = ({ guru, copy
       const sections = container.current.querySelectorAll('.guru-row');
 
       sections.forEach((section) => {
-        const img = section.querySelector('.guru-img');
+        const parallaxBox = section.querySelector('.guru-parallax');
         const textBlock = section.querySelector('.guru-text');
 
-        if (img) {
+        // Animate wrapper instead of the filtered <img> so iGPU avoids re-compositing grayscale per frame
+        if (parallaxBox) {
           gsap.fromTo(
-            img,
-            { yPercent: -10 },
+            parallaxBox,
+            { yPercent: -8 },
             {
-              yPercent: 10,
+              yPercent: 8,
               ease: 'none',
               scrollTrigger: {
                 trigger: section,
@@ -126,14 +127,14 @@ export const EditorialTeachers: React.FC<EditorialTeachersProps> = ({ guru, copy
                   {g.image ? (
                     <>
                       <div className="absolute inset-0 bg-navy z-10 opacity-30 pointer-events-none group-hover:opacity-0 transition-opacity duration-700" />
-                      <div className="relative w-full h-full scale-[1.12] group-hover:scale-105 transition-transform duration-700 ease-out">
+                      <div className="guru-parallax relative w-full h-full scale-[1.12] group-hover:scale-105 transition-transform duration-700 ease-out">
                         <Image
                           src={g.image}
                           alt={g.nama}
                           fill
-                          loading="eager"
-                          className="guru-img object-cover grayscale group-hover:grayscale-0 transition-[filter] duration-700 ease-out"
-                          sizes="(max-width: 768px) 100vw, 40vw"
+                          decoding="async"
+                          className="object-cover grayscale group-hover:grayscale-0 transition-[filter] duration-700 ease-out"
+                          sizes="(max-width: 768px) 100vw, 80vw"
                         />
                       </div>
                     </>

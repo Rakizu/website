@@ -2,6 +2,7 @@
 
 import React, { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { resolveResponsivePreloadUrl } from '@/lib/cloudinary/image-loader';
 
 interface CurtainLinkProps {
   href: string;
@@ -27,7 +28,7 @@ export const CurtainLink: React.FC<CurtainLinkProps> = ({
     if (preloadImage && typeof window !== 'undefined') {
       const img = new window.Image();
       img.decoding = 'async';
-      img.src = preloadImage;
+      img.src = resolveResponsivePreloadUrl(preloadImage, 1400);
     }
   }, [href, isRoute, preloadImage, router]);
 

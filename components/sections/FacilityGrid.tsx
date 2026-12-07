@@ -77,8 +77,14 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas, copy }) =
           {fasilitas.map((f, i) => {
             const patternIndex = i % 4;
             let spanClass = 'md:col-span-4 md:row-span-1';
-            if (patternIndex === 0) spanClass = 'md:col-span-8 md:row-span-2';
-            else if (patternIndex === 3) spanClass = 'md:col-span-12 md:row-span-1';
+            let imageSizes = '(max-width: 768px) 100vw, 34vw';
+            if (patternIndex === 0) {
+              spanClass = 'md:col-span-8 md:row-span-2';
+              imageSizes = '(max-width: 768px) 100vw, 66vw';
+            } else if (patternIndex === 3) {
+              spanClass = 'md:col-span-12 md:row-span-1';
+              imageSizes = '100vw';
+            }
 
             return (
               <div
@@ -92,9 +98,9 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas, copy }) =
                     src={f.image}
                     alt={f.nama}
                     fill
-                    loading="eager"
+                    decoding="async"
                     className="object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-[opacity,transform] duration-[1.2s] ease-[cubic-bezier(0.19,1,0.22,1)]"
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    sizes={imageSizes}
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center bg-navy/80 text-gold-soft/40">

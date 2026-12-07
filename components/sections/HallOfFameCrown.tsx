@@ -5,15 +5,14 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
+import { toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
 }
 
-// =====================================================================
-// 📖 HALL OF FAME — Kitab Emas (page-flip Canvas Mode) + Awwwards Polish
-// =====================================================================
+// Hall of Fame golden achievement book powered by page-flip canvas and scroll sync.
 
 export interface PrestasiSiswa {
   id: string;
@@ -25,20 +24,12 @@ export interface PrestasiSiswa {
   image: string;
 }
 
-// ─── ORNAMEN ───
 const GoldCorner = ({ className = '' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" width="48" height="48">
-    <path d="M4 0C2 0 0 2 0 4L0 28C2 24 6 20 12 18L12 12L18 12C20 6 24 2 28 0Z" fill="url(#gc)" />
+    <path d="M4 0C2 0 0 2 0 4L0 28C2 24 6 20 12 18L12 12L18 12C20 6 24 2 28 0Z" fill="url(#hof-gold-corner)" />
     <path d="M0 4C4 6 8 10 10 14" stroke="#B8860B" strokeWidth="0.6" opacity="0.5" />
     <path d="M4 0C6 4 10 8 14 10" stroke="#B8860B" strokeWidth="0.6" opacity="0.5" />
     <circle cx="9" cy="9" r="1.2" fill="#D4AF37" opacity="0.7" />
-    <defs>
-      <linearGradient id="gc" x1="0" y1="0" x2="28" y2="28">
-        <stop offset="0%" stopColor="#D4AF37" />
-        <stop offset="45%" stopColor="#F5E6A3" />
-        <stop offset="100%" stopColor="#B8860B" />
-      </linearGradient>
-    </defs>
   </svg>
 );
 
@@ -62,14 +53,11 @@ const FourCorners = ({ size = 'w-10 h-10' }: { size?: string }) => (
 const RealisticWaxSeal = () => (
   <div className="relative flex flex-col items-center justify-center pointer-events-none">
     <div className="relative w-40 h-40 flex items-center justify-center">
-      <Image src="/stempel.png" alt="Royal Wax Seal" fill className="object-contain" priority />
+      <Image src="/stempel.webp" alt="Royal Wax Seal" fill sizes="160px" decoding="async" className="object-contain" />
     </div>
   </div>
 );
 
-// ═══════════════════════════════════════════════════════
-// KOMPONEN UTAMA
-// ═══════════════════════════════════════════════════════
 export const HallOfFameCrown = ({
   prestasi,
   copy,
@@ -83,20 +71,25 @@ export const HallOfFameCrown = ({
   const pageFlipRef = useRef<import('page-flip').PageFlip | null>(null);
   const lastFlippedPage = useRef<number>(0);
   
-  // ─── Awwwards Polish Refs ───
+  // Track pointer spotlight and 3D tilt refs
   const glowRef = useRef<HTMLDivElement>(null);
   const totalPages = (prestasi.length * 2) + 2;
   const scrollLength = 200 + (prestasi.length * 130);
 
-  // Inisialisasi page-flip Canvas engine
+  // Lazy-boot page-flip canvas only when user approaches Hall of Fame (zero startup overhead)
   useEffect(() => {
-    if (!bookContainerRef.current) return;
+    const trackEl = trackRef.current;
+    if (!trackEl || !bookContainerRef.current) return;
     let pf: import('page-flip').PageFlip | null = null;
+    let disposed = false;
+    let initialized = false;
 
     const initFlipBook = async () => {
+      if (initialized || disposed) return;
+      initialized = true;
       const { PageFlip } = await import('page-flip');
       const container = bookContainerRef.current;
-      if (!container) return;
+      if (!container || disposed) return;
 
       pf = new PageFlip(container, {
         width: 400,
@@ -114,27 +107,35 @@ export const HallOfFameCrown = ({
         startZIndex: 0,
         autoSize: false,
         maxShadowOpacity: 0.8,
-        showPageCorners: false, // Dimatikan agar user tidak bingung mencoba men-drag
-        disableFlipByClick: true, // Scroll adalah satu-satunya sumber kebenaran (source of truth)
-        useMouseEvents: false, // Dimatikan agar tidak konflik dengan ScrollTrigger
+        showPageCorners: false,
+        disableFlipByClick: true,
+        useMouseEvents: false,
         swipeDistance: 30,
         clickEventForward: true,
         startPage: 0,
       });
 
       const pages = container.querySelectorAll('.pf-page');
-      if (pages.length > 0) {
+      if (pages.length > 0 && !disposed) {
         pf.loadFromHTML(pages as NodeListOf<HTMLElement>);
         pageFlipRef.current = pf;
-
-        pf.on('flip', () => {
-          // Page flipped cleanly without audio overhead
-        });
       }
     };
 
-    initFlipBook();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          void initFlipBook();
+        }
+      },
+      { rootMargin: '2200px 0px' }
+    );
+    observer.observe(trackEl);
+
     return () => {
+      disposed = true;
+      observer.disconnect();
       if (pf) { try { pf.destroy(); } catch { /* ignore */ } }
       pageFlipRef.current = null;
     };
@@ -144,40 +145,49 @@ export const HallOfFameCrown = ({
     const section = sectionRef.current;
     if (!section) return;
 
-    // ─── Awwwards Polish: GPU-Accelerated Section-Scoped Glow & 3D Tilt ───
+    const isFinePointer = window.matchMedia('(pointer: fine)').matches;
     if (glowRef.current) {
       gsap.set(glowRef.current, { xPercent: -50, yPercent: -50, opacity: 0, force3D: true });
     }
-    const glowXTo = glowRef.current
-      ? gsap.quickTo(glowRef.current, 'x', { duration: 0.45, ease: 'power3.out' })
-      : null;
-    const glowYTo = glowRef.current
-      ? gsap.quickTo(glowRef.current, 'y', { duration: 0.45, ease: 'power3.out' })
-      : null;
-    const glowOpacityTo = glowRef.current
-      ? gsap.quickTo(glowRef.current, 'opacity', { duration: 0.35, ease: 'power2.out' })
-      : null;
-    const tiltXTo = bookContainerRef.current
-      ? gsap.quickTo(bookContainerRef.current, 'rotationX', { duration: 0.6, ease: 'power2.out' })
-      : null;
-    const tiltYTo = bookContainerRef.current
-      ? gsap.quickTo(bookContainerRef.current, 'rotationY', { duration: 0.6, ease: 'power2.out' })
-      : null;
+    const glowXTo =
+      isFinePointer && glowRef.current
+        ? gsap.quickTo(glowRef.current, 'x', { duration: 0.45, ease: 'power3.out' })
+        : null;
+    const glowYTo =
+      isFinePointer && glowRef.current
+        ? gsap.quickTo(glowRef.current, 'y', { duration: 0.45, ease: 'power3.out' })
+        : null;
+    const glowOpacityTo =
+      isFinePointer && glowRef.current
+        ? gsap.quickTo(glowRef.current, 'opacity', { duration: 0.35, ease: 'power2.out' })
+        : null;
+    const tiltXTo =
+      isFinePointer && bookContainerRef.current
+        ? gsap.quickTo(bookContainerRef.current, 'rotationX', { duration: 0.6, ease: 'power2.out' })
+        : null;
+    const tiltYTo =
+      isFinePointer && bookContainerRef.current
+        ? gsap.quickTo(bookContainerRef.current, 'rotationY', { duration: 0.6, ease: 'power2.out' })
+        : null;
 
     let rafId: number | null = null;
     let lastClientX = 0;
     let lastClientY = 0;
+    let cachedRect = section.getBoundingClientRect();
+
+    const syncRect = () => {
+      cachedRect = section.getBoundingClientRect();
+    };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' || section.dataset.hofActive !== 'true') return;
       lastClientX = e.clientX;
       lastClientY = e.clientY;
       glowOpacityTo?.(1);
       if (rafId !== null) return;
       rafId = requestAnimationFrame(() => {
-        const rect = section.getBoundingClientRect();
-        const localX = lastClientX - rect.left;
-        const localY = lastClientY - rect.top;
+        const localX = lastClientX - cachedRect.left;
+        const localY = lastClientY - cachedRect.top;
 
         glowXTo?.(localX);
         glowYTo?.(localY);
@@ -198,17 +208,34 @@ export const HallOfFameCrown = ({
       tiltYTo?.(0);
     };
 
-    section.addEventListener('pointermove', handlePointerMove, { passive: true });
-    section.addEventListener('pointerleave', handlePointerLeave);
+    if (isFinePointer) {
+      section.addEventListener('pointermove', handlePointerMove, { passive: true });
+      section.addEventListener('pointerleave', handlePointerLeave);
+      window.addEventListener('resize', syncRect, { passive: true });
+    }
 
-    // ─── GSAP Scroll Sequence ───
     if (!trackRef.current) return;
+    const bookWrap = section.querySelector<HTMLElement>('.book-wrapper');
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: trackRef.current,
         start: 'top top',
         end: 'bottom bottom',
         scrub: true,
+        onToggle: (self) => {
+          section.dataset.hofActive = self.isActive ? 'true' : 'false';
+          if (glowRef.current) {
+            glowRef.current.style.willChange = self.isActive ? 'transform, opacity' : '';
+          }
+          if (bookWrap) {
+            bookWrap.style.willChange = self.isActive ? 'transform, opacity' : '';
+          }
+          if (self.isActive) {
+            syncRect();
+          } else {
+            handlePointerLeave();
+          }
+        },
         onUpdate: (self) => {
           const pf = pageFlipRef.current;
           if (!pf) return;
@@ -278,8 +305,11 @@ export const HallOfFameCrown = ({
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
-      section.removeEventListener('pointermove', handlePointerMove);
-      section.removeEventListener('pointerleave', handlePointerLeave);
+      if (isFinePointer) {
+        section.removeEventListener('pointermove', handlePointerMove);
+        section.removeEventListener('pointerleave', handlePointerLeave);
+        window.removeEventListener('resize', syncRect);
+      }
     };
   }, { scope: sectionRef });
 
@@ -287,9 +317,18 @@ export const HallOfFameCrown = ({
 
   return (
     <div id="hall-of-fame" ref={trackRef} style={{ height: `${100 + scrollLength}dvh` }} className="relative bg-[#0A0604]">
-      <section ref={sectionRef} className="sticky top-0 h-[100dvh] bg-[#0A0604] overflow-clip [isolation:isolate] text-[#F8F7F2] font-sans">
-      
-      {/* ─── FIX CSS 3D GLITCH ─── */}
+      <section ref={sectionRef} data-hof-active="false" className="group/hof sticky top-0 h-[100dvh] bg-[#0A0604] overflow-clip [isolation:isolate] text-[#F8F7F2] font-sans">
+      <svg width="0" height="0" aria-hidden="true" className="absolute pointer-events-none">
+        <defs>
+          <linearGradient id="hof-gold-corner" x1="0" y1="0" x2="28" y2="28">
+            <stop offset="0%" stopColor="#D4AF37" />
+            <stop offset="45%" stopColor="#F5E6A3" />
+            <stop offset="100%" stopColor="#B8860B" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      {/* CSS 3D glitch guard for page-flip faces */}
       <style dangerouslySetInnerHTML={{__html: `
         .pf-page {
           backface-visibility: hidden !important;
@@ -298,11 +337,11 @@ export const HallOfFameCrown = ({
         }
       `}} />
 
-      {/* ─── AMBIENT GLOW LIGHTING (GPU-Translated Radial Layer) ─── */}
+      {/* Section-scoped GPU radial spotlight */}
       <div
         ref={glowRef}
         aria-hidden="true"
-        className="absolute top-0 left-0 w-[760px] h-[760px] rounded-full z-10 pointer-events-none will-change-transform"
+        className="absolute top-0 left-0 w-[760px] h-[760px] rounded-full z-10 pointer-events-none"
         style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.12) 0%, transparent 65%)' }}
       />
 
@@ -331,10 +370,11 @@ export const HallOfFameCrown = ({
                 
                 <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center text-[#F8F7F2]">
                   <div className="relative w-28 h-28 mb-8">
-                    <div className="absolute inset-0 rounded-full border-dashed border-[2px] border-[#D4AF37]/40 animate-[spin_30s_linear_infinite]" />
+                    <div className="absolute inset-0 rounded-full border-dashed border-[2px] border-[#D4AF37]/40 animate-[spin_30s_linear_infinite] [animation-play-state:paused] group-data-[hof-active=true]/hof:[animation-play-state:running]" />
                     <div className="absolute inset-2 rounded-full border border-[#D4AF37]/20" />
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <Image src="/stempel.png" alt="Seal" width={80} height={80} loading="eager" className="object-contain opacity-90 drop-shadow-[0_0_15px_rgba(212,175,55,0.4)]" />
+                      <div aria-hidden="true" className="absolute inset-3 rounded-full bg-[radial-gradient(circle,rgba(212,175,55,0.28)_0%,transparent_70%)] pointer-events-none" />
+                      <Image src="/stempel.webp" alt="Seal" width={80} height={80} sizes="80px" decoding="async" className="relative z-10 object-contain opacity-90" />
                     </div>
                   </div>
                   
@@ -365,12 +405,19 @@ export const HallOfFameCrown = ({
                     <div className="absolute inset-6 overflow-hidden bg-[#1A120B] rounded-sm">
                       {item.image ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={item.image} alt={item.nama} className="absolute inset-0 w-full h-full object-cover opacity-95 contrast-[1.05] sepia-[0.1]" loading="eager" decoding="async" />
+                        <img
+                          src={toSizedCloudinaryUrl(item.image, 1080)}
+                          alt={item.nama}
+                          className="absolute inset-0 w-full h-full object-cover opacity-95"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center bg-[#2A1F14] text-[#D4AF37] font-heading text-4xl font-bold">
                           {item.nama.slice(0, 2).toUpperCase()}
                         </div>
                       )}
+                      <div aria-hidden="true" className="absolute inset-0 bg-[#D4AF37]/[0.06] pointer-events-none" />
                       
                       {/* Soft vintage vignette */}
                       <div className="absolute inset-0 shadow-[inset_0_0_40px_rgba(26,18,11,0.5)] pointer-events-none" />
@@ -409,7 +456,7 @@ export const HallOfFameCrown = ({
                       </blockquote>
                       <div className="mt-6 flex items-center gap-2 opacity-20">
                         <div className="relative w-7 h-7">
-                          <Image src="/stempel.png" alt="seal" fill loading="eager" className="object-contain" />
+                          <Image src="/stempel.webp" alt="seal" fill sizes="32px" decoding="async" className="object-contain" />
                         </div>
                         <div className="h-px flex-1 bg-[#B8860B]/20" />
                       </div>

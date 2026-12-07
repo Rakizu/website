@@ -5,15 +5,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   experimental: {
-    optimizePackageImports: ['lucide-react'],
+    optimizePackageImports: ['lucide-react', 'gsap'],
   },
   images: {
-    unoptimized: true,
-    remotePatterns: [
-      { protocol: 'https', hostname: 'res.cloudinary.com', pathname: '/**' },
-      { protocol: 'https', hostname: '**' },
-    ],
-    formats: ['image/avif', 'image/webp'],
+    loader: 'custom',
+    loaderFile: './lib/cloudinary/image-loader.ts',
+    deviceSizes: [640, 828, 1080, 1200, 1600, 1920, 2560],
+    imageSizes: [64, 128, 256, 384, 512],
   },
   async headers() {
     return [

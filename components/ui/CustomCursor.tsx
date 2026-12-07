@@ -104,6 +104,7 @@ export const CustomCursor = () => {
       let isSettled = true;
       let currentMode: CursorMode = 'default';
       let isPressed = false;
+      let lastOverTarget: EventTarget | null = null;
 
       const showCursor = () => {
         if (isVisible) return;
@@ -302,7 +303,8 @@ export const CustomCursor = () => {
       };
 
       const handlePointerOver = (e: PointerEvent) => {
-        if (e.pointerType === 'touch') return;
+        if (e.pointerType === 'touch' || e.target === lastOverTarget) return;
+        lastOverTarget = e.target;
         const nextMode = resolveMode(e.target as HTMLElement | null);
         if (nextMode !== currentMode) {
           currentMode = nextMode;
@@ -360,16 +362,16 @@ export const CustomCursor = () => {
       >
         <div
           ref={ringVisualRef}
-          className="relative w-9 h-9 rounded-full border border-gold/45 will-change-transform"
+          className="relative w-9 h-9 rounded-full border border-gold/45"
         >
           <div
             ref={ringHoverFillRef}
-            className="absolute inset-0 rounded-full bg-gold/15 border border-gold/75 will-change-[opacity]"
+            className="absolute inset-0 rounded-full bg-gold/15 border border-gold/75"
           />
         </div>
         <div
           ref={badgeVisualRef}
-          className="absolute w-16 h-16 rounded-full bg-gold border border-gold-soft/60 shadow-[0_6px_24px_rgba(199,154,69,0.4)] flex items-center justify-center will-change-transform"
+          className="absolute w-16 h-16 rounded-full bg-gold border border-gold-soft/60 shadow-[0_6px_24px_rgba(199,154,69,0.4)] flex items-center justify-center"
         >
           <span
             ref={badgeTextRef}
@@ -388,7 +390,7 @@ export const CustomCursor = () => {
       >
         <div
           ref={coreVisualRef}
-          className="w-2.5 h-2.5 rounded-full bg-gold shadow-[0_0_10px_rgba(199,154,69,0.65)] will-change-transform"
+          className="w-2.5 h-2.5 rounded-full bg-gold shadow-[0_0_10px_rgba(199,154,69,0.65)]"
         />
       </div>
     </>

@@ -12,6 +12,7 @@ import Image from 'next/image';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { resolveResponsivePreloadUrl, toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -52,12 +53,15 @@ export interface GatePillarInput {
   alt?: string;
 }
 
-const DEFAULT_PRELOAD_IMAGES = ['/uploads/hero-courtyard-v1.png'];
+const DEFAULT_PRELOAD_IMAGES = ['/uploads/hero-courtyard-v1.webp'];
 const PRELOAD_MIN_MS = 320;
 const PRELOAD_MAX_MS = 1800;
 
 function preloadSingleImage(src: string): Promise<void> {
   if (typeof window === 'undefined' || !src) return Promise.resolve();
+  const targetCssWidth =
+    window.innerWidth >= 1024 ? Math.round(window.innerWidth * 0.88) : Math.min(window.innerWidth, 900);
+  const sizedSrc = resolveResponsivePreloadUrl(src, targetCssWidth);
 
   return new Promise((resolve) => {
     const img = new window.Image();
@@ -77,7 +81,7 @@ function preloadSingleImage(src: string): Promise<void> {
       }
     };
     img.onerror = done;
-    img.src = src;
+    img.src = sizedSrc;
 
     if (img.complete) {
       if (typeof img.decode === 'function') {
@@ -983,11 +987,11 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         <div className="gate-preloader-inner relative z-10 flex w-full max-w-[290px] sm:max-w-[340px] flex-col items-center text-center">
           <div className="mb-5 flex h-16 w-16 md:h-20 md:w-20 items-center justify-center rounded-full bg-white p-2 border border-gold-soft/45 shadow-[0_10px_28px_rgba(4,10,28,0.3)]">
             <img
-              src={logoSrc}
+              src={toSizedCloudinaryUrl(logoSrc, 256)}
               alt=""
               width={56}
               height={56}
-              decoding="sync"
+              decoding="async"
               className="h-12 w-12 md:h-14 md:w-14 object-contain"
             />
           </div>
@@ -1188,7 +1192,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                     src={beat.studentSrc}
                     alt={beat.studentAlt}
                     fill
-                    priority
+                    loading="eager"
                     sizes="(max-width: 768px) 46vw, 24vw"
                     className="object-contain object-bottom"
                   />
@@ -1251,8 +1255,8 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
                     src={logoSrc || '/uploads/school-logo.png'}
                     alt={`Logo ${schoolName}`}
                     fill
-                    priority
-                    sizes="98px"
+                    loading="eager"
+                    sizes="112px"
                     className="object-contain"
                   />
                 </div>
@@ -1296,7 +1300,7 @@ export const GatePageV4: React.FC<GatePageV4Props> = ({
         type="button"
         onClick={skipGate}
         aria-label="Lewati animasi pembuka"
-        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-50 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink/85 backdrop-blur-sm border border-white/15 text-card-bg font-body text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
+        className="gate-skip-btn opacity-0 fixed bottom-5 right-4 md:bottom-7 md:right-9 z-50 min-h-[44px] min-w-[44px] px-5 py-2 rounded-sm bg-dark-ink-2/95 border border-white/15 text-card-bg font-body text-sm font-medium tracking-wide cursor-pointer shadow-[0_12px_28px_rgba(5,11,28,0.32)] transition-colors duration-200 hover:bg-navy hover:border-gold-soft/55 active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
       >
         Lewati Intro
       </button>

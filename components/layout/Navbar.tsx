@@ -7,6 +7,7 @@ import { useGSAP } from '@gsap/react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
+import { resolveResponsivePreloadUrl, toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
 import { Menu, X } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -285,7 +286,7 @@ export const Navbar = ({
       };
       img.onerror = done;
       img.decoding = 'async';
-      img.src = url;
+      img.src = resolveResponsivePreloadUrl(url, 1400);
       if (img.complete && img.naturalWidth > 0) {
         if (typeof img.decode === 'function') {
           img.decode().then(done, done);
@@ -660,7 +661,12 @@ export const Navbar = ({
             className="pointer-events-auto relative flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-full bg-white border border-ink/12 shadow-[0_8px_24px_rgba(9,18,41,0.08)] p-1.5 transition-transform duration-300 hover:scale-105 group focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4 cursor-pointer"
           >
             {logoSrc ? (
-              <img src={logoSrc} alt={`Logo ${schoolName}`} className="w-full h-full object-contain" />
+              <img
+                src={toSizedCloudinaryUrl(logoSrc, 256)}
+                alt={`Logo ${schoolName}`}
+                decoding="async"
+                className="w-full h-full object-contain"
+              />
             ) : (
               <span className="font-heading font-bold text-xs tracking-wider text-navy">{brandMonogram}</span>
             )}
@@ -873,7 +879,12 @@ export const Navbar = ({
             <div className="pulse-ring absolute w-48 h-48 rounded-full border border-gold/50 opacity-0" />
             <div className="logo-medallion relative flex items-center justify-center w-44 h-44 rounded-full bg-white border border-gold/60 shadow-[0_24px_60px_rgba(5,11,28,0.55)] p-6">
               {logoSrc ? (
-                <img src={logoSrc} alt={`Logo ${schoolName}`} className="relative z-10 h-28 w-auto object-contain" />
+                <img
+                  src={toSizedCloudinaryUrl(logoSrc, 512)}
+                  alt={`Logo ${schoolName}`}
+                  decoding="async"
+                  className="relative z-10 h-28 w-auto object-contain"
+                />
               ) : (
                 <span className="relative z-10 font-heading font-bold text-4xl tracking-widest text-navy">{brandMonogram}</span>
               )}

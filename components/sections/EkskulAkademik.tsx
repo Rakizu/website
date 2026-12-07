@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -25,8 +25,25 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs, copy }
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTextRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [warmDeck, setWarmDeck] = useState(false);
 
   const trackHeightVh = 100 + Math.max(1, programs.length) * 200;
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || warmDeck) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setWarmDeck(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '1800px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [warmDeck]);
 
   useGSAP(
     () => {
@@ -48,6 +65,11 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs, copy }
           start: 'top top',
           end: 'bottom bottom',
           scrub: true,
+          onToggle: (self) => {
+            cards.forEach((card) => {
+              card.style.willChange = self.isActive ? 'transform' : '';
+            });
+          },
         },
       });
 
@@ -155,9 +177,8 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs, copy }
                         src={p.mainImage}
                         alt={p.nama}
                         fill
-                        quality={75}
-                        loading="eager"
-                        priority={i === 0}
+                        decoding="async"
+                        loading={warmDeck ? 'eager' : 'lazy'}
                         className="object-cover group-hover:scale-110 transition-transform duration-[2s] ease-fluid"
                         sizes="(max-width: 1400px) 100vw, 1400px"
                       />

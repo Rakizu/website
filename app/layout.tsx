@@ -18,7 +18,7 @@ const outfit = Outfit({
 const lora = Lora({
   subsets: ['latin'],
   variable: '--font-lora',
-  style: ['normal', 'italic'],
+  style: ['italic'],
   display: 'swap',
 });
 

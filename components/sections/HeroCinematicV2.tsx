@@ -96,7 +96,7 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
   jamOperasional = 'Full Day School, 07.30 – 16.30',
   kuota = 60,
   regionTag = 'Sinjai Utara, Sulawesi Selatan',
-  heroImage = '/uploads/hero-courtyard-v1.png',
+  heroImage = '/uploads/hero-courtyard-v1.webp',
   heroAlt = 'Siswa SMP IT Thoriqul Jannah melangkah di koridor gerbang pagi sekolah',
   targetLulusan,
 }) => {
@@ -438,12 +438,12 @@ export const HeroCinematicV2: React.FC<HeroCinematicV2Props> = ({
                 />
                 <div className="hero-courtyard-dolly relative w-full h-full will-change-transform">
                   <Image
-                    src={heroImage || '/uploads/hero-courtyard-v1.png'}
+                    src={heroImage || '/uploads/hero-courtyard-v1.webp'}
                     alt={heroAlt}
                     fill
                     priority
                     fetchPriority="high"
-                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    sizes="(max-width: 1024px) 100vw, 88vw"
                     className="object-cover object-[72%_center]"
                   />
                 </div>

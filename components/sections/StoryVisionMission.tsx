@@ -72,9 +72,9 @@ export const StoryVisionMission: React.FC<StoryVisionMissionProps> = ({ visiMisi
                 src={vm.image}
                 alt={vm.imageAlt || vm.eyebrow}
                 fill
-                loading="eager"
+                decoding="async"
                 className="object-cover scale-110"
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 768px) 100vw, 85vw"
               />
             </div>
           ) : (
