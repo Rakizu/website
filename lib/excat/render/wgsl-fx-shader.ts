@@ -28,7 +28,7 @@ fn sampleLut17Fx(rgb: vec3<f32>) -> vec3<f32> {
   let u0 = (b0 * 17.0 + c.r + 0.5) / 289.0;
   let u1 = (b1 * 17.0 + c.r + 0.5) / 289.0;
   let v = (c.g + 0.5) / 17.0;
-  return mix(textureSample(lutTex, srcSamp, vec2<f32>(u0, v)).rgb, textureSample(lutTex, srcSamp, vec2<f32>(u1, v)).rgb, fb);
+  return mix(textureSampleLevel(lutTex, srcSamp, vec2<f32>(u0, v), 0.0).rgb, textureSampleLevel(lutTex, srcSamp, vec2<f32>(u1, v), 0.0).rgb, fb);
 }
 
 fn transformUvFx(uv: vec2<f32>) -> vec2<f32> {
@@ -78,14 +78,14 @@ fn fs_fx_main(in: VertexOut) -> @location(0) vec4<f32> {
   let inBounds = rawTuv.x >= 0.0 && rawTuv.x <= 1.0 && rawTuv.y >= 0.0 && rawTuv.y <= 1.0;
   let mode = i32(round(u.fxMode));
   let tuv = clamp(remapEffectUv(rawTuv, mode, u.fxIntensity, u.timeSec), vec2<f32>(0.0), vec2<f32>(1.0));
-  var base = textureSample(srcTex, srcSamp, tuv);
+  var base = textureSampleLevel(srcTex, srcSamp, tuv, 0.0);
   if (!inBounds) { return vec4<f32>(0.0); }
 
   let chrShift = select(u.chromatic, max(u.chromatic, 0.012 * u.fxIntensity), mode == 1 || mode == 7);
   if (chrShift > 0.0005) {
     let s = vec2<f32>(chrShift, 0.0);
-    let rC = textureSample(srcTex, srcSamp, clamp(tuv + s, vec2<f32>(0.0), vec2<f32>(1.0))).r;
-    let bC = textureSample(srcTex, srcSamp, clamp(tuv - s, vec2<f32>(0.0), vec2<f32>(1.0))).b;
+    let rC = textureSampleLevel(srcTex, srcSamp, clamp(tuv + s, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let bC = textureSampleLevel(srcTex, srcSamp, clamp(tuv - s, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
     base = vec4<f32>(rC, base.g, bC, base.a);
   }
 

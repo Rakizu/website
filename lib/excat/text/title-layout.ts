@@ -25,8 +25,9 @@ export function resolveWordStyleRuns(
   baseWeight = 700
 ): StyledTextRun[] {
   if (!text) return [{ text: '', color: baseColor, weight: baseWeight, scale: 1 }];
+  const safeStyles = Array.isArray(wordStyles) ? wordStyles : [];
   const points = new Set<number>([0, text.length]);
-  for (const r of wordStyles) {
+  for (const r of safeStyles) {
     points.add(Math.max(0, Math.min(text.length, r.from)));
     points.add(Math.max(0, Math.min(text.length, r.to)));
   }
@@ -36,7 +37,7 @@ export function resolveWordStyleRuns(
     const start = sorted[i];
     const end = sorted[i + 1];
     if (end <= start) continue;
-    const match = [...wordStyles].reverse().find((r) => start >= r.from && end <= r.to);
+    const match = [...safeStyles].reverse().find((r) => start >= r.from && end <= r.to);
     runs.push({
       text: text.slice(start, end),
       color: match?.color ?? baseColor,

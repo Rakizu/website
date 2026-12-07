@@ -62,8 +62,8 @@ fn sampleLut17(rgb: vec3<f32>) -> vec3<f32> {
   let u0 = (b0 * 17.0 + c.r + 0.5) / 289.0;
   let u1 = (b1 * 17.0 + c.r + 0.5) / 289.0;
   let v = (c.g + 0.5) / 17.0;
-  let s0 = textureSample(lutTex, srcSamp, vec2<f32>(u0, v)).rgb;
-  let s1 = textureSample(lutTex, srcSamp, vec2<f32>(u1, v)).rgb;
+  let s0 = textureSampleLevel(lutTex, srcSamp, vec2<f32>(u0, v), 0.0).rgb;
+  let s1 = textureSampleLevel(lutTex, srcSamp, vec2<f32>(u1, v), 0.0).rgb;
   return mix(s0, s1, fb);
 }
 
@@ -79,11 +79,11 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
   let tuv = transformUv(in.uv);
   let inBounds = tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0;
   let suv = clamp(tuv, vec2<f32>(0.0), vec2<f32>(1.0));
-  var base = textureSample(srcTex, srcSamp, suv);
+  var base = textureSampleLevel(srcTex, srcSamp, suv, 0.0);
   if (u.chromatic > 0.0005) {
     let shift = vec2<f32>(u.chromatic, 0.0);
-    let rC = textureSample(srcTex, srcSamp, clamp(suv + shift, vec2<f32>(0.0), vec2<f32>(1.0))).r;
-    let bC = textureSample(srcTex, srcSamp, clamp(suv - shift, vec2<f32>(0.0), vec2<f32>(1.0))).b;
+    let rC = textureSampleLevel(srcTex, srcSamp, clamp(suv + shift, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+    let bC = textureSampleLevel(srcTex, srcSamp, clamp(suv - shift, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
     base = vec4<f32>(rC, base.g, bC, base.a);
   }
   if (!inBounds) {
@@ -116,8 +116,8 @@ ${EXCAT_QUAD_VERTEX_WGSL}
 
 @fragment
 fn fs_blend(in: VertexOut) -> @location(0) vec4<f32> {
-  let dst = textureSample(bgTex, blendSamp, in.uv);
-  let src = textureSample(fgTex, blendSamp, in.uv);
+  let dst = textureSampleLevel(bgTex, blendSamp, in.uv, 0.0);
+  let src = textureSampleLevel(fgTex, blendSamp, in.uv, 0.0);
   let rgb = src.rgb * src.a + dst.rgb * (1.0 - src.a);
   let a = src.a + dst.a * (1.0 - src.a);
   return vec4<f32>(rgb, a);
