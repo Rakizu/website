@@ -1,46 +1,17 @@
 import React from 'react';
-import { Eraser, Paintbrush, RotateCcw } from 'lucide-react';
+import { Eraser, Paintbrush, Pipette, RotateCcw } from 'lucide-react';
 import type { BackgroundSpec, BgEngineQuality } from '@/lib/studio/core/types';
-
-interface RefineSliderProps {
-  id: string;
-  label: string;
-  valueText: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (v: number) => void;
-}
-
-function RefineSlider({ id, label, valueText, min, max, step, value, onChange }: RefineSliderProps) {
-  return (
-    <div>
-      <div className="flex justify-between text-xs mb-1">
-        <label htmlFor={id} className="font-semibold text-[#141D33]">{label}</label>
-        <span className="font-mono text-[#4D5B7C]">{valueText}</span>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full accent-[#1B45B4] cursor-pointer"
-      />
-    </div>
-  );
-}
+import { StudioFluidSlider } from '../ui/StudioFluidSlider';
 
 interface CutoutRefineControlsProps {
   background: BackgroundSpec;
   activeEngineUsed: BgEngineQuality;
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
+  wandPickActive: boolean;
   onSetBrushMode: (mode: 'erase' | 'restore' | null) => void;
   onSetBrushRadius: (r: number) => void;
+  onToggleWandPick: (active: boolean) => void;
   onChangeBg: (patch: Partial<BackgroundSpec>) => void;
 }
 
@@ -49,24 +20,52 @@ export function CutoutRefineControls({
   activeEngineUsed,
   maskBrushMode,
   maskBrushRadius,
+  wandPickActive,
   onSetBrushMode,
   onSetBrushRadius,
+  onToggleWandPick,
   onChangeBg,
 }: CutoutRefineControlsProps) {
   return (
-    <div className="pt-3 border-t border-[#0B1E4D]/12 space-y-3">
+    <div className="pt-3.5 border-t border-[#0B1E4D]/12 space-y-3.5">
       {activeEngineUsed === 'classic' && (
-        <div className="p-2.5 rounded-lg bg-[#F8F7F4] border border-[#0B1E4D]/12 space-y-2.5">
-          <RefineSlider
+        <div className="p-3 rounded-xl bg-[#F8F7F4] border border-[#0B1E4D]/12 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onToggleWandPick(!wandPickActive)}
+              aria-pressed={wandPickActive}
+              className={`flex-1 py-2 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                wandPickActive
+                  ? 'bg-[#1B45B4] text-white border-[#1B45B4]'
+                  : 'bg-[#FDFCFA] text-[#0B1E4D] border-[#0B1E4D]/20 hover:bg-[#E6EAF2]'
+              }`}
+            >
+              <Pipette className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{wandPickActive ? 'Klik Area Latar di Foto...' : 'Pipet Warna Latar'}</span>
+            </button>
+            {background.wandSeedPoint && (
+              <button
+                type="button"
+                onClick={() => onChangeBg({ wandSeedPoint: null })}
+                className="px-2.5 py-2 rounded-lg border border-[#0B1E4D]/15 bg-[#FDFCFA] text-xs font-semibold text-[#1B45B4] hover:underline cursor-pointer"
+              >
+                Auto
+              </button>
+            )}
+          </div>
+
+          <StudioFluidSlider
             id="wand-tolerance-slider"
             label="Toleransi Warna Latar"
-            valueText={`${background.wandTolerance}`}
+            value={background.wandTolerance}
             min={5}
             max={65}
             step={1}
-            value={background.wandTolerance}
+            defaultValue={24}
             onChange={(wandTolerance) => onChangeBg({ wandTolerance })}
           />
+
           <label className="flex items-center justify-between text-xs font-semibold text-[#141D33] cursor-pointer">
             <span>Lindungi Area Putih Dalam</span>
             <input
@@ -79,47 +78,49 @@ export function CutoutRefineControls({
         </div>
       )}
 
-      <RefineSlider
+      <StudioFluidSlider
         id="edge-crispness-slider"
         label="Ketajaman Tepi (Anti-Kabut)"
-        valueText={`${background.edgeCrispness}%`}
+        value={background.edgeCrispness}
         min={0}
         max={100}
         step={5}
-        value={background.edgeCrispness}
+        defaultValue={activeEngineUsed === 'cloud' ? 0 : 45}
+        formatValue={(v) => `${v}%`}
         onChange={(edgeCrispness) => onChangeBg({ edgeCrispness })}
       />
 
-      <RefineSlider
+      <StudioFluidSlider
         id="anti-halo-slider"
         label="Anti-Halo Tepi (Adobe Style)"
-        valueText={`${background.decontaminateStrength}%`}
+        value={background.decontaminateStrength}
         min={0}
         max={100}
         step={5}
-        value={background.decontaminateStrength}
+        defaultValue={85}
+        formatValue={(v) => `${v}%`}
         onChange={(decontaminateStrength) => onChangeBg({ decontaminateStrength })}
       />
 
-      <RefineSlider
+      <StudioFluidSlider
         id="edge-tighten-slider"
         label="Rapatkan / Mundurkan Tepi"
-        valueText={background.edgeTighten > 0 ? `+${background.edgeTighten}` : `${background.edgeTighten}`}
+        value={background.edgeTighten}
         min={-30}
         max={30}
         step={2}
-        value={background.edgeTighten}
+        defaultValue={0}
         onChange={(edgeTighten) => onChangeBg({ edgeTighten })}
       />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[#141D33]">Kuas Rapikan (Canva Style)</span>
+          <span className="text-xs font-bold text-[#141D33]">Kuas Rapikan (Tombol [ / ])</span>
           {background.maskStrokes.length > 0 && (
             <button
               type="button"
               onClick={() => onChangeBg({ maskStrokes: [] })}
-              className="text-[11px] font-semibold text-[#1B45B4] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs font-semibold text-[#1B45B4] hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
               <span>Reset Kuas</span>
@@ -127,12 +128,12 @@ export function CutoutRefineControls({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => onSetBrushMode(maskBrushMode === 'erase' ? null : 'erase')}
             aria-pressed={maskBrushMode === 'erase'}
-            className={`py-2 px-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`py-2 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
               maskBrushMode === 'erase'
                 ? 'bg-[#0B1E4D] text-white border-[#0B1E4D]'
                 : 'bg-[#FDFCFA] text-[#141D33] border-[#0B1E4D]/15 hover:bg-[#F8F7F4]'
@@ -145,7 +146,7 @@ export function CutoutRefineControls({
             type="button"
             onClick={() => onSetBrushMode(maskBrushMode === 'restore' ? null : 'restore')}
             aria-pressed={maskBrushMode === 'restore'}
-            className={`py-2 px-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`py-2 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
               maskBrushMode === 'restore'
                 ? 'bg-[#1B45B4] text-white border-[#1B45B4]'
                 : 'bg-[#FDFCFA] text-[#141D33] border-[#0B1E4D]/15 hover:bg-[#F8F7F4]'
@@ -157,14 +158,15 @@ export function CutoutRefineControls({
         </div>
 
         {maskBrushMode && (
-          <RefineSlider
+          <StudioFluidSlider
             id="brush-size"
             label="Ukuran Kuas"
-            valueText={`${Math.round(maskBrushRadius * 100)}%`}
+            value={maskBrushRadius}
             min={0.015}
             max={0.09}
             step={0.005}
-            value={maskBrushRadius}
+            defaultValue={0.035}
+            formatValue={(v) => `${Math.round(v * 100)}%`}
             onChange={onSetBrushRadius}
           />
         )}

@@ -1,4 +1,4 @@
-import type { AspectPresetId, ColorPresetId, StudioEditState } from './types';
+import type { AspectPresetId, ColorPresetId, StudioEditState, StudioToolId } from './types';
 
 export interface BgColorSwatch {
   id: string;
@@ -119,6 +119,7 @@ export function createInitialStudioState(
       edgeCrispness: 0,
       wandTolerance: 24,
       wandContiguous: true,
+      wandSeedPoint: null,
       decontaminateStrength: 85,
       maskStrokes: [],
     },
@@ -137,6 +138,7 @@ export function createInitialStudioState(
     tone: {
       autoEnhance: false,
       preset: 'normal',
+      customPresetId: null,
       presetStrength: 85,
       brightness: 0,
       shadows: 0,
@@ -150,5 +152,19 @@ export function createInitialStudioState(
     privacyRegions: [],
     watermark: { enabled: false, position: 'bottom-right', opacity: 0.78 },
     output: { format: 'image/webp', qualityPreset: 'balanced' },
+  };
+}
+
+export function getModifiedStudioTools(
+  s: StudioEditState
+): Partial<Record<StudioToolId, boolean>> {
+  const t = s.tone;
+  const f = s.framing;
+  return {
+    cutout: s.background.mode !== 'original' || s.background.maskStrokes.length > 0,
+    autofix: t.autoEnhance || t.preset !== 'normal' || Boolean(t.customPresetId),
+    crop: f.rotation !== 0 || f.straightenDeg !== 0 || f.zoom !== 1 || f.flipH || f.flipV || f.frameMode === 'pad',
+    tone: t.brightness !== 0 || t.shadows !== 0 || t.highlights !== 0 || t.contrast !== 0 || t.vibrance !== 0 || t.warmth !== 0 || t.sharpness > 0,
+    privacy: s.privacyRegions.length > 0 || s.watermark.enabled,
   };
 }

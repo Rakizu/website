@@ -14,6 +14,8 @@ export function useCanvasGesture(options: {
   privacyStyle: 'mosaic' | 'blur';
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
+  wandPickActive?: boolean;
+  onPickWandSeed?: (pt: { x: number; y: number }) => void;
   onUpdateState: (updater: (prev: StudioEditState) => StudioEditState, record?: boolean) => void;
   onCommitSnapshot: (snapshot: StudioEditState) => void;
 }) {
@@ -26,6 +28,8 @@ export function useCanvasGesture(options: {
     privacyStyle,
     maskBrushMode,
     maskBrushRadius,
+    wandPickActive,
+    onPickWandSeed,
     onUpdateState,
     onCommitSnapshot,
   } = options;
@@ -58,6 +62,13 @@ export function useCanvasGesture(options: {
   };
 
   const startStagePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (activeTool === 'cutout' && wandPickActive && onPickWandSeed) {
+      e.stopPropagation();
+      const pt = toNormalized(e.clientX, e.clientY);
+      onPickWandSeed(pt);
+      return;
+    }
+
     if (activeTool === 'cutout' && maskBrushMode) {
       e.currentTarget.setPointerCapture(e.pointerId);
       const pt = toNormalized(e.clientX, e.clientY);

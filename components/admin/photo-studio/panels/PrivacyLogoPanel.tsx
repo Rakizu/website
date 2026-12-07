@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { CornerPosition, PrivacyBox, WatermarkSpec } from '@/lib/studio/core/types';
+import { StudioFluidSlider } from '../ui/StudioFluidSlider';
 
 const CORNERS: readonly { id: CornerPosition; label: string }[] = [
   { id: 'top-left', label: 'Kiri Atas' },
@@ -151,22 +152,17 @@ export function PrivacyLogoPanel({
                 </button>
               ))}
             </div>
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <label htmlFor="wm-opacity" className="font-semibold text-[#141D33]">Transparansi Logo</label>
-                <span className="font-mono text-[#4D5B7C]">{Math.round(watermark.opacity * 100)}%</span>
-              </div>
-              <input
-                id="wm-opacity"
-                type="range"
-                min={0.25}
-                max={0.95}
-                step={0.05}
-                value={watermark.opacity}
-                onChange={(e) => onChangeWatermark({ opacity: Number(e.target.value) })}
-                className="w-full accent-[#1B45B4] cursor-pointer"
-              />
-            </div>
+            <StudioFluidSlider
+              id="wm-opacity"
+              label="Transparansi Logo"
+              value={watermark.opacity}
+              min={0.25}
+              max={0.95}
+              step={0.05}
+              defaultValue={0.78}
+              formatValue={(v) => `${Math.round(v * 100)}%`}
+              onChange={(opacity) => onChangeWatermark({ opacity })}
+            />
           </>
         )}
       </div>

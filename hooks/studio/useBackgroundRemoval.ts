@@ -28,6 +28,7 @@ export function useBackgroundRemoval(
     | 'edgeCrispness'
     | 'wandTolerance'
     | 'wandContiguous'
+    | 'wandSeedPoint'
     | 'decontaminateStrength'
     | 'maskStrokes'
   >
@@ -61,6 +62,7 @@ export function useBackgroundRemoval(
       edgeCrispness: bgSpec.edgeCrispness,
       wandTolerance: bgSpec.wandTolerance,
       wandContiguous: bgSpec.wandContiguous,
+      wandSeedPoint: bgSpec.wandSeedPoint,
       decontaminateStrength: bgSpec.decontaminateStrength,
       maskStrokes: bgSpec.maskStrokes,
     });
@@ -70,6 +72,7 @@ export function useBackgroundRemoval(
     bgSpec.edgeCrispness,
     bgSpec.wandTolerance,
     bgSpec.wandContiguous,
+    bgSpec.wandSeedPoint,
     bgSpec.decontaminateStrength,
     bgSpec.maskStrokes,
   ]);

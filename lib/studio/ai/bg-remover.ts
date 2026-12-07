@@ -118,6 +118,7 @@ export function buildRefinedCutoutCanvas(
     edgeCrispness?: number;
     wandTolerance?: number;
     wandContiguous?: boolean;
+    wandSeedPoint?: { x: number; y: number } | null;
     decontaminateStrength: number;
     maskStrokes: MaskBrushStroke[];
   }
@@ -138,11 +139,15 @@ export function buildRefinedCutoutCanvas(
       cleanRgba[idx + 3] = brushedAlpha[i];
     }
   } else {
+    const seedPixel = options.wandSeedPoint
+      ? { x: options.wandSeedPoint.x * width, y: options.wandSeedPoint.y * height }
+      : null;
     const workingAlpha =
       engineUsed === 'classic'
         ? runClassicalMagicWand(srcRgba, width, height, {
             tolerance: options.wandTolerance ?? 24,
             contiguous: options.wandContiguous ?? true,
+            seedPoint: seedPixel,
           })
         : bundle.baseAlpha;
     const brushedAlpha = applyMaskStrokes(workingAlpha, width, height, options.maskStrokes);

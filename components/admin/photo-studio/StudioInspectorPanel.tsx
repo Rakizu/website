@@ -2,6 +2,7 @@ import React from 'react';
 import type {
   AspectPresetId,
   BgEngineQuality,
+  CustomColorPreset,
   OutputEstimate,
   StudioAssets,
   StudioEditState,
@@ -28,61 +29,49 @@ interface StudioInspectorPanelProps {
   privacyStyle: 'mosaic' | 'blur';
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
+  wandPickActive: boolean;
+  customPresets: readonly CustomColorPreset[];
+  presetImportError: string | null;
   onSetBrushMode: (m: 'erase' | 'restore' | null) => void;
   onSetBrushRadius: (r: number) => void;
+  onToggleWandPick: (v: boolean) => void;
   onSetPrivacyDrawEnabled: (v: boolean) => void;
   onSetPrivacyStyle: (s: 'mosaic' | 'blur') => void;
   onApplyEdit: (updater: (prev: StudioEditState) => StudioEditState, record?: boolean) => void;
   onRunCutout: () => void;
   onSelectAspect: (aspect: AspectPresetId) => void;
+  onImportPresetFiles: (files: FileList | File[]) => void;
+  onSaveToneAsPreset: (name: string) => void;
+  onExportCustomPreset: (preset: CustomColorPreset) => void;
+  onDeleteCustomPreset: (id: string) => void;
 }
 
-export function StudioInspectorPanel({
-  activeTool,
-  state,
-  assets,
-  estimate,
-  aiStatus,
-  aiError,
-  activeEngineUsed,
-  fallbackReason,
-  privacyDrawEnabled,
-  privacyStyle,
-  maskBrushMode,
-  maskBrushRadius,
-  onSetBrushMode,
-  onSetBrushRadius,
-  onSetPrivacyDrawEnabled,
-  onSetPrivacyStyle,
-  onApplyEdit,
-  onRunCutout,
-  onSelectAspect,
-}: StudioInspectorPanelProps) {
+export function StudioInspectorPanel(p: StudioInspectorPanelProps) {
+  const { activeTool, state, assets, estimate, onApplyEdit } = p;
+
   return (
     <aside
       aria-label="Panel Kontrol dan Output Studio"
-      className="w-full lg:w-[328px] shrink-0 bg-[#FDFCFA] border-t lg:border-t-0 lg:border-l border-[#0B1E4D]/12 flex flex-col min-h-0"
+      className="w-full lg:w-[388px] xl:w-[412px] shrink-0 bg-[#FDFCFA] border-t lg:border-t-0 lg:border-l border-[#0B1E4D]/12 flex flex-col min-h-0 flex-1 lg:flex-initial"
     >
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-5">
         {activeTool === 'cutout' && (
           <CutoutBgPanel
             background={state.background}
             hasCutout={Boolean(assets?.cutoutCanvas)}
-            aiStatus={aiStatus}
-            aiError={aiError}
-            activeEngineUsed={activeEngineUsed}
-            fallbackReason={fallbackReason}
-            maskBrushMode={maskBrushMode}
-            maskBrushRadius={maskBrushRadius}
-            onSetBrushMode={onSetBrushMode}
-            onSetBrushRadius={onSetBrushRadius}
-            onRunCutout={onRunCutout}
-            onRestoreOriginal={() =>
-              onApplyEdit((p) => ({ ...p, background: { ...p.background, mode: 'original' } }))
-            }
-            onChangeBg={(patch) =>
-              onApplyEdit((p) => ({ ...p, background: { ...p.background, ...patch } }))
-            }
+            aiStatus={p.aiStatus}
+            aiError={p.aiError}
+            activeEngineUsed={p.activeEngineUsed}
+            fallbackReason={p.fallbackReason}
+            maskBrushMode={p.maskBrushMode}
+            maskBrushRadius={p.maskBrushRadius}
+            wandPickActive={p.wandPickActive}
+            onSetBrushMode={p.onSetBrushMode}
+            onSetBrushRadius={p.onSetBrushRadius}
+            onToggleWandPick={p.onToggleWandPick}
+            onRunCutout={p.onRunCutout}
+            onRestoreOriginal={() => onApplyEdit((s) => ({ ...s, background: { ...s.background, mode: 'original' } }))}
+            onChangeBg={(patch) => onApplyEdit((s) => ({ ...s, background: { ...s.background, ...patch } }))}
           />
         )}
 
@@ -90,32 +79,32 @@ export function StudioInspectorPanel({
           <AutoFixPanel
             sourceCanvas={assets?.sourceCanvas || null}
             tone={state.tone}
-            onToggleAutoEnhance={() =>
-              onApplyEdit((p) => ({ ...p, tone: { ...p.tone, autoEnhance: !p.tone.autoEnhance } }))
-            }
-            onSelectPreset={(preset) =>
-              onApplyEdit((p) => ({ ...p, tone: { ...p.tone, preset } }))
-            }
-            onChangeStrength={(presetStrength) =>
-              onApplyEdit((p) => ({ ...p, tone: { ...p.tone, presetStrength } }))
-            }
+            customPresets={p.customPresets}
+            importError={p.presetImportError}
+            onToggleAutoEnhance={() => onApplyEdit((s) => ({ ...s, tone: { ...s.tone, autoEnhance: !s.tone.autoEnhance } }))}
+            onSelectPreset={(preset) => onApplyEdit((s) => ({ ...s, tone: { ...s.tone, preset, customPresetId: null } }))}
+            onSelectCustomPreset={(preset) => onApplyEdit((s) => ({ ...s, tone: { ...s.tone, preset: 'normal', customPresetId: preset.id } }))}
+            onChangeStrength={(presetStrength) => onApplyEdit((s) => ({ ...s, tone: { ...s.tone, presetStrength } }))}
+            onImportFiles={p.onImportPresetFiles}
+            onExportPreset={p.onExportCustomPreset}
+            onDeletePreset={(id) => {
+              p.onDeleteCustomPreset(id);
+              if (state.tone.customPresetId === id) {
+                onApplyEdit((s) => ({ ...s, tone: { ...s.tone, customPresetId: null } }));
+              }
+            }}
           />
         )}
 
         {activeTool === 'crop' && (
           <CropFramePanel
             framing={state.framing}
-            onSelectAspect={onSelectAspect}
-            onChangeFraming={(patch) =>
-              onApplyEdit((p) => ({ ...p, framing: { ...p.framing, ...patch } }))
-            }
+            onSelectAspect={p.onSelectAspect}
+            onChangeFraming={(patch) => onApplyEdit((s) => ({ ...s, framing: { ...s.framing, ...patch } }))}
             onRotate={(delta) =>
-              onApplyEdit((p) => ({
-                ...p,
-                framing: {
-                  ...p.framing,
-                  rotation: (((p.framing.rotation + delta + 360) % 360) as 0 | 90 | 180 | 270),
-                },
+              onApplyEdit((s) => ({
+                ...s,
+                framing: { ...s.framing, rotation: (((s.framing.rotation + delta + 360) % 360) as 0 | 90 | 180 | 270) },
               }))
             }
           />
@@ -124,11 +113,12 @@ export function StudioInspectorPanel({
         {activeTool === 'tone' && (
           <ToneSlidersPanel
             tone={state.tone}
-            onChangeTone={(patch) => onApplyEdit((p) => ({ ...p, tone: { ...p.tone, ...patch } }))}
+            onChangeTone={(patch) => onApplyEdit((s) => ({ ...s, tone: { ...s.tone, ...patch } }))}
+            onSaveCustomPreset={p.onSaveToneAsPreset}
             onResetTone={() =>
-              onApplyEdit((p) => ({
-                ...p,
-                tone: { ...p.tone, brightness: 0, shadows: 0, highlights: 0, contrast: 0, vibrance: 0, saturation: 0, warmth: 0, sharpness: 0 },
+              onApplyEdit((s) => ({
+                ...s,
+                tone: { ...s.tone, brightness: 0, shadows: 0, highlights: 0, contrast: 0, vibrance: 0, saturation: 0, warmth: 0, sharpness: 0 },
               }))
             }
           />
@@ -137,21 +127,19 @@ export function StudioInspectorPanel({
         {activeTool === 'privacy' && (
           <PrivacyLogoPanel
             regions={state.privacyRegions}
-            drawEnabled={privacyDrawEnabled}
-            drawStyle={privacyStyle}
+            drawEnabled={p.privacyDrawEnabled}
+            drawStyle={p.privacyStyle}
             watermark={state.watermark}
-            onToggleDraw={onSetPrivacyDrawEnabled}
-            onChangeStyle={onSetPrivacyStyle}
+            onToggleDraw={p.onSetPrivacyDrawEnabled}
+            onChangeStyle={p.onSetPrivacyStyle}
             onAddCenterBox={() =>
-              onApplyEdit((p) => ({
-                ...p,
-                privacyRegions: [...p.privacyRegions, { id: `pv-${Date.now()}`, x: 0.38, y: 0.35, w: 0.24, h: 0.22, style: privacyStyle }],
+              onApplyEdit((s) => ({
+                ...s,
+                privacyRegions: [...s.privacyRegions, { id: `pv-${Date.now()}`, x: 0.38, y: 0.35, w: 0.24, h: 0.22, style: p.privacyStyle }],
               }))
             }
-            onRemoveBox={(id) =>
-              onApplyEdit((p) => ({ ...p, privacyRegions: p.privacyRegions.filter((r) => r.id !== id) }))
-            }
-            onChangeWatermark={(patch) => onApplyEdit((p) => ({ ...p, watermark: { ...p.watermark, ...patch } }))}
+            onRemoveBox={(id) => onApplyEdit((s) => ({ ...s, privacyRegions: s.privacyRegions.filter((r) => r.id !== id) }))}
+            onChangeWatermark={(patch) => onApplyEdit((s) => ({ ...s, watermark: { ...s.watermark, ...patch } }))}
           />
         )}
       </div>
@@ -161,15 +149,9 @@ export function StudioInspectorPanel({
         estimate={estimate}
         format={state.output.format}
         qualityPreset={state.output.qualityPreset}
-        hasCutoutTransparent={
-          state.background.mode === 'transparent' && Boolean(assets?.cutoutCanvas)
-        }
-        onChangeFormat={(format) =>
-          onApplyEdit((p) => ({ ...p, output: { ...p.output, format } }))
-        }
-        onChangeQuality={(qualityPreset) =>
-          onApplyEdit((p) => ({ ...p, output: { ...p.output, qualityPreset } }))
-        }
+        hasCutoutTransparent={state.background.mode === 'transparent' && Boolean(assets?.cutoutCanvas)}
+        onChangeFormat={(format) => onApplyEdit((s) => ({ ...s, output: { ...s.output, format } }))}
+        onChangeQuality={(qualityPreset) => onApplyEdit((s) => ({ ...s, output: { ...s.output, qualityPreset } }))}
       />
     </aside>
   );

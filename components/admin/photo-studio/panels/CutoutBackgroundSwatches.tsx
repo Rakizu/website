@@ -2,6 +2,7 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { BG_COLOR_SWATCHES, BG_GRADIENT_SWATCHES } from '@/lib/studio/core/presets';
 import type { BackgroundSpec } from '@/lib/studio/core/types';
+import { StudioFluidSlider } from '../ui/StudioFluidSlider';
 
 interface CutoutBackgroundSwatchesProps {
   background: BackgroundSpec;
@@ -132,23 +133,17 @@ export function CutoutBackgroundSwatches({
       </div>
 
       {background.mode === 'bokeh' && (
-        <div>
-          <div className="flex justify-between text-xs mb-1">
-            <label htmlFor="bokeh-slider" className="font-semibold text-[#141D33]">
-              Kekuatan Blur Latar
-            </label>
-            <span className="font-mono text-[#4D5B7C]">{background.bokehStrength}px</span>
-          </div>
-          <input
-            id="bokeh-slider"
-            type="range"
-            min={6}
-            max={34}
-            value={background.bokehStrength}
-            onChange={(e) => onChangeBg({ bokehStrength: Number(e.target.value) })}
-            className="w-full accent-[#1B45B4] cursor-pointer"
-          />
-        </div>
+        <StudioFluidSlider
+          id="bokeh-slider"
+          label="Kekuatan Blur Latar"
+          value={background.bokehStrength}
+          min={6}
+          max={34}
+          step={1}
+          defaultValue={16}
+          formatValue={(v) => `${v}px`}
+          onChange={(bokehStrength) => onChangeBg({ bokehStrength })}
+        />
       )}
 
       {background.mode !== 'transparent' && !isOriginal && (

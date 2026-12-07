@@ -42,6 +42,33 @@ export interface PrivacyBox {
   style: 'mosaic' | 'blur';
 }
 
+export type CustomPresetSourceFormat = 'cube' | 'xmp' | 'json' | 'manual';
+
+export interface CustomColorRecipeData {
+  brightness: number;
+  shadows: number;
+  highlights: number;
+  contrast: number;
+  vibrance: number;
+  saturation: number;
+  warmth: number;
+  sharpness: number;
+  matteBlacks: number;
+  shadowTint: [number, number, number];
+  highlightTint: [number, number, number];
+  mono?: boolean;
+}
+
+export interface CustomColorPreset {
+  id: string;
+  label: string;
+  kind: 'recipe' | 'lut3d';
+  sourceFormat: CustomPresetSourceFormat;
+  recipe?: CustomColorRecipeData;
+  lut17Base64?: string;
+  createdAt: string;
+}
+
 export interface BackgroundSpec {
   mode: BackgroundMode;
   engineQuality: BgEngineQuality;
@@ -53,6 +80,7 @@ export interface BackgroundSpec {
   edgeCrispness: number;
   wandTolerance: number;
   wandContiguous: boolean;
+  wandSeedPoint: { x: number; y: number } | null;
   decontaminateStrength: number;
   maskStrokes: MaskBrushStroke[];
 }
@@ -73,6 +101,7 @@ export interface FramingSpec {
 export interface ToneSpec {
   autoEnhance: boolean;
   preset: ColorPresetId;
+  customPresetId: string | null;
   presetStrength: number;
   brightness: number;
   shadows: number;

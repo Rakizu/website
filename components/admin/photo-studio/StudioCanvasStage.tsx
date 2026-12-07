@@ -1,21 +1,24 @@
-import React, { useState, type RefObject } from 'react';
-import { ZoomIn, ZoomOut } from 'lucide-react';
+import React, { type RefObject } from 'react';
 import type { BgEngineQuality, FramingSpec, PrivacyBox, StudioToolId } from '@/lib/studio/core/types';
 import { useCanvasGesture } from '@/hooks/studio/useCanvasGesture';
+import { useCanvasViewport } from '@/hooks/studio/useCanvasViewport';
+import { CanvasSplitCompare } from './CanvasSplitCompare';
+import { StudioCanvasFooter } from './StudioCanvasFooter';
 import { StudioCanvasOverlays } from './StudioCanvasOverlays';
 import { StudioProgressOverlay } from './StudioProgressOverlay';
 
 const HELPER_TEXT: Record<StudioToolId, string> = {
-  cutout: 'Klik Hapus Background untuk memisahkan subjek, lalu pilih warna pas foto atau transparan.',
-  autofix: 'Klik Perbaiki Foto Otomatis untuk menormalkan foto gelap atau pilih preset di kanan.',
-  crop: 'Geser siku putih pada foto untuk memotong, atau aktifkan Muatkan Utuh agar kepala aman.',
-  tone: 'Geser slider sesuai kebutuhan. Klik dua kali angka di kanan slider untuk kembali ke 0.',
-  privacy: 'Aktifkan Tarik Kotak Sensor lalu seret di atas wajah atau data yang ingin ditutup.',
+  cutout: 'Ctrl+Scroll untuk zoom · Spasi+Tarik untuk geser kanvas · Tekan \\ untuk bandingkan.',
+  autofix: 'Pilih template atau impor file .cube/.xmp/.json lalu atur kekuatannya di kanan.',
+  crop: 'Seret siku bingkai putih di kanvas untuk memotong foto secara langsung.',
+  tone: 'Geser slider untuk atur cahaya & warna. Klik angka di kanan slider untuk reset cepat.',
+  privacy: 'Aktifkan Tarik Kotak Sensor lalu seret di atas area yang perlu disamarkan.',
 };
 
 interface StudioCanvasStageProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   stageRef: RefObject<HTMLDivElement | null>;
+  sourceCanvas: HTMLCanvasElement | null;
   activeTool: StudioToolId;
   framing: FramingSpec;
   isTransparentBg: boolean;
@@ -26,6 +29,9 @@ interface StudioCanvasStageProps {
   privacyStyle: 'mosaic' | 'blur';
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
+  wandPickActive: boolean;
+  onPickWandSeed: (pt: { x: number; y: number }) => void;
+  onStepBrushRadius: (delta: number) => void;
   aiRunning: boolean;
   aiProgressText: string;
   aiProgressPercent: number;
@@ -39,6 +45,7 @@ interface StudioCanvasStageProps {
 export function StudioCanvasStage({
   canvasRef,
   stageRef,
+  sourceCanvas,
   activeTool,
   framing,
   isTransparentBg,
@@ -49,6 +56,9 @@ export function StudioCanvasStage({
   privacyStyle,
   maskBrushMode,
   maskBrushRadius,
+  wandPickActive,
+  onPickWandSeed,
+  onStepBrushRadius,
   aiRunning,
   aiProgressText,
   aiProgressPercent,
@@ -58,32 +68,55 @@ export function StudioCanvasStage({
   onCommitSnapshot,
   onRemovePrivacyBox,
 }: StudioCanvasStageProps) {
-  const [viewZoom, setViewZoom] = useState(1);
+  const viewport = useCanvasViewport({
+    canBrushShortcut: activeTool === 'cutout' && Boolean(maskBrushMode),
+    onStepBrushRadius,
+  });
 
-  const { draftBox, startCropDrag, startStagePointerDown, onPointerMove, onPointerUp } =
-    useCanvasGesture({
-      stageRef,
-      activeTool,
-      state: stateSnapshot,
-      sourceSize,
-      privacyDrawEnabled,
-      privacyStyle,
-      maskBrushMode,
-      maskBrushRadius,
-      onUpdateState,
-      onCommitSnapshot,
-    });
+  const gesture = useCanvasGesture({
+    stageRef,
+    activeTool,
+    state: stateSnapshot,
+    sourceSize,
+    privacyDrawEnabled,
+    privacyStyle,
+    maskBrushMode,
+    maskBrushRadius,
+    wandPickActive,
+    onPickWandSeed,
+    onUpdateState,
+    onCommitSnapshot,
+  });
+
+  const interactiveCursor = viewport.spacePressed
+    ? 'cursor-grab'
+    : (activeTool === 'privacy' && privacyDrawEnabled) ||
+        (activeTool === 'cutout' && (maskBrushMode || wandPickActive))
+      ? 'cursor-crosshair'
+      : '';
+
+  const hintText = wandPickActive
+    ? 'Klik area warna latar pada foto untuk mengambil sampel warna.'
+    : HELPER_TEXT[activeTool];
 
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-[#E6EAF2] relative overflow-hidden">
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-auto">
+      <div
+        onWheel={viewport.handleWheel}
+        onPointerDown={(e) => viewport.startPanDrag(e)}
+        onPointerMove={(e) => viewport.movePanDrag(e)}
+        onPointerUp={() => viewport.endPanDrag()}
+        className="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-auto"
+      >
         <div
           ref={stageRef}
-          onPointerDown={startStagePointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
+          onPointerDown={(e) => {
+            if (!viewport.spacePressed) gesture.startStagePointerDown(e);
+          }}
+          onPointerMove={gesture.onPointerMove}
+          onPointerUp={gesture.onPointerUp}
           style={{
-            transform: `scale(${viewZoom})`,
+            transform: `translate(${viewport.pan.x}px, ${viewport.pan.y}px) scale(${viewport.viewZoom})`,
             transformOrigin: 'center center',
             backgroundImage: isTransparentBg
               ? 'linear-gradient(45deg, #CBD5E1 25%, #FFFFFF 25%), linear-gradient(-45deg, #CBD5E1 25%, #FFFFFF 25%), linear-gradient(45deg, transparent 75%, #CBD5E1 75%), linear-gradient(-45deg, transparent 75%, #CBD5E1 75%)'
@@ -91,65 +124,41 @@ export function StudioCanvasStage({
             backgroundSize: '18px 18px',
             backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0',
           }}
-          className={`relative inline-block shadow-md border border-[#0B1E4D]/20 bg-[#FDFCFA] select-none ${
-            (activeTool === 'privacy' && privacyDrawEnabled) || (activeTool === 'cutout' && maskBrushMode)
-              ? 'cursor-crosshair'
-              : ''
-          }`}
+          className={`relative inline-block shadow-md border border-[#0B1E4D]/20 bg-[#FDFCFA] select-none transition-transform duration-75 ${interactiveCursor}`}
         >
-          <canvas
-            ref={canvasRef}
-            className="block max-w-full max-h-[58vh] lg:max-h-[66vh] w-auto h-auto"
-          />
+          <canvas ref={canvasRef} className="block max-w-full max-h-[62vh] lg:max-h-[72vh] w-auto h-auto" />
+
+          {viewport.splitCompare && !isComparing && (
+            <CanvasSplitCompare
+              sourceCanvas={sourceCanvas}
+              ratio={viewport.splitRatio}
+              onChangeRatio={viewport.setSplitRatio}
+            />
+          )}
 
           <StudioCanvasOverlays
-            showCropHandles={activeTool === 'crop' && framing.frameMode === 'crop' && !isComparing}
+            showCropHandles={activeTool === 'crop' && framing.frameMode === 'crop' && !isComparing && !viewport.splitCompare}
             showPrivacyBoxes={activeTool === 'privacy' && !isComparing}
             crop={framing.cropRect}
             privacyRegions={privacyRegions}
-            draftBox={draftBox}
+            draftBox={gesture.draftBox}
             isComparing={isComparing}
-            onStartCropDrag={startCropDrag}
+            onStartCropDrag={gesture.startCropDrag}
             onRemovePrivacyBox={onRemovePrivacyBox}
           />
         </div>
       </div>
 
-      <StudioProgressOverlay
-        visible={aiRunning}
-        label={aiProgressText}
-        percent={aiProgressPercent}
-        engineQuality={aiEngineQuality}
-      />
+      <StudioProgressOverlay visible={aiRunning} label={aiProgressText} percent={aiProgressPercent} engineQuality={aiEngineQuality} />
 
-      <div className="flex items-center justify-between gap-3 px-4 py-2 bg-[#FDFCFA] border-t border-[#0B1E4D]/12 text-xs text-[#4D5B7C]">
-        <p className="truncate">{HELPER_TEXT[activeTool]}</p>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setViewZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
-            aria-label="Perkecil tampilan kanvas"
-            className="w-7 h-7 rounded-md hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] cursor-pointer"
-          >
-            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewZoom(1)}
-            className="px-2 py-1 rounded-md hover:bg-[#E6EAF2] text-[11px] font-bold text-[#141D33] cursor-pointer"
-          >
-            {Math.round(viewZoom * 100)}%
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
-            aria-label="Perbesar tampilan kanvas"
-            className="w-7 h-7 rounded-md hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] cursor-pointer"
-          >
-            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <StudioCanvasFooter
+        hintText={hintText}
+        splitCompare={viewport.splitCompare}
+        viewZoom={viewport.viewZoom}
+        onToggleSplit={() => viewport.setSplitCompare((v) => !v)}
+        onZoomBy={viewport.zoomBy}
+        onFitToScreen={viewport.fitToScreen}
+      />
     </div>
   );
 }

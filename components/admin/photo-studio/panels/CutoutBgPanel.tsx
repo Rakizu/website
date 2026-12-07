@@ -16,8 +16,10 @@ interface CutoutBgPanelProps {
   fallbackReason: string | null;
   maskBrushMode: 'erase' | 'restore' | null;
   maskBrushRadius: number;
+  wandPickActive: boolean;
   onSetBrushMode: (mode: 'erase' | 'restore' | null) => void;
   onSetBrushRadius: (r: number) => void;
+  onToggleWandPick: (active: boolean) => void;
   onRunCutout: () => void;
   onRestoreOriginal: () => void;
   onChangeBg: (patch: Partial<BackgroundSpec>) => void;
@@ -51,8 +53,10 @@ export function CutoutBgPanel({
   fallbackReason,
   maskBrushMode,
   maskBrushRadius,
+  wandPickActive,
   onSetBrushMode,
   onSetBrushRadius,
+  onToggleWandPick,
   onRunCutout,
   onRestoreOriginal,
   onChangeBg,
@@ -62,22 +66,20 @@ export function CutoutBgPanel({
   const deviceNotice = useSyncExternalStore(subscribeNoop, getSyncDeviceNotice, () => null);
 
   return (
-    <div className="space-y-3.5">
-      <div className="space-y-2">
+    <div className="space-y-4">
+      <div className="space-y-2.5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D5B7C]">
           1. Hapus &amp; Ganti Latar
         </h3>
 
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-1.5">
           {ENGINE_OPTIONS.map((mode) => (
             <button
               key={mode.id}
               type="button"
-              onClick={() =>
-                onChangeBg({ engineQuality: mode.id, edgeCrispness: mode.defaultCrispness })
-              }
+              onClick={() => onChangeBg({ engineQuality: mode.id, edgeCrispness: mode.defaultCrispness })}
               aria-pressed={background.engineQuality === mode.id}
-              className={`py-1.5 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
+              className={`py-2 px-2 rounded-lg border text-xs font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
                 background.engineQuality === mode.id
                   ? 'bg-[#0B1E4D] text-white border-[#0B1E4D]'
                   : 'bg-[#FDFCFA] text-[#4D5B7C] border-[#0B1E4D]/15 hover:text-[#141D33]'
@@ -92,7 +94,7 @@ export function CutoutBgPanel({
           type="button"
           onClick={onRunCutout}
           disabled={aiStatus === 'running'}
-          className="w-full p-2.5 rounded-xl border-2 border-[#1B45B4] bg-[#F8F7F4] hover:bg-[#E6EAF2] text-left flex items-center gap-3 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
+          className="w-full p-3 rounded-xl border-2 border-[#1B45B4] bg-[#F8F7F4] hover:bg-[#E6EAF2] text-left flex items-center gap-3 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
         >
           <CheckerboardSplitPreview />
           <div className="min-w-0 flex-1">
@@ -104,19 +106,19 @@ export function CutoutBgPanel({
         </button>
 
         {deviceNotice && background.engineQuality === 'fast' && (
-          <div className="p-2 rounded-lg bg-[#F8F7F4] border border-[#0B1E4D]/12 text-[11px] text-[#4D5B7C]">
+          <div className="p-2.5 rounded-lg bg-[#F8F7F4] border border-[#0B1E4D]/12 text-xs text-[#4D5B7C]">
             Di HP/tablet, pilih mode <strong>Cloud HD</strong> agar lebih ringan dan stabil.
           </div>
         )}
 
         {hasCutout && (
-          <div className="px-2.5 py-1.5 rounded-lg bg-[#E6EAF2]/70 border border-[#0B1E4D]/10 text-[11px] font-medium text-[#0B1E4D]">
+          <div className="px-3 py-2 rounded-lg bg-[#E6EAF2]/70 border border-[#0B1E4D]/10 text-xs font-medium text-[#0B1E4D]">
             {ENGINE_BADGES[activeEngineUsed]}
           </div>
         )}
 
         {fallbackReason && (
-          <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
             {fallbackReason}
           </div>
         )}
@@ -142,8 +144,10 @@ export function CutoutBgPanel({
             activeEngineUsed={activeEngineUsed}
             maskBrushMode={maskBrushMode}
             maskBrushRadius={maskBrushRadius}
+            wandPickActive={wandPickActive}
             onSetBrushMode={onSetBrushMode}
             onSetBrushRadius={onSetBrushRadius}
+            onToggleWandPick={onToggleWandPick}
             onChangeBg={onChangeBg}
           />
         </>
