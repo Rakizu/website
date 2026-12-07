@@ -110,7 +110,7 @@ export async function removeBackgroundLocally(
     try {
       baseAlpha = await runBiRefNetMask(sourceCanvas, onProgress);
     } catch {
-      fallbackReason = 'BiRefNet tidak tersedia di perangkat ini, memakai AI Cepat FP16.';
+      fallbackReason = 'BRIA RMBG-1.4 Pro gagal dimuat di perangkat ini, memakai AI Cepat FP16.';
       onProgress?.({ label: 'Beralih ke mode cadangan FP16...', percent: 25 });
       baseAlpha = await runImglyFp16Mask(sourceCanvas, onProgress);
       engineUsed = 'fast';
