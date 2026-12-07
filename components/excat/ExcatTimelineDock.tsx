@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Lock, Unlock, Volume2, VolumeX } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { secondsToTicks, ticksToSeconds, type Tick, type TickLen } from '@/lib/excat/core/ticks';
@@ -21,17 +21,20 @@ interface ExcatTimelineDockProps {
   readonly playhead: Tick;
   readonly durationTicks: TickLen;
   readonly selectedClipId: string | null;
+  readonly toolMode: TimelineToolMode;
+  readonly snapEnabled: boolean;
+  readonly zoomFitRef?: React.MutableRefObject<(() => void) | null>;
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly visualCache?: MediaVisualCache;
+  readonly onSetToolMode: (m: TimelineToolMode) => void;
+  readonly onToggleSnap: () => void;
   readonly onSelectClip: (clipId: string | null) => void;
   readonly onSeek: (at: Tick) => void;
 }
 
 export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
   const [pxPerSec, setPxPerSec] = useState(64);
-  const [toolMode, setToolMode] = useState<TimelineToolMode>('select');
-  const [snapEnabled, setSnapEnabled] = useState(true);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; clip: ClipItem } | null>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
 
@@ -45,7 +48,7 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
 
   const { startClipGesture, clientXToTick, snapGuidePx } = useTimelinePointer({
     sequence, dispatcher: p.dispatcher, playhead: p.playhead, pxPerSec,
-    snapEnabled, toolMode, trackListRef: trackScrollRef, onSelectClip: p.onSelectClip,
+    snapEnabled: p.snapEnabled, toolMode: p.toolMode, trackListRef: trackScrollRef, onSelectClip: p.onSelectClip,
   });
 
   const nudgeClip = (clip: ClipItem, deltaSec: number) => {
@@ -60,6 +63,13 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
     setPxPerSec(Math.max(16, Math.min(240, Math.floor(avail / seqSec))));
   };
 
+  const { zoomFitRef } = p;
+  useEffect(() => {
+    if (!zoomFitRef) return;
+    zoomFitRef.current = handleZoomFit;
+    return () => { zoomFitRef.current = null; };
+  });
+
   return (
     <section aria-label={p.t.timeline.trackHeader} className="h-[256px] lg:h-[288px] bg-[#161619] border-t border-white/10 text-[#F4F4F5] flex flex-col shrink-0">
       <ExcatSequenceTabs doc={p.doc} dispatcher={p.dispatcher} labels={labels} />
@@ -69,13 +79,13 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
         dispatcher={p.dispatcher}
         playhead={p.playhead}
         selectedClip={selectedClip}
-        toolMode={toolMode}
-        snapEnabled={snapEnabled}
+        toolMode={p.toolMode}
+        snapEnabled={p.snapEnabled}
         pxPerSec={pxPerSec}
         t={p.t}
         labels={labels}
-        onSetToolMode={setToolMode}
-        onToggleSnap={() => setSnapEnabled((v) => !v)}
+        onSetToolMode={p.onSetToolMode}
+        onToggleSnap={p.onToggleSnap}
         onClearSelection={() => p.onSelectClip(null)}
         onZoomDelta={(d) => setPxPerSec((z) => Math.max(16, Math.min(240, z + d)))}
         onZoomFit={handleZoomFit}
@@ -130,7 +140,7 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
                       leftPx={Math.round(ticksToSeconds(clip.start) * pxPerSec)}
                       widthPx={Math.max(24, Math.round(ticksToSeconds(clip.length) * pxPerSec))}
                       selected={clip.id === p.selectedClipId}
-                      toolMode={toolMode}
+                      toolMode={p.toolMode}
                       filmstripUrls={clip.mediaId ? p.visualCache?.filmstrips.get(clip.mediaId) : undefined}
                       waveformPeaks={clip.mediaId ? p.visualCache?.waveforms.get(clip.mediaId) : undefined}
                       labels={labels}

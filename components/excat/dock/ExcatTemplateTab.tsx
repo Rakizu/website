@@ -12,7 +12,7 @@ import { triggerBlobDownload } from '@/hooks/excat/session-helpers';
 interface ExcatTemplateTabProps {
   readonly doc: ExcatDocument;
   readonly locale: ExcatLocale;
-  readonly onApplyTemplateDoc: (name: string, nextDoc: ExcatDocument) => void;
+  readonly onApplyTemplateDoc: (name: string, nextDoc: ExcatDocument, bindings?: Record<string, string>) => void;
   readonly onNotify: (msg: string) => void;
 }
 
@@ -73,7 +73,7 @@ export function ExcatTemplateTab({ doc, locale, onApplyTemplateDoc, onNotify }: 
     }
     const res = instantiateTemplate(loadedTpl, map);
     if (!res.ok) { onNotify(res.errors[0] ?? 'Missing slot binding'); return; }
-    onApplyTemplateDoc(loadedTpl.name, res.doc);
+    onApplyTemplateDoc(loadedTpl.name, res.doc, bindings);
   };
 
   const visibleStarters = STARTER_RECIPE_LIST.filter((r) => cat === 'all' || r.category === cat);

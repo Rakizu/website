@@ -85,11 +85,13 @@ export function useExcatTransport(
     const myToken = ++renderTokenRef.current;
     const mode = previewQuality === 'full' ? 'original' : previewQuality === 'proxy' ? 'proxy' : snap.resting ? 'original' : 'proxy';
     void (async () => {
+      const seq = doc.sequences[doc.activeSequenceId];
       const sources = new Map<string, CanvasImageSource>();
       for (const layer of plan.layers) {
         if (layer.kind === 'media' && layer.mediaId) {
+          const clip = seq?.clips[layer.clipId];
           const tSec = ticksToSeconds(layer.sourceTime);
-          const img = await framePool.getFrame(layer.mediaId, tSec, mode);
+          const img = await framePool.getFrame(layer.mediaId, tSec, mode, { reversed: Boolean(clip?.reversed) });
           if (img) sources.set(layer.clipId, img);
           if (snap.playing) {
             framePool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08, tSec + 0.12], mode);

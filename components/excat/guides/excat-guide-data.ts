@@ -116,25 +116,25 @@ export function getGuideIconsGlossary(locale: ExcatLocale): readonly GuideIconGl
   if (locale === 'en') {
     return [
       { iconId: 'split', name: 'Split', shortcut: 'Ctrl+B / S', desc: 'Cuts the selected clip into two pieces right at the playhead.' },
-      { iconId: 'deleteLeft', name: 'Delete Left', shortcut: 'Q (Part 2)', desc: 'Trims the clip start edge up to the playhead cleanly.' },
-      { iconId: 'deleteRight', name: 'Delete Right', shortcut: 'W (Part 2)', desc: 'Trims everything after the playhead on the selected clip.' },
+      { iconId: 'deleteLeft', name: 'Delete Left', shortcut: 'Q', desc: 'Trims the clip start edge up to the playhead cleanly.' },
+      { iconId: 'deleteRight', name: 'Delete Right', shortcut: 'W', desc: 'Trims everything after the playhead on the selected clip.' },
       { iconId: 'magnet', name: 'Main Track Magnet', shortcut: 'P', desc: 'Automatically pulls trailing clips left when you delete a middle clip.' },
       { iconId: 'snap', name: 'Auto Snapping', shortcut: 'N', desc: 'Helps clip edges align cleanly to the playhead and neighboring clips.' },
-      { iconId: 'linkage', name: 'Linkage', shortcut: 'L', desc: 'Keeps overlay text/audio aligned when editing main track footage.' },
-      { iconId: 'freeze', name: 'Freeze Frame', desc: 'Captures the current video frame into a still hold segment (Part 2).' },
-      { iconId: 'reverse', name: 'Reverse', desc: 'Plays the selected clip backwards smoothly from local cache (Part 2/5).' },
-      { iconId: 'detach', name: 'Detach Audio', desc: 'Separates embedded video sound onto its own editable Audio track (Part 2).' },
+      { iconId: 'linkage', name: 'Linkage', shortcut: 'Shift+L', desc: 'Keeps overlay text/audio aligned when editing main track footage.' },
+      { iconId: 'freeze', name: 'Freeze Frame', desc: 'Captures the current video frame into a still hold segment.' },
+      { iconId: 'reverse', name: 'Reverse', desc: 'Plays the selected clip backwards cleanly from local cache.' },
+      { iconId: 'detach', name: 'Detach Audio', desc: 'Separates embedded video sound onto its own editable Audio track.' },
     ];
   }
   return [
     { iconId: 'split', name: 'Split (Belah)', shortcut: 'Ctrl+B / S', desc: 'Membelah klip yang dipilih tepat pada posisi garis playhead.' },
-    { iconId: 'deleteLeft', name: 'Potong Kiri', shortcut: 'Q (Part 2)', desc: 'Membuang bagian kiri klip hingga ke posisi playhead.' },
-    { iconId: 'deleteRight', name: 'Potong Kanan', shortcut: 'W (Part 2)', desc: 'Membuang sisa kanan klip mulai dari posisi playhead.' },
+    { iconId: 'deleteLeft', name: 'Potong Kiri', shortcut: 'Q', desc: 'Membuang bagian kiri klip hingga ke posisi playhead.' },
+    { iconId: 'deleteRight', name: 'Potong Kanan', shortcut: 'W', desc: 'Membuang sisa kanan klip mulai dari posisi playhead.' },
     { iconId: 'magnet', name: 'Track Magnetik', shortcut: 'P', desc: 'Merapatkan klip berikutnya secara otomatis saat ada klip yang dihapus.' },
     { iconId: 'snap', name: 'Auto Snapping', shortcut: 'N', desc: 'Menempelkan tepi klip ke garis playhead/klip lain saat digeser.' },
-    { iconId: 'linkage', name: 'Linkage', shortcut: 'L', desc: 'Menjaga audio & teks terkait tetap sejajar saat track utama berubah.' },
-    { iconId: 'freeze', name: 'Freeze Frame', desc: 'Membekukan 1 frame video menjadi segmen diam (aktif di Part 2).' },
-    { iconId: 'reverse', name: 'Reverse (Balik)', desc: 'Memutar klip secara mundur dari belakang (aktif di Part 2/5).' },
-    { iconId: 'detach', name: 'Pisah Audio', desc: 'Memisahkan suara video menjadi klip audio terpisah agar bebas diedit (Part 2).' },
+    { iconId: 'linkage', name: 'Linkage', shortcut: 'Shift+L', desc: 'Menjaga audio & teks terkait tetap sejajar saat track utama berubah.' },
+    { iconId: 'freeze', name: 'Freeze Frame', desc: 'Membekukan 1 frame video menjadi segmen diam.' },
+    { iconId: 'reverse', name: 'Reverse (Balik)', desc: 'Memutar klip secara mundur dari cache lokal.' },
+    { iconId: 'detach', name: 'Pisah Audio', desc: 'Memisahkan suara video menjadi klip audio terpisah agar bebas diedit.' },
   ];
 }

@@ -11,6 +11,7 @@ import { useExcatKeymap } from '@/hooks/excat/useExcatKeymap';
 import { useExcatLocale } from '@/hooks/excat/useExcatLocale';
 import { useExcatSession } from '@/hooks/excat/useExcatSession';
 import { useExcatTransport } from '@/hooks/excat/useExcatTransport';
+import type { TimelineToolMode } from '@/hooks/excat/useTimelinePointer';
 import { ExcatInspectorPanel } from './ExcatInspectorPanel';
 import { ExcatLeftDock, type ExternalLutPreset } from './ExcatLeftDock';
 import { ExcatPreviewMonitor } from './ExcatPreviewMonitor';
@@ -26,8 +27,11 @@ export interface ExcatWorkspaceProps {
 
 export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const zoomFitRef = useRef<(() => void) | null>(null);
   const [modal, setModal] = useState<'none' | 'projects' | 'export' | 'guide' | 'ai'>('none');
   const [maskBrushOpen, setMaskBrushOpen] = useState(false);
+  const [toolMode, setToolMode] = useState<TimelineToolMode>('select');
+  const [snapEnabled, setSnapEnabled] = useState(true);
   const [mobilePane, setMobilePane] = useState<'monitor' | 'assets' | 'inspector'>('monitor');
 
   const { locale, toggleLocale, t } = useExcatLocale('id');
@@ -52,6 +56,9 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
     onRemoveSelected: () => { if (session.selectedClipId) { session.dispatcher.dispatch({ op: 'clipRemove', clipIds: [session.selectedClipId] }); session.setSelectedClipId(null); } },
     onAddMarker: () => session.dispatcher.dispatch({ op: 'markerSet', at: transport.playhead, label: 'Marker', kind: 'note' }),
     onUndo: () => session.dispatcher.undo(), onRedo: () => session.dispatcher.redo(), onSave: () => { void session.saveCurrentProject(); },
+    onSelectToolMode: setToolMode, onToggleSnap: () => setSnapEnabled((v) => !v), onZoomFit: () => zoomFitRef.current?.(),
+    onToggleMagnet: () => session.dispatcher.dispatch({ op: 'sequenceSetLinkage', magnetic: !seq.magnetic }),
+    onToggleLinkage: () => session.dispatcher.dispatch({ op: 'sequenceSetLinkage', linkedAudio: !seq.linkedAudio }),
   });
 
   const handleCaptureStill = async () => {
@@ -85,7 +92,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
         </div>
       </div>
 
-      <ExcatTimelineDock doc={session.doc} dispatcher={session.dispatcher} playhead={transport.playhead} durationTicks={transport.durationTicks} selectedClipId={session.selectedClipId} locale={locale} t={t} visualCache={session.visualCache} onSelectClip={session.setSelectedClipId} onSeek={transport.seek} />
+      <ExcatTimelineDock doc={session.doc} dispatcher={session.dispatcher} playhead={transport.playhead} durationTicks={transport.durationTicks} selectedClipId={session.selectedClipId} toolMode={toolMode} snapEnabled={snapEnabled} zoomFitRef={zoomFitRef} locale={locale} t={t} visualCache={session.visualCache} onSetToolMode={setToolMode} onToggleSnap={() => setSnapEnabled((v) => !v)} onSelectClip={session.setSelectedClipId} onSeek={transport.seek} />
 
       <ExcatWorkspaceModals session={session} playhead={transport.playhead} locale={locale} t={t} projectsOpen={modal === 'projects'} exportOpen={modal === 'export'} guideOpen={modal === 'guide'} aiModelsOpen={modal === 'ai'} onCloseProjects={() => setModal('none')} onCloseExport={() => setModal('none')} onCloseGuide={() => setModal('none')} onCloseAiModels={() => setModal('none')} onReplayTour={triggerExcatTourReplay} />
 

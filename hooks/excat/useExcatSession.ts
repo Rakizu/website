@@ -56,12 +56,20 @@ export function useExcatSession() {
     return () => { active = false; };
   }, [rt]);
 
-  const applyTemplateDoc = useCallback((name: string, nextDoc: ExcatDocument) => {
+  useEffect(() => { rt.framePool.configureReverseStorage(rt.storage, projectId); }, [rt, projectId]);
+  useEffect(() => () => { revokeFilmstripUrls(rt.visualCache); void rt.framePool.dispose(); }, [rt]);
+
+  const applyTemplateDoc = useCallback((name: string, nextDoc: ExcatDocument, bindings?: Record<string, string>) => {
+    for (const [slotId, srcId] of Object.entries(bindings ?? {})) {
+      rt.framePool.aliasMedia(srcId, slotId);
+      const pcm = rt.pcmMap.get(srcId);
+      if (pcm) rt.pcmMap.set(slotId, pcm);
+    }
     setDispatcher(new ExcatDispatcher(nextDoc));
     setProjectName(name);
     setSelectedClipId(null);
     setNotice(`Template "${name}" dimuat.`);
-  }, []);
+  }, [rt]);
 
   const loadIntoEngine = useCallback(async (id: string, name: string, nextDoc: ExcatDocument) => {
     setDispatcher(new ExcatDispatcher(nextDoc));
@@ -91,10 +99,7 @@ export function useExcatSession() {
     setNotice('Proyek tersimpan ke disk browser (OPFS).');
   }, [rt, dispatcher, projectId, projectName, refreshRecents]);
 
-  const deleteSavedProject = useCallback(async (id: string) => {
-    await rt.sessionMgr.deleteProject(id);
-    await refreshRecents();
-  }, [rt, refreshRecents]);
+  const deleteSavedProject = useCallback(async (id: string) => { await rt.sessionMgr.deleteProject(id); await refreshRecents(); }, [rt, refreshRecents]);
 
   const importMediaFiles = useCallback(async (files: FileList | File[], playhead: Tick) => {
     let lastId: string | null = null;

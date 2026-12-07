@@ -1,0 +1,121 @@
+<!-- SPDX-License-Identifier: MIT -->
+# EXCat Canonical Ecosystem Contract
+
+Authoritative single source of truth for **EXCat** (Clean-Room MIT Web Video Studio) inside `/Users/rakizu/Development/Project/school/web`. Automated test `tests/excat-contract-e2e.test.ts` verifies zero drift between this document and runtime TypeScript/React registries.
+
+---
+
+## 1. Architecture & License Isolation Contract
+- **MIT Core Boundary:** `lib/excat/`, `hooks/excat/`, `components/excat/` MUST carry `// SPDX-License-Identifier: MIT`, contain **0** imports of `@/lib/cms`, `@/lib/cloudinary`, `@/lib/auth`, or `AdminShell`, and contain **0** `react` imports inside `lib/excat/`.
+- **Clean-Room Rule:** Zero AGPL source code copied from `jub0t/Concat`; zero copyrighted binary assets from ByteDance/CapCut.
+- **File Discipline:** Every `.ts` and `.tsx` file under `lib/excat/`, `hooks/excat/`, `components/excat/`, `components/admin/excat/` MUST remain `<= 180` LOC.
+- **Host Adapter Boundary:** Only `components/admin/excat/StandaloneExcatClient.tsx` and `app/admin/studio-video/page.tsx` connect EXCat into CMS Admin navigation/auth/photo presets.
+
+---
+
+## 2. Mutation Commands (`ExcatDispatcher.dispatch` / `command-types.ts`)
+All timeline and project state mutations MUST go through these **33 canonical `ExcatCommand` ops**:
+`mediaAdd`, `laneAdd`, `laneToggle`, `clipAdd`, `clipTrim`, `clipSplit`, `clipMove`, `clipRemove`, `clipFreezeFrame`, `clipDetachAudio`, `clipSetReversed`, `clipToggleDisabled`, `clipTrimRippleEdge`, `clipSetTransform`, `clipSetCrop`, `clipSetSpeed`, `clipSetAudio`, `keyframeSet`, `keyframeClear`, `effectAdd`, `effectUpdate`, `effectRemove`, `titleSet`, `captionsApplyStyleAll`, `titleStyleWords`, `markerSet`, `markerRemove`, `sequenceSetFrame`, `sequenceSetLinkage`, `sequenceAdd`, `sequenceSelect`, `sequenceRename`, `sequenceRemove`.
+
+## 3. JSON-RPC 2.0 & MCP Runtime Bridge (`agent-bridge.ts` / `runtime-bridge.ts`)
+Exposed globally on `window.__EXCAT_RPC__` when `ExcatWorkspace` mounts (cleaned up on unmount):
+- **MCP Methods:** `tools/list`, `tools/call`
+- **Canonical Tool Names (7):** `version`, `timeline.read`, `project.get`, `project.serialize`, `edit.apply`, `edit.undo`, `edit.redo`
+
+---
+
+## 4. UI Component Tree & Pane Wiring
+- **Root Shell (`ExcatWorkspace.tsx`):**
+  - `ExcatTopBar.tsx` -> `leadingNavSlot`, Project switcher (`projects` modal), Save OPFS (`Ctrl+S`), Guide (`guide` modal + onboarding replay), Aspect Presets (`16:9`, `9:16`, `1:1`, `4:5`), `Undo`/`Redo`, Background Job Indicator, Locale Switcher (`id` | `en`), AI Models (`ai` modal), Export (`export` modal).
+  - `ExcatLeftDock.tsx` -> Horizontal Dock Tabs (`ExcatDockTabBar.tsx`, **9 canonical `ExcatDockTabId` tabs**):
+    - `media` -> Upload media, import `.srt`/`.vtt`, import CapCut `draft_content.json`, filter pills (`all|video|audio|image`), `ExcatMediaGrid` (`+` places at playhead).
+    - `audio` -> `ExcatAudioTab.tsx`: Mic voiceover recorder -> WAV on timeline, Whisper Auto-Caption, Beat Markers, 80Hz Cleanup, `ExcatTtsSubPanel.tsx`, and **43 SFX** preview/insert.
+    - `text` -> `ExcatTextDockTab.tsx`: Add Title, Add Subtitle, **4 Title/Lower-Third Presets**, Stickers (`BUILTIN_STICKER_SHAPES`).
+    - `stickers` -> `ExcatTextDockTab.tsx` (Stickers mode): **6 vector sticker shapes**.
+    - `effects` -> `ExcatEffectCardGrid.tsx`: Visual `stylize`, `key`, `mask` descriptors with `ExcatEffectHoverCanvas.tsx` (live 15fps mini preview) + `+` apply to clip or `Layers` add overlay clip.
+    - `transitions` -> `ExcatEffectCardGrid.tsx`: `transition` & `animation` descriptors + overlay clip placement (paired A-to-B cross-blend when spanning cut seam).
+    - `filters` -> Studio external `.cube` LUTs + `color:cinematic`, `color:mono`, `lut:cube17`, and **36 preset filters** across 6 groups (`Everyday`, `Portrait`, `Cinematic`, `Film`, `Scenery`, `Vibe`).
+    - `adjust` -> Manual parametric adjustments (`color:adjust`, `color:vignette`).
+    - `templates` -> `ExcatTemplateTab.tsx`: **14 Starter Templates** gallery (`all|reels|cinema|news|promo|retro`), `.excat-template` JSON import/export, slot binding (`useExcatSession.applyTemplateDoc` aliases `framePool` & `pcmMap` to `slot_*`).
+  - `ExcatPreviewMonitor.tsx` -> WebGPU/Canvas2D monitor canvas, `ExcatMonitorGizmo.tsx` (8-handle drag/scale/rotate + crop), `ExcatMaskBrushOverlay.tsx` (0..1 brush mask painter), `ExcatVuMeter.tsx` (stereo L/R), Quality selector (`auto|full|half|proxy`), Still Snapshot PNG, Fullscreen.
+  - `ExcatInspectorPanel.tsx` -> Sequence frame/FPS/bg when unselected; **5 canonical `InspectorTabId` tabs** when clip selected (`video`, `audio`, `speed`, `anim`, `adjust`) + `ExcatCurveEditorModal.tsx` (Bezier curve editor).
+  - `ExcatTimelineDock.tsx` -> `ExcatSequenceTabs.tsx` (multi-sequence add/select/rename/remove), `ExcatTimelineToolbar.tsx`, track controls (`muted`, `hidden`, `locked`), `ExcatTimelineClipCard.tsx` (filmstrips + PCM waveform + drag/trim/blade pointer gestures via `useTimelinePointer`), `ExcatClipContextMenu.tsx`.
+
+## 5. Canonical Keyboard Shortcuts (`useExcatKeymap.ts` — Zero Collisions)
+| Keys | Action | Target Handler |
+| :--- | :--- | :--- |
+| `Space` | Play / Pause | `onTogglePlay` |
+| `J` / `K` / `L` | Shuttle Reverse / Stop / Forward | `onShuttle(-1\|0\|1)` |
+| `ArrowLeft` / `ArrowRight` | Step 1 Frame | `onStepFrame` |
+| `A` | Select Tool Mode | `onSelectToolMode('select')` |
+| `B` | Blade / Razor Tool Mode | `onSelectToolMode('blade')` |
+| `Ctrl+B` / `S` | Split Selected Clip | `onSplitSelected` |
+| `Q` / `W` | Ripple Trim Left / Right Edge | `onTrimLeftRipple` / `onTrimRightRipple` |
+| `Delete` / `Backspace` | Delete Selected Clip | `onRemoveSelected` |
+| `M` | Add Timeline Marker | `onAddMarker` |
+| `P` | Toggle Main Track Magnet | `onToggleMagnet` |
+| `N` | Toggle Auto Snapping | `onToggleSnap` |
+| `Shift+L` | Toggle Track Linkage | `onToggleLinkage` |
+| `Shift+Z` | Zoom Timeline to Fit | `onZoomFit` |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo | `onUndo` / `onRedo` |
+| `Ctrl+S` | Save Project to OPFS | `onSave` |
+
+---
+
+## 6. Canonical Effect, Filter, Transition, Animation & Mask IDs (`listEffects()`)
+
+### Color & Filters (`40` descriptors + `1` LUT)
+- **Core Color:** `color:adjust`, `color:vignette`, `color:mono`, `color:cinematic`, `lut:cube17`
+- **Everyday:** `filter:fresh`, `filter:clear-milk`, `filter:ivory`, `filter:crisp-daylight`, `filter:studio-clean`, `filter:golden-hour`
+- **Portrait:** `filter:soft-portrait`, `filter:dark-chocolate`, `filter:sunset-peach`, `filter:warm-skin`
+- **Cinematic:** `filter:teal-orange`, `filter:moody-blue`, `filter:bleach-bypass`, `filter:tokyo-night`, `filter:documentary`, `filter:cine-amber`
+- **Film:** `filter:warm-film`, `filter:kodak-gold`, `filter:fuji-velvia`, `filter:matte-vintage`, `filter:retro-90s`, `filter:sepia-heritage`
+- **Scenery:** `filter:cloudless-sky`, `filter:forest-emerald`, `filter:desert-sand`, `filter:arctic-cool`, `filter:autumn-glow`, `filter:hdr-vivid`
+- **Vibe:** `filter:cyber-neon`, `filter:pastel-dream`, `filter:noir-hc`, `filter:duotone-cyan`, `filter:duotone-gold`, `filter:light-leak-warm`, `filter:light-leak-prism`, `filter:lens-flare`
+
+### Stylize, Optics, Geometry, Retro & Key (`42` descriptors)
+- **Core Stylize & Key:** `stylize:blur`, `stylize:sharpen`, `stylize:grain`, `stylize:chromatic`, `stylize:retro`, `key:chroma`
+- **Optics (`stylize-optics.ts`):** `fx:halation`, `fx:corona-glow`, `fx:lens-flare`, `fx:blur-frame`, `fx:motion-blur`, `fx:radial-blur`, `fx:tilt-shift`, `fx:hdr-clarity`
+- **Geometry (`stylize-geometry.ts`):** `fx:split-screen-2`, `fx:split-screen-3`, `fx:split-screen-4`, `fx:mirror-h`, `fx:mirror-v`, `fx:kaleidoscope`, `fx:ripple`, `fx:fisheye`, `fx:pixelate`, `fx:halftone`, `fx:emboss`, `fx:neon-outline`, `fx:posterize`, `fx:invert`
+- **Retro & Rhythm (`stylize-retro-rhythm.ts`):** `fx:flash`, `fx:strobe`, `fx:flicker`, `fx:beat-pulse`, `fx:rgb-flash`, `fx:glitch`, `fx:vhs-tracking`, `fx:old-film`, `fx:crt-monitor`, `fx:tv-static`, `fx:shake`, `fx:impact-zoom`, `fx:thermal`, `fx:cctv`
+
+### Transitions (`31` descriptors)
+- **Core:** `transition:dissolve`, `transition:dip-black`, `transition:dip-white`, `transition:slide-left`, `transition:slide-right`, `transition:wipe-left`, `transition:zoom-in`
+- **Extended (`catalog-transitions-ext.ts`):** `transition:luma-wipe`, `transition:doors-open`, `transition:doors-close`, `transition:blinds-h`, `transition:blinds-v`, `transition:mosaic`, `transition:spin-cw`, `transition:spin-ccw`, `transition:whip-left`, `transition:whip-right`, `transition:whip-up`, `transition:whip-down`, `transition:blur-dissolve`, `transition:flash-glare`, `transition:glitch-cut`, `transition:flash-white`, `transition:flash-black`, `transition:burn`, `transition:iris`, `transition:curtain`, `transition:page-slide`, `transition:zoom-out`, `transition:shake-cut`, `transition:light-sweep`
+
+### Animations (`34` descriptors)
+- **Core:** `anim:fade-in`, `anim:fade-out`, `anim:slide-up`, `anim:pop-in`, `anim:zoom-pulse`, `anim:float-loop`
+- **Extended (`catalog-animations-ext.ts`):** `anim:slide-left`, `anim:slide-right`, `anim:slide-down`, `anim:zoom-in`, `anim:zoom-out`, `anim:bounce-in`, `anim:bounce-pop`, `anim:typewriter`, `anim:3d-slant`, `anim:outline-reveal`, `anim:sparkle-sweep`, `anim:rgb-split-out`, `anim:dolly-zoom-in`, `anim:dolly-pull-out`, `anim:swing`, `anim:spin-in`, `anim:glitch-in`, `anim:type-rise`, `anim:shake-loop`, `anim:pulse-beat`, `anim:heartbeat`, `anim:pendulum`, `anim:wobble`, `anim:blink`, `anim:rock`, `anim:breathe`, `anim:flip-in`, `anim:tilt-loop`
+
+### Parametric Masks (`3` descriptors)
+`mask:rect`, `mask:circle`, `mask:linear`
+
+---
+
+## 7. Canonical Audio Effects, Voice FX & SFX Catalog (`lib/excat/media/`)
+- **Clip Audio Effect IDs (`audio-graph.ts`):** `audio:voice-cleanup`, `audio:voice-isolate`, `audio:auto-duck`, `audio:voice-fx`
+- **12 Canonical `VoiceEffectKind` Modes:** `none`, `chipmunk`, `deep`, `robot`, `telephone`, `echo`, `broadcast`, `radio`, `lofi`, `megaphone`, `cathedral`, `vinyl`
+- **4 Canonical `LOCAL_TTS_VOICES`:** `kokoro_indo_female`, `kokoro_indo_male`, `kokoro_narrator`, `kokoro_cheerful`
+- **43 Canonical `SFX_CATALOG` IDs (`sfx-library.ts` + `sfx-catalog-ext.ts`):**
+  - *Transition:* `sfx_whoosh_soft`, `sfx_whip_pan`, `sfx_swoosh_air`, `sfx_riser_cine`, `sfx_page_turn`, `sfx_record_scratch`, `sfx_riser_short`, `sfx_sweep_down`, `sfx_woosh_heavy`
+  - *UI:* `sfx_pop_bubble`, `sfx_click_ui`, `sfx_shutter_cam`, `sfx_type_key`, `sfx_notify_ping`, `sfx_tick_clock`, `sfx_ding_success`, `sfx_boing`, `sfx_cartoon_pop`, `sfx_cam_flash`, `sfx_type_burst`
+  - *Impact:* `sfx_impact_cine`, `sfx_bass_drop`, `sfx_thud_heavy`, `sfx_glitch_hit`, `sfx_laser_zap`, `sfx_slam_door`, `sfx_boom_drama`, `sfx_sub_drop`, `sfx_glitch_zap`, `sfx_cinematic_hit`
+  - *Musical:* `sfx_chime_warm`, `sfx_bell_school`, `sfx_sparkle_up`, `sfx_alert_beep`, `sfx_cash_ding`, `sfx_chime_bell2`, `sfx_heartbeat_sfx`
+  - *Ambience:* `sfx_vinyl_hiss`, `sfx_wind_room`, `sfx_applause_sim`, `sfx_crowd_cheer`, `sfx_rain_pad`, `sfx_room_tone`
+
+---
+
+## 8. Canonical Text, Stickers, Speed Ramps & Starter Templates
+- **5 Viral Caption Presets (`caption-presets.ts`):** `cap:hormozi`, `cap:box-karaoke`, `cap:neon-glow`, `cap:editorial`, `cap:news-line`
+- **4 Title & Lower-Third Presets (`caption-presets.ts`):** `ttl:dolly-cinema`, `ttl:lower-third`, `ttl:typewriter`, `ttl:hook-banner`
+- **6 Vector Sticker Shapes (`shape-renderer.ts`):** `shape:lower-third`, `shape:spotlight-circle`, `shape:gold-star`, `shape:callout-arrow`, `shape:pill-tag`, `shape:frame-border`
+- **8 Speed Ramp Presets (`speed-presets.ts`):** `montage`, `hero`, `bullet`, `jump-cut`, `flash-in`, `flash-out`, `velocity`, `dolly-ease`
+- **14 Built-In Starter Templates (`starter-templates-data.ts`):** `tpl_reels_dump`, `tpl_velocity`, `tpl_dolly_cam`, `tpl_color_grade`, `tpl_glow_up`, `tpl_liputan_berita`, `tpl_travel_vlog`, `tpl_podcast_reels`, `tpl_promo_produk`, `tpl_tutorial_edu`, `tpl_retro_vhs`, `tpl_intro_outro`, `tpl_event_wisuda`, `tpl_lyric_quote`
+
+---
+
+## 9. Host Storage & Persistence Contract
+- **Timebase:** `705_600_000` ticks/second (`ticks.ts`).
+- **OPFS Paths (`projects/<projectId>/`):** `excat.manifest.json`, `project.excat.json`, `project.prev.json`, `media/`, `cache/reverse/`, `cache/masks/`, `cache/export-checkpoint.json`.
+- **Browser Preferences (`localStorage`):** `excat_locale` (`'id' | 'en'`), `excat_tour_seen_v1` (`'1'`).
+- **Session Unmount Lifecycle:** `useExcatSession` revokes active `visualCache` blob URLs via `revokeFilmstripUrls()` and calls `framePool.dispose()`; `useExcatTransport` disposes `audio` and `compositor`; `ExcatWorkspace` detaches `window.__EXCAT_RPC__`.

@@ -34,7 +34,7 @@ interface ExcatLeftDockProps {
   readonly onImportCapCut: (file: File) => void;
   readonly onRunBeatMarkers: () => void;
   readonly onRunWhisperCaptions: () => void;
-  readonly onApplyTemplateDoc: (name: string, nextDoc: ExcatDocument) => void;
+  readonly onApplyTemplateDoc: (name: string, nextDoc: ExcatDocument, bindings?: Record<string, string>) => void;
   readonly onNotify: (msg: string) => void;
 }
 

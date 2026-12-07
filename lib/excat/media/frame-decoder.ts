@@ -47,6 +47,11 @@ export class MediaFramePool {
     if (entry) entry.proxy = proxyBlob;
   }
 
+  aliasMedia(sourceId: string, targetId: string): void {
+    const entry = this.media.get(sourceId);
+    if (entry) this.media.set(targetId, entry);
+  }
+
   private putCachedFrame(key: string, frame: CanvasImageSource): void {
     if (this.frameCache.has(key)) this.frameCache.delete(key);
     this.frameCache.set(key, frame);

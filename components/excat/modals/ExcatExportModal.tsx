@@ -60,6 +60,7 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
   const [progress, setProgress] = useState<ExportProgressEvent | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const dims = resolveResolutionForAspect(longSide, seq.frame.width, seq.frame.height);
   const fpsOpt = EXPORT_FPS_OPTIONS[fpsIdx] ?? EXPORT_FPS_OPTIONS[4];
@@ -90,6 +91,10 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
 
   const handleExportVideo = async () => {
     setErrorMsg(null);
+    if (Object.keys(seq.clips).length === 0) {
+      setErrorMsg(locale === 'en' ? 'Add at least 1 clip before exporting.' : 'Tambahkan minimal 1 klip sebelum ekspor.');
+      return;
+    }
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {

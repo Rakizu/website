@@ -101,7 +101,7 @@ export function ExcatTimelineToolbar(p: ExcatTimelineToolbarProps) {
         <ExcatTooltipButton label={p.labels.snap} description={p.t.timeline.snapTip} shortcut="N" active={p.snapEnabled} compact onClick={p.onToggleSnap}>
           <IconAutoSnap className="w-3.5 h-3.5" />
         </ExcatTooltipButton>
-        <ExcatTooltipButton label={p.labels.linkage} description={p.t.timeline.linkageTip} shortcut="L" active={p.sequence.linkedAudio} compact onClick={() => p.dispatcher.dispatch({ op: 'sequenceSetLinkage', linkedAudio: !p.sequence.linkedAudio })}>
+        <ExcatTooltipButton label={p.labels.linkage} description={p.t.timeline.linkageTip} shortcut="Shift+L" active={p.sequence.linkedAudio} compact onClick={() => p.dispatcher.dispatch({ op: 'sequenceSetLinkage', linkedAudio: !p.sequence.linkedAudio })}>
           <IconLinkage className="w-3.5 h-3.5" />
         </ExcatTooltipButton>
         <span className="w-px h-4 bg-white/12 mx-0.5" />
