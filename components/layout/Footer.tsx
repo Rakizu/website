@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { usePathname } from 'next/navigation';
+import { dispatchWarmSection } from '@/lib/hooks/useSectionImageWarmup';
 import type { FooterConfigCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -140,8 +141,11 @@ export const Footer = ({
                   <a
                     key={link.label}
                     href={link.href}
+                    onMouseEnter={() => dispatchWarmSection(link.href)}
+                    onFocus={() => dispatchWarmSection(link.href)}
                     onClick={(e) => {
                       e.preventDefault();
+                      dispatchWarmSection(link.href);
                       window.dispatchEvent(
                         new CustomEvent('navigate-curtain', { detail: { href: link.href } })
                       );

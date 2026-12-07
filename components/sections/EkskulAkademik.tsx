@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { BookOpen } from 'lucide-react';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -25,25 +26,12 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs, copy }
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTextRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const [warmDeck, setWarmDeck] = useState(false);
+  const isWarm = useSectionImageWarmup(sectionRef, {
+    anchorId: '#ekskul-akademik',
+    idleDelayMs: 1700,
+  });
 
   const trackHeightVh = 100 + Math.max(1, programs.length) * 200;
-
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || warmDeck) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setWarmDeck(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '1800px 0px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [warmDeck]);
 
   useGSAP(
     () => {
@@ -178,7 +166,7 @@ export const EkskulAkademik: React.FC<EkskulAkademikProps> = ({ programs, copy }
                         alt={p.nama}
                         fill
                         decoding="async"
-                        loading={warmDeck ? 'eager' : 'lazy'}
+                        loading={isWarm ? 'eager' : 'lazy'}
                         className="object-cover group-hover:scale-110 transition-transform duration-[2s] ease-fluid"
                         sizes="(max-width: 1400px) 100vw, 1400px"
                       />

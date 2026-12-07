@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { CurtainLink } from '@/components/ui/CurtainLink';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import Image from 'next/image';
 
 interface Artikel {
@@ -20,8 +21,14 @@ interface ArticleExploreProps {
 
 export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
   const [query, setQuery] = useState('');
+  const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const isFirstFilterRender = useRef(true);
+  const isWarm = useSectionImageWarmup(sectionRef, {
+    anchorId: '#artikel',
+    rootMargin: '1800px 0px',
+    idleDelayMs: 900,
+  });
 
   const filtered = useMemo(() => {
     if (!query.trim()) return articles;
@@ -49,7 +56,7 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
   }, [filtered]);
 
   return (
-    <section id="artikel" className="py-24 md:py-32 bg-card-bg text-ink border-t border-ink/10 relative z-10">
+    <section ref={sectionRef} id="artikel" className="py-24 md:py-32 bg-card-bg text-ink border-t border-ink/10 relative z-10">
       <div className="max-w-[1400px] mx-auto px-6 md:px-16">
         
         {/* Giant Typographic Search */}
@@ -107,6 +114,8 @@ export const ArticleExplore: React.FC<ArticleExploreProps> = ({ articles }) => {
                     src={a.image} 
                     alt={a.judul}
                     fill
+                    loading={isWarm ? 'eager' : 'lazy'}
+                    decoding="async"
                     className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   />

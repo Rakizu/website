@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 if (typeof window !== 'undefined') {
@@ -50,10 +51,18 @@ const FourCorners = ({ size = 'w-10 h-10' }: { size?: string }) => (
   </>
 );
 
-const RealisticWaxSeal = () => (
+const RealisticWaxSeal = ({ eager }: { eager: boolean }) => (
   <div className="relative flex flex-col items-center justify-center pointer-events-none">
     <div className="relative w-40 h-40 flex items-center justify-center">
-      <Image src="/stempel.webp" alt="Royal Wax Seal" fill sizes="160px" decoding="async" className="object-contain" />
+      <Image
+        src="/stempel.webp"
+        alt="Royal Wax Seal"
+        fill
+        sizes="160px"
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        className="object-contain"
+      />
     </div>
   </div>
 );
@@ -76,17 +85,31 @@ export const HallOfFameCrown = ({
   const totalPages = (prestasi.length * 2) + 2;
   const scrollLength = 200 + (prestasi.length * 130);
 
-  // Lazy-boot page-flip canvas only when user approaches Hall of Fame (zero startup overhead)
+  const bookPreloadUrls = useMemo(
+    () => [
+      '/stempel.webp?w=384',
+      '/stempel.webp?w=128',
+      ...prestasi
+        .map((item) => (item.image ? toSizedCloudinaryUrl(item.image, 1080) : ''))
+        .filter(Boolean),
+    ],
+    [prestasi]
+  );
+
+  const isWarm = useSectionImageWarmup(trackRef, {
+    anchorId: '#hall-of-fame',
+    rootMargin: '2800px 0px',
+    idleDelayMs: 3500,
+    preloadUrls: bookPreloadUrls,
+  });
+
+  // Boot page-flip canvas once warmup begins so hidden pages are decoded before cover opens
   useEffect(() => {
-    const trackEl = trackRef.current;
-    if (!trackEl || !bookContainerRef.current) return;
+    if (!isWarm || !bookContainerRef.current) return;
     let pf: import('page-flip').PageFlip | null = null;
     let disposed = false;
-    let initialized = false;
 
     const initFlipBook = async () => {
-      if (initialized || disposed) return;
-      initialized = true;
       const { PageFlip } = await import('page-flip');
       const container = bookContainerRef.current;
       if (!container || disposed) return;
@@ -122,24 +145,14 @@ export const HallOfFameCrown = ({
       }
     };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          observer.disconnect();
-          void initFlipBook();
-        }
-      },
-      { rootMargin: '2200px 0px' }
-    );
-    observer.observe(trackEl);
+    void initFlipBook();
 
     return () => {
       disposed = true;
-      observer.disconnect();
       if (pf) { try { pf.destroy(); } catch { /* ignore */ } }
       pageFlipRef.current = null;
     };
-  }, [totalPages]);
+  }, [isWarm, totalPages]);
 
   useGSAP(() => {
     const section = sectionRef.current;
@@ -374,7 +387,7 @@ export const HallOfFameCrown = ({
                     <div className="absolute inset-2 rounded-full border border-[#D4AF37]/20" />
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div aria-hidden="true" className="absolute inset-3 rounded-full bg-[radial-gradient(circle,rgba(212,175,55,0.28)_0%,transparent_70%)] pointer-events-none" />
-                      <Image src="/stempel.webp" alt="Seal" width={80} height={80} sizes="80px" decoding="async" className="relative z-10 object-contain opacity-90" />
+                      <Image src="/stempel.webp" alt="Seal" width={80} height={80} sizes="80px" loading={isWarm ? 'eager' : 'lazy'} decoding="async" className="relative z-10 object-contain opacity-90" />
                     </div>
                   </div>
                   
@@ -409,7 +422,7 @@ export const HallOfFameCrown = ({
                           src={toSizedCloudinaryUrl(item.image, 1080)}
                           alt={item.nama}
                           className="absolute inset-0 w-full h-full object-cover opacity-95"
-                          loading="lazy"
+                          loading={isWarm ? 'eager' : 'lazy'}
                           decoding="async"
                         />
                       ) : (
@@ -456,7 +469,7 @@ export const HallOfFameCrown = ({
                       </blockquote>
                       <div className="mt-6 flex items-center gap-2 opacity-20">
                         <div className="relative w-7 h-7">
-                          <Image src="/stempel.webp" alt="seal" fill sizes="32px" decoding="async" className="object-contain" />
+                          <Image src="/stempel.webp" alt="seal" fill sizes="32px" loading={isWarm ? 'eager' : 'lazy'} decoding="async" className="object-contain" />
                         </div>
                         <div className="h-px flex-1 bg-[#B8860B]/20" />
                       </div>
@@ -504,7 +517,7 @@ export const HallOfFameCrown = ({
           <div className="relative -translate-x-1/2 -translate-y-1/2">
             <div className="jolt-left origin-bottom-right">
               <div style={{ clipPath: 'polygon(0% 0%, 50% 0%, 48% 12%, 49% 15%, 54% 22%, 55% 26%, 46% 33%, 45% 36%, 50% 41%, 51% 52%, 48% 60%, 47% 65%, 53% 72%, 54% 78%, 49% 88%, 50% 95%, 50% 100%, 0% 100%)' }}>
-                <RealisticWaxSeal />
+                <RealisticWaxSeal eager={isWarm} />
               </div>
             </div>
           </div>
@@ -513,7 +526,7 @@ export const HallOfFameCrown = ({
           <div className="relative -translate-x-1/2 -translate-y-1/2">
             <div className="jolt-right origin-bottom-left">
               <div style={{ clipPath: 'polygon(100% 0%, 100% 100%, 50% 100%, 50% 95%, 49% 88%, 54% 78%, 53% 72%, 47% 65%, 48% 60%, 51% 52%, 50% 41%, 45% 36%, 46% 33%, 55% 26%, 54% 22%, 49% 15%, 48% 12%, 50% 0%)' }}>
-                <RealisticWaxSeal />
+                <RealisticWaxSeal eager={isWarm} />
               </div>
             </div>
           </div>

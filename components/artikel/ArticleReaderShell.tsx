@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import { CurtainLink } from '@/components/ui/CurtainLink';
 import { ArticleExplore } from '@/components/sections/ArticleExplore';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 
 export interface ArticleSummary {
   id: string;
@@ -30,6 +31,11 @@ export const ArticleReaderShell: React.FC<ArticleReaderShellProps> = ({
 
   const slotRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const prevNextRef = useRef<HTMLDivElement>(null);
+  const isPrevNextWarm = useSectionImageWarmup(prevNextRef, {
+    rootMargin: '1800px 0px',
+    idleDelayMs: 1400,
+  });
 
   const { prevArtikel, nextArtikel, remainingArticles } = useMemo(() => {
     if (articles.length === 0) {
@@ -146,7 +152,7 @@ export const ArticleReaderShell: React.FC<ArticleReaderShellProps> = ({
 
       {/* Flush Prev / Next Article Split Footer (seamless into dark global Footer) */}
       {(prevArtikel || nextArtikel) && (
-        <div className="w-full flex flex-col md:flex-row border-t border-ink/10 relative z-10 bg-dark-ink-2">
+        <div ref={prevNextRef} className="w-full flex flex-col md:flex-row border-t border-ink/10 relative z-10 bg-dark-ink-2">
           {prevArtikel && (
             <CurtainLink
               href={`/artikel/${prevArtikel.id}`}
@@ -159,6 +165,8 @@ export const ArticleReaderShell: React.FC<ArticleReaderShellProps> = ({
                   src={prevArtikel.image}
                   alt={prevArtikel.judul}
                   fill
+                  loading={isPrevNextWarm ? 'eager' : 'lazy'}
+                  decoding="async"
                   className="object-cover opacity-25 group-hover:opacity-45 group-hover:scale-105 transition-[transform,opacity] duration-700 ease-out"
                   sizes="(max-width: 768px) 100vw, 50vw"
                 />
@@ -188,6 +196,8 @@ export const ArticleReaderShell: React.FC<ArticleReaderShellProps> = ({
                   src={nextArtikel.image}
                   alt={nextArtikel.judul}
                   fill
+                  loading={isPrevNextWarm ? 'eager' : 'lazy'}
+                  decoding="async"
                   className="object-cover opacity-25 group-hover:opacity-45 group-hover:scale-105 transition-[transform,opacity] duration-700 ease-out"
                   sizes="(max-width: 768px) 100vw, 50vw"
                 />

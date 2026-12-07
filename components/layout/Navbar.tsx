@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
 import { resolveResponsivePreloadUrl, toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
+import { dispatchWarmSection } from '@/lib/hooks/useSectionImageWarmup';
 import { Menu, X } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -306,6 +307,9 @@ export const Navbar = ({
       : href.startsWith('#')
         ? href
         : null;
+    if (normalizedHash) {
+      dispatchWarmSection(normalizedHash);
+    }
 
     // Pengecualian khusus: Jika di halaman artikel dan klik Berita (#artikel), gulir di halaman artikel; jika /#artikel (Kembali), kembali ke Beranda
     const isArticleToArticle = currentPath.startsWith('/artikel') && href === '#artikel';
@@ -713,6 +717,7 @@ export const Navbar = ({
                   onMouseEnter={(e) => {
                     setActiveDropdown(hasChildren ? link.label : null);
                     moveHighlightTo(e.currentTarget);
+                    dispatchWarmSection(link.href);
                   }}
                   onMouseLeave={() => {
                     if (hasChildren) {
@@ -766,6 +771,8 @@ export const Navbar = ({
                           <a
                             key={child.label}
                             href={child.href}
+                            onMouseEnter={() => dispatchWarmSection(child.href)}
+                            onFocus={() => dispatchWarmSection(child.href)}
                             onClick={(e) => handleNav(e, child.href)}
                             className="px-4 py-2.5 text-sm font-heading font-semibold tracking-[0.08em] uppercase text-ink/85 hover:bg-navy hover:text-cream focus-visible:bg-navy focus-visible:text-cream rounded-sm transition-[background-color,color] duration-200 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-navy"
                           >

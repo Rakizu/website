@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -25,6 +26,7 @@ interface EditorialTeachersProps {
 
 export const EditorialTeachers: React.FC<EditorialTeachersProps> = ({ guru, copy }) => {
   const container = useRef<HTMLElement>(null);
+  const isWarm = useSectionImageWarmup(container, { anchorId: '#guru', idleDelayMs: 1100 });
 
   useGSAP(
     () => {
@@ -132,6 +134,7 @@ export const EditorialTeachers: React.FC<EditorialTeachersProps> = ({ guru, copy
                           src={g.image}
                           alt={g.nama}
                           fill
+                          loading={isWarm ? 'eager' : 'lazy'}
                           decoding="async"
                           className="object-cover grayscale group-hover:grayscale-0 transition-[filter] duration-700 ease-out"
                           sizes="(max-width: 768px) 100vw, 80vw"

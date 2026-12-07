@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { IslamicPattern } from '@/components/ui/IslamicPattern';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import type { VisiMisiCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -18,6 +19,7 @@ export const StoryVisionMission: React.FC<StoryVisionMissionProps> = ({ visiMisi
   const vm = visiMisi;
   const container = useRef<HTMLElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  const isWarm = useSectionImageWarmup(container, { anchorId: '#visi', idleDelayMs: 600 });
 
   useGSAP(
     () => {
@@ -72,6 +74,7 @@ export const StoryVisionMission: React.FC<StoryVisionMissionProps> = ({ visiMisi
                 src={vm.image}
                 alt={vm.imageAlt || vm.eyebrow}
                 fill
+                loading={isWarm ? 'eager' : 'lazy'}
                 decoding="async"
                 className="object-cover scale-110"
                 sizes="(max-width: 768px) 100vw, 85vw"

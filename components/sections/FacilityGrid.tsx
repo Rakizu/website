@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { Building2 } from 'lucide-react';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -24,6 +25,7 @@ interface FacilityGridProps {
 
 export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas, copy }) => {
   const container = useRef<HTMLElement>(null);
+  const isWarm = useSectionImageWarmup(container, { anchorId: '#fasilitas', idleDelayMs: 2900 });
 
   useGSAP(
     () => {
@@ -98,6 +100,7 @@ export const FacilityGrid: React.FC<FacilityGridProps> = ({ fasilitas, copy }) =
                     src={f.image}
                     alt={f.nama}
                     fill
+                    loading={isWarm ? 'eager' : 'lazy'}
                     decoding="async"
                     className="object-cover opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-[opacity,transform] duration-[1.2s] ease-[cubic-bezier(0.19,1,0.22,1)]"
                     sizes={imageSizes}

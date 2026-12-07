@@ -7,6 +7,7 @@ import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { FileText } from 'lucide-react';
 import { CurtainLink } from '@/components/ui/CurtainLink';
+import { useSectionImageWarmup } from '@/lib/hooks/useSectionImageWarmup';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -27,6 +28,7 @@ interface ArticleHighlightProps {
 
 export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel, copy }) => {
   const container = useRef<HTMLElement>(null);
+  const isWarm = useSectionImageWarmup(container, { anchorId: '#artikel', idleDelayMs: 4100 });
 
   useGSAP(
     () => {
@@ -122,6 +124,7 @@ export const ArticleHighlight: React.FC<ArticleHighlightProps> = ({ artikel, cop
                         src={a.image}
                         alt={a.judul}
                         fill
+                        loading={isWarm ? 'eager' : 'lazy'}
                         decoding="async"
                         className="object-cover grayscale-[0.5] group-hover:grayscale-0 transition-[filter] duration-700 ease-[cubic-bezier(0.19,1,0.22,1)]"
                         sizes="(max-width: 768px) 92vw, 25vw"

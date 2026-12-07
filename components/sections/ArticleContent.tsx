@@ -1,4 +1,5 @@
 import React from 'react';
+import { toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
 
 interface ArticleContentProps {
   firstLetter: string;
@@ -99,7 +100,7 @@ export const ArticleContent: React.FC<ArticleContentProps> = ({
             <figure key={idx} className="my-9">
               <div className="relative w-full aspect-[16/10] max-h-[540px] rounded-2xl overflow-hidden border border-ink/10 bg-muted">
                 <img
-                  src={srcUrl}
+                  src={toSizedCloudinaryUrl(srcUrl, 1200)}
                   alt={altText || 'Gambar artikel'}
                   loading="lazy"
                   decoding="async"

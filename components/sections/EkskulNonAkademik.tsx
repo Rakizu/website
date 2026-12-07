@@ -6,6 +6,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import Image from 'next/image';
 import { X, Eye } from 'lucide-react';
+import { toSizedCloudinaryUrl } from '@/lib/cloudinary/image-loader';
+import { useSectionImageWarmup, warmImageQueue } from '@/lib/hooks/useSectionImageWarmup';
 import type { SectionCopyCms } from '@/lib/validators/konten';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -412,7 +414,10 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
   const trackRef = useRef<HTMLDivElement>(null);
   const bgTitleRef = useRef<HTMLDivElement>(null);
   const [activeEkskulId, setActiveEkskulId] = useState<string | null>(null);
-  const [warmDeck, setWarmDeck] = useState(false);
+  const isWarm = useSectionImageWarmup(sectionRef, {
+    anchorId: '#ekskul-non-akademik',
+    idleDelayMs: 2300,
+  });
   const activeModalOpenRef = useRef(false);
 
   const wrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -421,22 +426,6 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
   const darkOverlayRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const trackHeightCss = `calc(100dvh + ${Math.max(1, ekskul.length) * 1500}px)`;
-
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || warmDeck) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setWarmDeck(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '1800px 0px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [warmDeck]);
 
   useGSAP(() => {
     if (ekskul.length === 0) return;
@@ -634,7 +623,7 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
             <div key={e.id} ref={el => { wrapperRefs.current[i] = el; }} className="w-screen min-h-[100dvh] flex items-center justify-center shrink-0 relative">
               <div ref={el => { cardRefs.current[i] = el; }} className="absolute inset-0 w-full h-full overflow-hidden origin-center rounded-3xl md:rounded-[2.5rem] border border-white/10 bg-navy">
                 {e.mainImage ? (
-                  <Image src={e.mainImage} alt={e.nama} fill decoding="async" loading={warmDeck ? 'eager' : 'lazy'} className="object-cover" sizes="100vw" />
+                  <Image src={e.mainImage} alt={e.nama} fill decoding="async" loading={isWarm ? 'eager' : 'lazy'} className="object-cover" sizes="100vw" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-navy via-dark-ink-2 to-navy/85" />
                 )}
@@ -648,6 +637,14 @@ export const EkskulNonAkademik: React.FC<EkskulNonAkademikProps> = ({ ekskul, co
                 {hasVisualMedia && (
                   <button
                     type="button"
+                    onMouseEnter={() => {
+                      const urls = getDriftImages(e).map((src) => toSizedCloudinaryUrl(src, 1080));
+                      warmImageQueue(urls, 3);
+                    }}
+                    onFocus={() => {
+                      const urls = getDriftImages(e).map((src) => toSizedCloudinaryUrl(src, 1080));
+                      warmImageQueue(urls, 3);
+                    }}
                     onClick={() => setActiveEkskulId(e.id)}
                     className="group flex items-center gap-3 min-h-[48px] bg-dark-ink-2/80 hover:bg-navy border border-white/25 text-white px-8 py-4 rounded-full transition-[background-color,transform] duration-300 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-gold-soft focus-visible:outline-offset-2"
                   >
