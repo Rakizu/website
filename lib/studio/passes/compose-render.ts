@@ -64,8 +64,12 @@ export function renderPresetThumbnails(
     applyColorAndTone(ctx, thumbW, thumbH, {
       autoEnhance: false,
       preset: preset.id,
+      presetStrength: 85,
       brightness: 0,
+      shadows: 0,
+      highlights: 0,
       contrast: 0,
+      vibrance: 0,
       saturation: 0,
       warmth: 0,
       sharpness: 0,

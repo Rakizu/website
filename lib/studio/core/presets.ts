@@ -1,9 +1,4 @@
-import type {
-  AspectPresetId,
-  ColorPresetId,
-  StudioEditState,
-  ToneSpec,
-} from './types';
+import type { AspectPresetId, ColorPresetId, StudioEditState } from './types';
 
 export interface BgColorSwatch {
   id: string;
@@ -32,38 +27,65 @@ export const BG_GRADIENT_SWATCHES: readonly BgGradientSwatch[] = [
   { id: 'warm-sand', label: 'Hangat Klasik', colors: ['#FDFCFA', '#EADBC0'] },
 ];
 
-export interface ColorPresetMeta {
+export interface ColorPresetRecipe {
   id: ColorPresetId;
   label: string;
-  adjustments: Partial<Omit<ToneSpec, 'autoEnhance' | 'preset'>>;
+  brightness: number;
+  shadows: number;
+  highlights: number;
+  contrast: number;
+  vibrance: number;
+  saturation: number;
+  warmth: number;
+  sharpness: number;
+  matteBlacks: number;
+  shadowTint: [number, number, number];
+  highlightTint: [number, number, number];
+  mono?: boolean;
 }
 
-export const COLOR_PRESETS: readonly ColorPresetMeta[] = [
-  { id: 'normal', label: 'Asli', adjustments: {} },
+export const COLOR_PRESETS: readonly ColorPresetRecipe[] = [
+  {
+    id: 'normal',
+    label: 'Asli',
+    brightness: 0, shadows: 0, highlights: 0, contrast: 0, vibrance: 0, saturation: 0, warmth: 0, sharpness: 0,
+    matteBlacks: 0, shadowTint: [0, 0, 0], highlightTint: [0, 0, 0],
+  },
   {
     id: 'clean',
-    label: 'Cerah Bersih',
-    adjustments: { brightness: 10, contrast: 12, saturation: 8, sharpness: 15 },
+    label: 'Studio Bersih',
+    brightness: 5, shadows: 14, highlights: -10, contrast: 10, vibrance: 10, saturation: 0, warmth: 0, sharpness: 14,
+    matteBlacks: 0, shadowTint: [-2, 0, 3], highlightTint: [2, 2, 0],
   },
   {
     id: 'portrait',
     label: 'Potret Alami',
-    adjustments: { brightness: 6, contrast: 6, saturation: 4, warmth: 8 },
+    brightness: 3, shadows: 10, highlights: -14, contrast: 6, vibrance: 12, saturation: 0, warmth: 6, sharpness: 8,
+    matteBlacks: 4, shadowTint: [0, 2, 4], highlightTint: [5, 2, -2],
+  },
+  {
+    id: 'outdoor',
+    label: 'Cerah Lapangan',
+    brightness: 2, shadows: 22, highlights: -24, contrast: 14, vibrance: 22, saturation: 0, warmth: -2, sharpness: 16,
+    matteBlacks: 0, shadowTint: [-3, 1, 4], highlightTint: [3, 2, -1],
   },
   {
     id: 'schoolGold',
-    label: 'Emas Hangat',
-    adjustments: { brightness: 5, contrast: 10, saturation: 12, warmth: 20 },
+    label: 'Hangat Editorial',
+    brightness: 2, shadows: 8, highlights: -12, contrast: 12, vibrance: 14, saturation: 0, warmth: 12, sharpness: 12,
+    matteBlacks: 6, shadowTint: [-4, -1, 6], highlightTint: [8, 4, -4],
   },
   {
     id: 'document',
-    label: 'Dokumen Jelas',
-    adjustments: { brightness: 12, contrast: 28, saturation: -18, sharpness: 35 },
+    label: 'Dokumen Tajam',
+    brightness: 8, shadows: 6, highlights: 4, contrast: 22, vibrance: 0, saturation: -14, warmth: 0, sharpness: 28,
+    matteBlacks: 0, shadowTint: [0, 0, 0], highlightTint: [0, 0, 0],
   },
   {
     id: 'mono',
-    label: 'Hitam Putih',
-    adjustments: { contrast: 18, saturation: -100, sharpness: 12 },
+    label: 'Monokrom',
+    brightness: 2, shadows: 8, highlights: -8, contrast: 20, vibrance: 0, saturation: -100, warmth: 0, sharpness: 14,
+    matteBlacks: 5, shadowTint: [0, 0, 0], highlightTint: [0, 0, 0], mono: true,
   },
 ];
 
@@ -88,10 +110,14 @@ export function createInitialStudioState(
   return {
     background: {
       mode: 'original',
+      engineQuality: 'pro',
       colorHex: '#FFFFFF',
       gradientColors: ['#F8F7F4', '#DCE3F0'],
       bokehStrength: 16,
       softShadow: true,
+      edgeTighten: 0,
+      decontaminateStrength: 90,
+      maskStrokes: [],
     },
     framing: {
       aspectPreset: defaultAspect,
@@ -108,21 +134,18 @@ export function createInitialStudioState(
     tone: {
       autoEnhance: false,
       preset: 'normal',
+      presetStrength: 85,
       brightness: 0,
+      shadows: 0,
+      highlights: 0,
       contrast: 0,
+      vibrance: 0,
       saturation: 0,
       warmth: 0,
       sharpness: 0,
     },
     privacyRegions: [],
-    watermark: {
-      enabled: false,
-      position: 'bottom-right',
-      opacity: 0.78,
-    },
-    output: {
-      format: 'image/webp',
-      qualityPreset: 'balanced',
-    },
+    watermark: { enabled: false, position: 'bottom-right', opacity: 0.78 },
+    output: { format: 'image/webp', qualityPreset: 'balanced' },
   };
 }

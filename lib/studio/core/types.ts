@@ -1,8 +1,11 @@
 import type { CmsMediaDomain } from '@/lib/cloudinary/naming';
+import type { MaskBrushStroke } from '@/lib/studio/ai/mask-brush';
 
 export type StudioToolId = 'cutout' | 'autofix' | 'crop' | 'tone' | 'privacy';
 
 export type BackgroundMode = 'original' | 'transparent' | 'solid' | 'gradient' | 'bokeh';
+
+export type BgEngineQuality = 'pro' | 'fast';
 
 export type AspectPresetId = 'free' | '16:9' | '4:3' | '1:1' | '3:4' | '4:5';
 
@@ -16,6 +19,7 @@ export type ColorPresetId =
   | 'normal'
   | 'clean'
   | 'portrait'
+  | 'outdoor'
   | 'schoolGold'
   | 'document'
   | 'mono';
@@ -40,10 +44,14 @@ export interface PrivacyBox {
 
 export interface BackgroundSpec {
   mode: BackgroundMode;
+  engineQuality: BgEngineQuality;
   colorHex: string;
   gradientColors: [string, string];
   bokehStrength: number;
   softShadow: boolean;
+  edgeTighten: number;
+  decontaminateStrength: number;
+  maskStrokes: MaskBrushStroke[];
 }
 
 export interface FramingSpec {
@@ -62,8 +70,12 @@ export interface FramingSpec {
 export interface ToneSpec {
   autoEnhance: boolean;
   preset: ColorPresetId;
+  presetStrength: number;
   brightness: number;
+  shadows: number;
+  highlights: number;
   contrast: number;
+  vibrance: number;
   saturation: number;
   warmth: number;
   sharpness: number;

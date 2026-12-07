@@ -9,6 +9,7 @@ interface AutoFixPanelProps {
   tone: ToneSpec;
   onToggleAutoEnhance: () => void;
   onSelectPreset: (preset: ColorPresetId) => void;
+  onChangeStrength: (strength: number) => void;
 }
 
 export function AutoFixPanel({
@@ -16,6 +17,7 @@ export function AutoFixPanel({
   tone,
   onToggleAutoEnhance,
   onSelectPreset,
+  onChangeStrength,
 }: AutoFixPanelProps) {
   const thumbnails = useMemo(() => {
     if (!sourceCanvas) return {};
@@ -23,7 +25,7 @@ export function AutoFixPanel({
   }, [sourceCanvas]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div>
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D5B7C] mb-2">
           Perbaikan Cepat
@@ -32,7 +34,7 @@ export function AutoFixPanel({
           type="button"
           onClick={onToggleAutoEnhance}
           aria-pressed={tone.autoEnhance}
-          className={`w-full p-3 rounded-xl border-2 text-left flex items-center gap-3 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
+          className={`w-full p-2.5 rounded-xl border-2 text-left flex items-center gap-3 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4] ${
             tone.autoEnhance
               ? 'border-[#1B45B4] bg-[#E6EAF2] text-[#0B1E4D]'
               : 'border-[#0B1E4D]/20 bg-[#FDFCFA] hover:bg-[#F8F7F4] text-[#141D33]'
@@ -46,7 +48,7 @@ export function AutoFixPanel({
               {tone.autoEnhance ? 'Perbaiki Otomatis Aktif' : 'Perbaiki Foto Otomatis'}
             </div>
             <div className="text-[11px] text-[#4D5B7C]">
-              Menormalkan foto gelap, warna lampu, &amp; ketajaman
+              Cahaya alami, redam silau &amp; warna kulit aman
             </div>
           </div>
         </button>
@@ -54,9 +56,9 @@ export function AutoFixPanel({
 
       <div>
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D5B7C] mb-2">
-          Gaya Warna Sekolah
+          Template Color Grading
         </h3>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           {COLOR_PRESETS.map((preset) => {
             const active = tone.preset === preset.id;
             const thumb = thumbnails[preset.id];
@@ -74,14 +76,10 @@ export function AutoFixPanel({
               >
                 <div className="w-full aspect-[4/3] rounded bg-[#E6EAF2] overflow-hidden mb-1">
                   {thumb && (
-                    <img
-                      src={thumb}
-                      alt={preset.label}
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={thumb} alt={preset.label} className="w-full h-full object-cover" />
                   )}
                 </div>
-                <span className="block text-[11px] font-semibold truncate px-0.5">
+                <span className="block text-[10px] font-semibold truncate px-0.5">
                   {preset.label}
                 </span>
               </button>
@@ -89,6 +87,27 @@ export function AutoFixPanel({
           })}
         </div>
       </div>
+
+      {tone.preset !== 'normal' && (
+        <div>
+          <div className="flex justify-between text-xs mb-1">
+            <label htmlFor="preset-strength" className="font-semibold text-[#141D33]">
+              Kekuatan Preset
+            </label>
+            <span className="font-mono text-[#0B1E4D] font-bold">{tone.presetStrength}%</span>
+          </div>
+          <input
+            id="preset-strength"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={tone.presetStrength}
+            onChange={(e) => onChangeStrength(Number(e.target.value))}
+            className="w-full accent-[#1B45B4] cursor-pointer"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -33,7 +33,7 @@ export function useStudioSession(options: {
   const loadError = loadErrState?.sourceRef === source ? loadErrState.message : null;
 
   const history = useStudioHistory(profile.defaultAspect, true);
-  const bgAi = useBackgroundRemoval(sourceData?.sourceKey || null);
+  const bgAi = useBackgroundRemoval(sourceData?.sourceKey || null, history.state.background);
 
   useEffect(() => {
     let active = true;
@@ -85,8 +85,12 @@ export function useStudioSession(options: {
 
   const runCutout = async () => {
     if (!sourceData) return;
-    const cutout = await bgAi.runRemoval(sourceData.sourceCanvas, sourceData.sourceKey);
-    if (cutout) {
+    const bundle = await bgAi.runRemoval(
+      sourceData.sourceCanvas,
+      sourceData.sourceKey,
+      history.state.background.engineQuality
+    );
+    if (bundle) {
       history.applyEdit((prev) => ({
         ...prev,
         background: {
@@ -146,12 +150,7 @@ export function useStudioSession(options: {
         slot,
         year,
       });
-      const uploaded = await uploadStudioBlobToCms(exported, {
-        domain,
-        entitySlug,
-        slot,
-        year,
-      });
+      const uploaded = await uploadStudioBlobToCms(exported, { domain, entitySlug, slot, year });
       onSaved(uploaded);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');
@@ -160,19 +159,5 @@ export function useStudioSession(options: {
     }
   };
 
-  return {
-    profile,
-    activeTool,
-    setActiveTool,
-    assets,
-    loadError,
-    saveError,
-    isSaving,
-    history,
-    bgAi,
-    runCutout,
-    selectAspect,
-    downloadOutput,
-    saveToCms,
-  };
+  return { profile, activeTool, setActiveTool, assets, loadError, saveError, isSaving, history, bgAi, runCutout, selectAspect, downloadOutput, saveToCms };
 }

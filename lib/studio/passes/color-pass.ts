@@ -1,103 +1,37 @@
-import { COLOR_PRESETS } from '@/lib/studio/core/presets';
+import { COLOR_PRESETS, type ColorPresetRecipe } from '@/lib/studio/core/presets';
 import type { ToneSpec } from '@/lib/studio/core/types';
+import { analyzeAutoEnhance } from './auto-enhance-analyzer';
+import {
+  applySkinProtectedVibrance,
+  applySplitToning,
+  buildFilmicToneLut,
+} from './filmic-lut';
+import { applyLuminanceUnsharpMask } from './unsharp-mask';
 
-export interface AutoEnhanceParams {
-  lowLum: number;
-  highLum: number;
-  gainR: number;
-  gainG: number;
-  gainB: number;
-}
+export { analyzeAutoEnhance, type AutoEnhanceParams } from './auto-enhance-analyzer';
 
 function clampChannel(val: number): number {
   return val < 0 ? 0 : val > 255 ? 255 : Math.round(val);
 }
 
-/**
- * Computes bounded 1%-99% luminance normalization and Gray-World white balance gains.
- */
-export function analyzeAutoEnhance(imageData: {
-  data: Uint8ClampedArray;
-  width: number;
-  height: number;
-}): AutoEnhanceParams {
-  const { data } = imageData;
-  const hist = new Uint32Array(256);
-  let totalOpaque = 0;
-  let sumR = 0;
-  let sumG = 0;
-  let sumB = 0;
-
-  const stride = data.length > 400000 ? 16 : 4;
-  for (let i = 0; i < data.length; i += stride) {
-    if (data[i + 3] < 32) continue;
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-    const lum = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
-    hist[lum] += 1;
-    sumR += r;
-    sumG += g;
-    sumB += b;
-    totalOpaque += 1;
-  }
-
-  if (totalOpaque < 16) {
-    return { lowLum: 0, highLum: 255, gainR: 1, gainG: 1, gainB: 1 };
-  }
-
-  const lowTarget = Math.floor(totalOpaque * 0.015);
-  const highTarget = Math.floor(totalOpaque * 0.985);
-  let acc = 0;
-  let lowLum = 0;
-  let highLum = 255;
-
-  for (let v = 0; v < 256; v += 1) {
-    acc += hist[v];
-    if (acc >= lowTarget) {
-      lowLum = v;
-      break;
-    }
-  }
-
-  acc = 0;
-  for (let v = 0; v < 256; v += 1) {
-    acc += hist[v];
-    if (acc >= highTarget) {
-      highLum = v;
-      break;
-    }
-  }
-
-  if (highLum - lowLum < 28) {
-    lowLum = Math.max(0, lowLum - 12);
-    highLum = Math.min(255, highLum + 12);
-  }
-
-  const avgR = Math.max(1, sumR / totalOpaque);
-  const avgG = Math.max(1, sumG / totalOpaque);
-  const avgB = Math.max(1, sumB / totalOpaque);
-  const avgGray = (avgR + avgG + avgB) / 3;
-  const clampGain = (g: number) => Math.max(0.88, Math.min(1.14, g));
-
+function resolveRecipe(tone: ToneSpec): ColorPresetRecipe {
+  const base = COLOR_PRESETS.find((item) => item.id === tone.preset) || COLOR_PRESETS[0];
+  const mix = Math.max(0, Math.min(1, tone.presetStrength / 100));
   return {
-    lowLum,
-    highLum,
-    gainR: clampGain(avgGray / avgR),
-    gainG: clampGain(avgGray / avgG),
-    gainB: clampGain(avgGray / avgB),
-  };
-}
-
-export function mergeEffectiveTone(tone: ToneSpec): Omit<ToneSpec, 'autoEnhance' | 'preset'> {
-  const presetMeta = COLOR_PRESETS.find((item) => item.id === tone.preset);
-  const p = presetMeta?.adjustments || {};
-  return {
-    brightness: tone.brightness + (p.brightness || 0),
-    contrast: tone.contrast + (p.contrast || 0),
-    saturation: tone.saturation + (p.saturation || 0),
-    warmth: tone.warmth + (p.warmth || 0),
-    sharpness: tone.sharpness + (p.sharpness || 0) + (tone.autoEnhance ? 12 : 0),
+    id: base.id,
+    label: base.label,
+    brightness: tone.brightness + base.brightness * mix,
+    shadows: tone.shadows + base.shadows * mix,
+    highlights: tone.highlights + base.highlights * mix,
+    contrast: tone.contrast + base.contrast * mix,
+    vibrance: tone.vibrance + base.vibrance * mix,
+    saturation: tone.saturation + base.saturation * mix,
+    warmth: tone.warmth + base.warmth * mix,
+    sharpness: tone.sharpness + base.sharpness * mix,
+    matteBlacks: base.matteBlacks * mix,
+    shadowTint: [base.shadowTint[0] * mix, base.shadowTint[1] * mix, base.shadowTint[2] * mix],
+    highlightTint: [base.highlightTint[0] * mix, base.highlightTint[1] * mix, base.highlightTint[2] * mix],
+    mono: base.mono && mix > 0.5,
   };
 }
 
@@ -107,61 +41,79 @@ export function applyColorAndTone(
   height: number,
   tone: ToneSpec
 ): void {
-  const eff = mergeEffectiveTone(tone);
-  const needsPixelPass =
-    tone.autoEnhance ||
-    eff.brightness !== 0 ||
-    eff.contrast !== 0 ||
-    eff.saturation !== 0 ||
-    eff.warmth !== 0;
+  const rec = resolveRecipe(tone);
+  const autoActive = tone.autoEnhance;
+  const needsPass =
+    autoActive ||
+    rec.brightness !== 0 ||
+    rec.shadows !== 0 ||
+    rec.highlights !== 0 ||
+    rec.contrast !== 0 ||
+    rec.vibrance !== 0 ||
+    rec.saturation !== 0 ||
+    rec.warmth !== 0 ||
+    rec.sharpness > 0 ||
+    rec.matteBlacks > 0 ||
+    rec.mono;
 
-  if (needsPixelPass) {
-    const img = ctx.getImageData(0, 0, width, height);
-    const { data } = img;
-    const auto = tone.autoEnhance ? analyzeAutoEnhance(img) : null;
-    const span = auto ? Math.max(1, auto.highLum - auto.lowLum) : 255;
+  if (!needsPass) return;
 
-    const brightOffset = eff.brightness * 1.45;
-    const contrastFactor = Math.pow((100 + eff.contrast) / 100, 1.35);
-    const satFactor = Math.max(0, 1 + eff.saturation / 100);
-    const warmShift = eff.warmth * 0.65;
+  const img = ctx.getImageData(0, 0, width, height);
+  const { data } = img;
+  const auto = autoActive ? analyzeAutoEnhance(img) : null;
 
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] === 0) continue;
-      let r = data[i];
-      let g = data[i + 1];
-      let b = data[i + 2];
+  const lut = buildFilmicToneLut({
+    exposure: rec.brightness + (auto?.exposure || 0),
+    contrast: rec.contrast + (auto?.contrast || 0),
+    shadows: rec.shadows + (auto?.shadows || 0),
+    highlights: rec.highlights + (auto?.highlights || 0),
+    matteBlacks: rec.matteBlacks,
+  });
 
-      if (auto) {
-        r = ((r * auto.gainR - auto.lowLum) / span) * 255;
-        g = ((g * auto.gainG - auto.lowLum) / span) * 255;
-        b = ((b * auto.gainB - auto.lowLum) / span) * 255;
-      }
+  const totalVibrance = rec.vibrance + (auto?.vibrance || 0);
+  const satFactor = Math.max(0, 1 + rec.saturation / 100);
+  const warmShift = rec.warmth * 0.55;
+  const hasTint = rec.shadowTint.some((v) => v !== 0) || rec.highlightTint.some((v) => v !== 0);
 
-      r = (r + brightOffset + warmShift - 128) * contrastFactor + 128;
-      g = (g + brightOffset + warmShift * 0.2 - 128) * contrastFactor + 128;
-      b = (b + brightOffset - warmShift - 128) * contrastFactor + 128;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    let r = data[i] * (auto?.gainR || 1) + warmShift;
+    let g = data[i + 1] * (auto?.gainG || 1) + warmShift * 0.15;
+    let b = data[i + 2] * (auto?.gainB || 1) - warmShift;
 
-      if (satFactor !== 1) {
-        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        r = lum + (r - lum) * satFactor;
-        g = lum + (g - lum) * satFactor;
-        b = lum + (b - lum) * satFactor;
-      }
-
-      data[i] = clampChannel(r);
-      data[i + 1] = clampChannel(g);
-      data[i + 2] = clampChannel(b);
+    const lumRaw = Math.max(0, Math.min(255, Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b)));
+    if (lumRaw > 1) {
+      const scale = lut[lumRaw] / lumRaw;
+      r *= scale;
+      g *= scale;
+      b *= scale;
     }
 
-    ctx.putImageData(img, 0, 0);
+    if (rec.mono) {
+      const bw = 0.3 * r + 0.59 * g + 0.11 * b;
+      r = bw;
+      g = bw;
+      b = bw;
+    } else {
+      if (totalVibrance !== 0) [r, g, b] = applySkinProtectedVibrance(r, g, b, totalVibrance);
+      if (satFactor !== 1) {
+        const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        r = y + (r - y) * satFactor;
+        g = y + (g - y) * satFactor;
+        b = y + (b - y) * satFactor;
+      }
+      if (hasTint) {
+        const lum01 = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        [r, g, b] = applySplitToning(r, g, b, lum01, rec.shadowTint, rec.highlightTint);
+      }
+    }
+
+    data[i] = clampChannel(r);
+    data[i + 1] = clampChannel(g);
+    data[i + 2] = clampChannel(b);
   }
 
-  if (eff.sharpness > 0) {
-    ctx.save();
-    ctx.globalAlpha = Math.min(0.28, eff.sharpness / 220);
-    ctx.globalCompositeOperation = 'overlay';
-    ctx.drawImage(ctx.canvas, 0, 0);
-    ctx.restore();
-  }
+  const totalSharp = rec.sharpness + (auto ? 10 : 0);
+  if (totalSharp > 0) applyLuminanceUnsharpMask(data, width, height, totalSharp);
+  ctx.putImageData(img, 0, 0);
 }

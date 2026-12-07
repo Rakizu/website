@@ -23,6 +23,10 @@ interface StudioInspectorPanelProps {
   aiError: string | null;
   privacyDrawEnabled: boolean;
   privacyStyle: 'mosaic' | 'blur';
+  maskBrushMode: 'erase' | 'restore' | null;
+  maskBrushRadius: number;
+  onSetBrushMode: (m: 'erase' | 'restore' | null) => void;
+  onSetBrushRadius: (r: number) => void;
   onSetPrivacyDrawEnabled: (v: boolean) => void;
   onSetPrivacyStyle: (s: 'mosaic' | 'blur') => void;
   onApplyEdit: (updater: (prev: StudioEditState) => StudioEditState, record?: boolean) => void;
@@ -39,6 +43,10 @@ export function StudioInspectorPanel({
   aiError,
   privacyDrawEnabled,
   privacyStyle,
+  maskBrushMode,
+  maskBrushRadius,
+  onSetBrushMode,
+  onSetBrushRadius,
   onSetPrivacyDrawEnabled,
   onSetPrivacyStyle,
   onApplyEdit,
@@ -57,6 +65,10 @@ export function StudioInspectorPanel({
             hasCutout={Boolean(assets?.cutoutCanvas)}
             aiStatus={aiStatus}
             aiError={aiError}
+            maskBrushMode={maskBrushMode}
+            maskBrushRadius={maskBrushRadius}
+            onSetBrushMode={onSetBrushMode}
+            onSetBrushRadius={onSetBrushRadius}
             onRunCutout={onRunCutout}
             onRestoreOriginal={() =>
               onApplyEdit((p) => ({ ...p, background: { ...p.background, mode: 'original' } }))
@@ -76,6 +88,9 @@ export function StudioInspectorPanel({
             }
             onSelectPreset={(preset) =>
               onApplyEdit((p) => ({ ...p, tone: { ...p.tone, preset } }))
+            }
+            onChangeStrength={(presetStrength) =>
+              onApplyEdit((p) => ({ ...p, tone: { ...p.tone, presetStrength } }))
             }
           />
         )}
@@ -106,14 +121,7 @@ export function StudioInspectorPanel({
             onResetTone={() =>
               onApplyEdit((p) => ({
                 ...p,
-                tone: {
-                  ...p.tone,
-                  brightness: 0,
-                  contrast: 0,
-                  saturation: 0,
-                  warmth: 0,
-                  sharpness: 0,
-                },
+                tone: { ...p.tone, brightness: 0, shadows: 0, highlights: 0, contrast: 0, vibrance: 0, saturation: 0, warmth: 0, sharpness: 0 },
               }))
             }
           />
@@ -130,21 +138,13 @@ export function StudioInspectorPanel({
             onAddCenterBox={() =>
               onApplyEdit((p) => ({
                 ...p,
-                privacyRegions: [
-                  ...p.privacyRegions,
-                  { id: `pv-${Date.now()}`, x: 0.38, y: 0.35, w: 0.24, h: 0.22, style: privacyStyle },
-                ],
+                privacyRegions: [...p.privacyRegions, { id: `pv-${Date.now()}`, x: 0.38, y: 0.35, w: 0.24, h: 0.22, style: privacyStyle }],
               }))
             }
             onRemoveBox={(id) =>
-              onApplyEdit((p) => ({
-                ...p,
-                privacyRegions: p.privacyRegions.filter((r) => r.id !== id),
-              }))
+              onApplyEdit((p) => ({ ...p, privacyRegions: p.privacyRegions.filter((r) => r.id !== id) }))
             }
-            onChangeWatermark={(patch) =>
-              onApplyEdit((p) => ({ ...p, watermark: { ...p.watermark, ...patch } }))
-            }
+            onChangeWatermark={(patch) => onApplyEdit((p) => ({ ...p, watermark: { ...p.watermark, ...patch } }))}
           />
         )}
       </div>

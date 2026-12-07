@@ -2,7 +2,7 @@ import React from 'react';
 import type { ToneSpec } from '@/lib/studio/core/types';
 
 interface SliderMeta {
-  key: 'brightness' | 'contrast' | 'saturation' | 'warmth' | 'sharpness';
+  key: 'brightness' | 'shadows' | 'highlights' | 'contrast' | 'vibrance' | 'warmth' | 'sharpness';
   label: string;
   min: number;
   max: number;
@@ -10,41 +10,13 @@ interface SliderMeta {
 }
 
 const SLIDERS: readonly SliderMeta[] = [
-  {
-    key: 'brightness',
-    label: 'Terang (Cahaya)',
-    min: -50,
-    max: 50,
-    gradient: 'linear-gradient(90deg, #1E293B, #E2E8F0, #FFFFFF)',
-  },
-  {
-    key: 'contrast',
-    label: 'Kontras',
-    min: -40,
-    max: 50,
-    gradient: 'linear-gradient(90deg, #94A3B8, #475569, #0B1E4D)',
-  },
-  {
-    key: 'saturation',
-    label: 'Kepekatan Warna',
-    min: -100,
-    max: 60,
-    gradient: 'linear-gradient(90deg, #94A3B8, #C79A45, #1B45B4)',
-  },
-  {
-    key: 'warmth',
-    label: 'Hangat / Sejuk',
-    min: -40,
-    max: 40,
-    gradient: 'linear-gradient(90deg, #60A5FA, #E2E8F0, #F59E0B)',
-  },
-  {
-    key: 'sharpness',
-    label: 'Ketajaman',
-    min: 0,
-    max: 60,
-    gradient: 'linear-gradient(90deg, #CBD5E1, #141D33)',
-  },
+  { key: 'brightness', label: 'Terang (Eksposur)', min: -40, max: 40, gradient: 'linear-gradient(90deg, #1E293B, #E2E8F0, #FFFFFF)' },
+  { key: 'shadows', label: 'Angkat Bayangan', min: -30, max: 50, gradient: 'linear-gradient(90deg, #091229, #64748B, #E2E8F0)' },
+  { key: 'highlights', label: 'Redam Silau (Highlight)', min: -50, max: 30, gradient: 'linear-gradient(90deg, #94A3B8, #E2E8F0, #FFFFFF)' },
+  { key: 'contrast', label: 'Kontras Filmik', min: -35, max: 45, gradient: 'linear-gradient(90deg, #94A3B8, #475569, #0B1E4D)' },
+  { key: 'vibrance', label: 'Vibrance (Kulit Aman)', min: -50, max: 55, gradient: 'linear-gradient(90deg, #94A3B8, #C79A45, #1B45B4)' },
+  { key: 'warmth', label: 'Hangat / Sejuk', min: -35, max: 35, gradient: 'linear-gradient(90deg, #60A5FA, #E2E8F0, #F59E0B)' },
+  { key: 'sharpness', label: 'Ketajaman Halus', min: 0, max: 50, gradient: 'linear-gradient(90deg, #CBD5E1, #141D33)' },
 ];
 
 interface ToneSlidersPanelProps {
@@ -59,10 +31,10 @@ export function ToneSlidersPanel({
   onResetTone,
 }: ToneSlidersPanelProps) {
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D5B7C]">
-          Penyetelan Cahaya
+          Color Grading Halus
         </h3>
         <button
           type="button"
@@ -77,11 +49,9 @@ export function ToneSlidersPanel({
         const val = tone[item.key];
         const id = `tone-${item.key}`;
         return (
-          <div key={item.key} className="space-y-1">
+          <div key={item.key} className="space-y-0.5">
             <div className="flex items-center justify-between text-xs">
-              <label htmlFor={id} className="font-semibold text-[#141D33]">
-                {item.label}
-              </label>
+              <label htmlFor={id} className="font-semibold text-[#141D33]">{item.label}</label>
               <button
                 type="button"
                 onClick={() => onChangeTone({ [item.key]: 0 })}

@@ -65,11 +65,11 @@ test('analyzeAutoEnhance produces bounded finite gains on dark and warm-cast buf
   }
 
   const params = analyzeAutoEnhance({ data, width, height });
-  assert.ok(Number.isFinite(params.lowLum) && Number.isFinite(params.highLum));
-  assert.ok(params.highLum > params.lowLum);
-  assert.ok(params.gainR >= 0.88 && params.gainR <= 1.14);
-  assert.ok(params.gainG >= 0.88 && params.gainG <= 1.14);
-  assert.ok(params.gainB >= 0.88 && params.gainB <= 1.14);
+  assert.ok(Number.isFinite(params.exposure) && Number.isFinite(params.shadows));
+  assert.ok(params.exposure > 0);
+  assert.ok(params.gainR >= 0.92 && params.gainR <= 1.08);
+  assert.ok(params.gainG >= 0.92 && params.gainG <= 1.08);
+  assert.ok(params.gainB >= 0.92 && params.gainB <= 1.08);
 });
 
 test('crop rect and output dimensions respect aspect ratio and max edge bounds', () => {

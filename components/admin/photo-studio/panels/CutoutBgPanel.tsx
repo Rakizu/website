@@ -1,15 +1,20 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
-import type { BackgroundSpec } from '@/lib/studio/core/types';
+import type { BackgroundSpec, BgEngineQuality } from '@/lib/studio/core/types';
 import type { BgRemovalStatus } from '@/hooks/studio/useBackgroundRemoval';
 import { CheckerboardSplitPreview } from '../StudioIcons';
 import { CutoutBackgroundSwatches } from './CutoutBackgroundSwatches';
+import { CutoutRefineControls } from './CutoutRefineControls';
 
 interface CutoutBgPanelProps {
   background: BackgroundSpec;
   hasCutout: boolean;
   aiStatus: BgRemovalStatus;
   aiError: string | null;
+  maskBrushMode: 'erase' | 'restore' | null;
+  maskBrushRadius: number;
+  onSetBrushMode: (mode: 'erase' | 'restore' | null) => void;
+  onSetBrushRadius: (r: number) => void;
   onRunCutout: () => void;
   onRestoreOriginal: () => void;
   onChangeBg: (patch: Partial<BackgroundSpec>) => void;
@@ -20,6 +25,10 @@ export function CutoutBgPanel({
   hasCutout,
   aiStatus,
   aiError,
+  maskBrushMode,
+  maskBrushRadius,
+  onSetBrushMode,
+  onSetBrushRadius,
   onRunCutout,
   onRestoreOriginal,
   onChangeBg,
@@ -27,11 +36,35 @@ export function CutoutBgPanel({
   const isOriginal = background.mode === 'original' || !hasCutout;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D5B7C] mb-2">
+    <div className="space-y-3.5">
+      <div className="space-y-2">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D5B7C]">
           1. Hapus &amp; Ganti Latar
         </h3>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              { id: 'pro', label: 'Detail Halus (BiRefNet)' },
+              { id: 'fast', label: 'Cepat (FP16)' },
+            ] as readonly { id: BgEngineQuality; label: string }[]
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => onChangeBg({ engineQuality: mode.id })}
+              aria-pressed={background.engineQuality === mode.id}
+              className={`py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                background.engineQuality === mode.id
+                  ? 'bg-[#0B1E4D] text-white border-[#0B1E4D]'
+                  : 'bg-[#FDFCFA] text-[#4D5B7C] border-[#0B1E4D]/15 hover:text-[#141D33]'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+
         <button
           type="button"
           onClick={onRunCutout}
@@ -41,18 +74,16 @@ export function CutoutBgPanel({
           <CheckerboardSplitPreview />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-[#0B1E4D]">
-              {hasCutout ? 'Background Sudah Dihapus' : 'Hapus Background Otomatis'}
+              {hasCutout ? 'Proses Ulang Hapus BG' : 'Hapus Background Otomatis'}
             </div>
             <div className="text-[11px] text-[#4D5B7C]">
-              {hasCutout
-                ? 'Pilih warna pas foto atau latar transparan di bawah'
-                : '1 klik pisahkan subjek dari latar belakang'}
+              Auto-Trimap + Anti-Halo Photoshop
             </div>
           </div>
         </button>
 
         {aiError && (
-          <div role="alert" className="mt-2 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
+          <div role="alert" className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
             <span>{aiError}</span>
           </div>
@@ -60,12 +91,22 @@ export function CutoutBgPanel({
       </div>
 
       {hasCutout && (
-        <CutoutBackgroundSwatches
-          background={background}
-          isOriginal={isOriginal}
-          onRestoreOriginal={onRestoreOriginal}
-          onChangeBg={onChangeBg}
-        />
+        <>
+          <CutoutBackgroundSwatches
+            background={background}
+            isOriginal={isOriginal}
+            onRestoreOriginal={onRestoreOriginal}
+            onChangeBg={onChangeBg}
+          />
+          <CutoutRefineControls
+            background={background}
+            maskBrushMode={maskBrushMode}
+            maskBrushRadius={maskBrushRadius}
+            onSetBrushMode={onSetBrushMode}
+            onSetBrushRadius={onSetBrushRadius}
+            onChangeBg={onChangeBg}
+          />
+        </>
       )}
     </div>
   );

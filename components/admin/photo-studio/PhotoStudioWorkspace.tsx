@@ -37,6 +37,8 @@ export function PhotoStudioWorkspace({
 }: PhotoStudioWorkspaceProps) {
   const [privacyDrawEnabled, setPrivacyDrawEnabled] = useState(false);
   const [privacyStyle, setPrivacyStyle] = useState<'mosaic' | 'blur'>('mosaic');
+  const [maskBrushMode, setMaskBrushMode] = useState<'erase' | 'restore' | null>(null);
+  const [maskBrushRadius, setMaskBrushRadius] = useState(0.035);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -110,6 +112,8 @@ export function PhotoStudioWorkspace({
             privacyRegions={session.history.state.privacyRegions}
             privacyDrawEnabled={privacyDrawEnabled}
             privacyStyle={privacyStyle}
+            maskBrushMode={maskBrushMode}
+            maskBrushRadius={maskBrushRadius}
             aiRunning={session.bgAi.status === 'running'}
             aiProgressText={session.bgAi.progressText}
             aiProgressPercent={session.bgAi.progressPercent}
@@ -134,6 +138,10 @@ export function PhotoStudioWorkspace({
           aiError={session.bgAi.error}
           privacyDrawEnabled={privacyDrawEnabled}
           privacyStyle={privacyStyle}
+          maskBrushMode={maskBrushMode}
+          maskBrushRadius={maskBrushRadius}
+          onSetBrushMode={setMaskBrushMode}
+          onSetBrushRadius={setMaskBrushRadius}
           onSetPrivacyDrawEnabled={setPrivacyDrawEnabled}
           onSetPrivacyStyle={setPrivacyStyle}
           onApplyEdit={session.history.applyEdit}

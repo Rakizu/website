@@ -4,6 +4,12 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
+  turbopack: {
+    resolveAlias: {
+      sharp: { browser: './lib/studio/ai/empty-shim.ts' },
+      'onnxruntime-node': { browser: './lib/studio/ai/empty-shim.ts' },
+    },
+  },
   experimental: {
     optimizePackageImports: ['lucide-react', 'gsap'],
   },

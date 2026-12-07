@@ -23,6 +23,8 @@ interface StudioCanvasStageProps {
   privacyRegions: PrivacyBox[];
   privacyDrawEnabled: boolean;
   privacyStyle: 'mosaic' | 'blur';
+  maskBrushMode: 'erase' | 'restore' | null;
+  maskBrushRadius: number;
   aiRunning: boolean;
   aiProgressText: string;
   aiProgressPercent: number;
@@ -43,6 +45,8 @@ export function StudioCanvasStage({
   privacyRegions,
   privacyDrawEnabled,
   privacyStyle,
+  maskBrushMode,
+  maskBrushRadius,
   aiRunning,
   aiProgressText,
   aiProgressPercent,
@@ -61,6 +65,8 @@ export function StudioCanvasStage({
       sourceSize,
       privacyDrawEnabled,
       privacyStyle,
+      maskBrushMode,
+      maskBrushRadius,
       onUpdateState,
       onCommitSnapshot,
     });
@@ -83,7 +89,9 @@ export function StudioCanvasStage({
             backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0',
           }}
           className={`relative inline-block shadow-md border border-[#0B1E4D]/20 bg-[#FDFCFA] select-none ${
-            activeTool === 'privacy' && privacyDrawEnabled ? 'cursor-crosshair' : ''
+            (activeTool === 'privacy' && privacyDrawEnabled) || (activeTool === 'cutout' && maskBrushMode)
+              ? 'cursor-crosshair'
+              : ''
           }`}
         >
           <canvas

@@ -1,61 +1,89 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { BackgroundSpec, BgEngineQuality } from '@/lib/studio/core/types';
 import {
-  getCachedCutout,
+  buildRefinedCutoutCanvas,
+  getCachedCutoutBundle,
   removeBackgroundLocally,
+  type CutoutMaskBundle,
 } from '@/lib/studio/ai/bg-remover';
 
 export type BgRemovalStatus = 'idle' | 'running' | 'ready' | 'error';
 
 interface RemovalState {
   key: string | null;
+  quality: BgEngineQuality;
   status: BgRemovalStatus;
   progressText: string;
   progressPercent: number;
   error: string | null;
-  cutoutCanvas: HTMLCanvasElement | null;
+  bundle: CutoutMaskBundle | null;
 }
 
-export function useBackgroundRemoval(sourceKey: string | null) {
+export function useBackgroundRemoval(
+  sourceKey: string | null,
+  bgSpec: Pick<
+    BackgroundSpec,
+    'engineQuality' | 'edgeTighten' | 'decontaminateStrength' | 'maskStrokes'
+  >
+) {
   const [state, setState] = useState<RemovalState>({
     key: null,
+    quality: bgSpec.engineQuality,
     status: 'idle',
     progressText: '',
     progressPercent: 0,
     error: null,
-    cutoutCanvas: null,
+    bundle: null,
   });
   const runTokenRef = useRef(0);
 
-  const cached = sourceKey ? getCachedCutout(sourceKey) : null;
-  const matchesKey = state.key === sourceKey;
+  const cached = sourceKey
+    ? getCachedCutoutBundle(sourceKey, bgSpec.engineQuality)
+    : null;
+  const matchesKey = state.key === sourceKey && state.quality === bgSpec.engineQuality;
 
-  const status: BgRemovalStatus = cached
-    ? 'ready'
-    : matchesKey
-      ? state.status
-      : 'idle';
+  const status: BgRemovalStatus = cached ? 'ready' : matchesKey ? state.status : 'idle';
   const progressText = matchesKey ? state.progressText : '';
   const progressPercent = cached ? 100 : matchesKey ? state.progressPercent : 0;
   const error = matchesKey ? state.error : null;
-  const cutoutCanvas = cached || (matchesKey ? state.cutoutCanvas : null);
+  const activeBundle = cached || (matchesKey ? state.bundle : null);
+
+  const cutoutCanvas = useMemo(() => {
+    if (!activeBundle || typeof document === 'undefined') return null;
+    return buildRefinedCutoutCanvas(activeBundle, {
+      edgeTighten: bgSpec.edgeTighten,
+      decontaminateStrength: bgSpec.decontaminateStrength,
+      maskStrokes: bgSpec.maskStrokes,
+    });
+  }, [
+    activeBundle,
+    bgSpec.edgeTighten,
+    bgSpec.decontaminateStrength,
+    bgSpec.maskStrokes,
+  ]);
 
   const runRemoval = useCallback(
-    async (sourceCanvas: HTMLCanvasElement, key: string): Promise<HTMLCanvasElement | null> => {
+    async (
+      sourceCanvas: HTMLCanvasElement,
+      key: string,
+      quality: BgEngineQuality
+    ): Promise<CutoutMaskBundle | null> => {
       const token = ++runTokenRef.current;
       setState({
         key,
+        quality,
         status: 'running',
-        progressText: 'Menyiapkan alat pemotong latar...',
+        progressText: 'Menyiapkan engine pemotong latar...',
         progressPercent: 5,
         error: null,
-        cutoutCanvas: null,
+        bundle: null,
       });
 
       try {
-        const result = await removeBackgroundLocally(sourceCanvas, key, (p) => {
+        const result = await removeBackgroundLocally(sourceCanvas, key, quality, (p) => {
           if (runTokenRef.current !== token) return;
           setState((prev) =>
-            prev.key === key
+            prev.key === key && prev.quality === quality
               ? { ...prev, progressText: p.label, progressPercent: p.percent }
               : prev
           );
@@ -64,25 +92,27 @@ export function useBackgroundRemoval(sourceKey: string | null) {
         if (runTokenRef.current !== token) return null;
         setState({
           key,
+          quality,
           status: 'ready',
-          progressText: 'Latar belakang berhasil dihapus',
+          progressText: 'Latar belakang bersih bebas halo',
           progressPercent: 100,
           error: null,
-          cutoutCanvas: result,
+          bundle: result,
         });
         return result;
       } catch (err) {
         if (runTokenRef.current !== token) return null;
         setState({
           key,
+          quality,
           status: 'error',
           progressText: '',
           progressPercent: 0,
           error:
             err instanceof Error
               ? err.message
-              : 'Gagal memisahkan latar belakang. Coba ulangi lagi.',
-          cutoutCanvas: null,
+              : 'Gagal memisahkan latar belakang. Coba mode Cepat (FP16).',
+          bundle: null,
         });
         return null;
       }
@@ -90,5 +120,13 @@ export function useBackgroundRemoval(sourceKey: string | null) {
     []
   );
 
-  return { status, progressText, progressPercent, error, cutoutCanvas, runRemoval };
+  return {
+    status,
+    progressText,
+    progressPercent,
+    error,
+    cutoutCanvas,
+    engineUsed: activeBundle?.engineUsed || bgSpec.engineQuality,
+    runRemoval,
+  };
 }
