@@ -2,6 +2,7 @@
 
 import type { Tick, TickLen } from './ticks';
 import type {
+  BlendMode,
   CanvasFrameSpec,
   ClipKind,
   CropRect,
@@ -56,7 +57,12 @@ export type ExcatCommand =
       readonly clipIds: readonly string[];
       readonly ripple?: boolean;
     }
-  | { readonly op: 'clipSetTransform'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<Transform2D> }
+  | { readonly op: 'clipFreezeFrame'; readonly sequenceId?: string; readonly clipId: string; readonly at: Tick; readonly duration?: TickLen }
+  | { readonly op: 'clipDetachAudio'; readonly sequenceId?: string; readonly clipId: string }
+  | { readonly op: 'clipSetReversed'; readonly sequenceId?: string; readonly clipId: string; readonly reversed: boolean }
+  | { readonly op: 'clipToggleDisabled'; readonly sequenceId?: string; readonly clipId: string; readonly disabled: boolean }
+  | { readonly op: 'clipTrimRippleEdge'; readonly sequenceId?: string; readonly clipId: string; readonly edge: 'left' | 'right'; readonly at: Tick; readonly ripple?: boolean }
+  | { readonly op: 'clipSetTransform'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<Transform2D>; readonly blend?: BlendMode }
   | { readonly op: 'clipSetCrop'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<CropRect> }
   | { readonly op: 'clipSetSpeed'; readonly sequenceId?: string; readonly clipId: string; readonly speed: SpeedSpec }
   | {
@@ -86,6 +92,7 @@ export type ExcatCommand =
     }
   | { readonly op: 'effectRemove'; readonly sequenceId?: string; readonly clipId: string; readonly fxId: string }
   | { readonly op: 'titleSet'; readonly sequenceId?: string; readonly clipId: string; readonly patch: Partial<TitleSpec> }
+  | { readonly op: 'captionsApplyStyleAll'; readonly sequenceId?: string; readonly sourceClipId: string }
   | {
       readonly op: 'titleStyleWords';
       readonly sequenceId?: string;
@@ -108,6 +115,10 @@ export type ExcatCommand =
       readonly sequenceId?: string;
       readonly magnetic?: boolean;
       readonly linkedAudio?: boolean;
-    };
+    }
+  | { readonly op: 'sequenceAdd'; readonly name?: string }
+  | { readonly op: 'sequenceSelect'; readonly sequenceId: string }
+  | { readonly op: 'sequenceRename'; readonly sequenceId: string; readonly name: string }
+  | { readonly op: 'sequenceRemove'; readonly sequenceId: string };
 
 export type ExcatCommandOp = ExcatCommand['op'];

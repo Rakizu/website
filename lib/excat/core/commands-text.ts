@@ -50,6 +50,38 @@ export function handleTitleStyleWords(doc: ExcatDocument, cmd: TextCmd<'titleSty
   });
 }
 
+export function handleCaptionsApplyStyleAll(doc: ExcatDocument, cmd: TextCmd<'captionsApplyStyleAll'>): ExcatDocument {
+  const seq = resolveSequence(doc, cmd.sequenceId);
+  const src = resolveClip(seq, cmd.sourceClipId);
+  if (!src.title) throw new RefusedError('refused', `Clip ${src.id} has no title style payload`);
+  const { font, size, color, align, weight, italic, letterSpacing, strokeColor, strokeWidth, shadowColor, shadowBlur, bgColor, bgEnabled } = src.title;
+  const nextClips = { ...seq.clips };
+  for (const [id, c] of Object.entries(nextClips)) {
+    if (c.kind === 'caption' && c.title) {
+      nextClips[id] = {
+        ...c,
+        title: {
+          ...c.title,
+          font,
+          size,
+          color,
+          align,
+          weight,
+          italic,
+          letterSpacing,
+          strokeColor,
+          strokeWidth,
+          shadowColor,
+          shadowBlur,
+          bgColor,
+          bgEnabled,
+        },
+      };
+    }
+  }
+  return updateSequence(doc, { ...seq, clips: nextClips });
+}
+
 export function handleMarkerSet(doc: ExcatDocument, cmd: TextCmd<'markerSet'>): ExcatDocument {
   const seq = resolveSequence(doc, cmd.sequenceId);
   const minted = mintId(doc.nextId, 'mark');

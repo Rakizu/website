@@ -2,151 +2,156 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, Flag, Lock, Plus, Scissors, Trash2, Unlock, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { Eye, EyeOff, Lock, Unlock, Volume2, VolumeX } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
-import { asTick, secondsToTicks, ticksToSeconds, type Tick, type TickLen } from '@/lib/excat/core/ticks';
-import type { ClipItem, LaneKind, Sequence } from '@/lib/excat/core/types';
+import { secondsToTicks, ticksToSeconds, type Tick, type TickLen } from '@/lib/excat/core/ticks';
+import type { ClipItem, ExcatDocument } from '@/lib/excat/core/types';
+import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { getTimelineToolLabels } from '@/lib/excat/i18n/tools-labels';
+import type { MediaVisualCache } from '@/hooks/excat/media-visual-cache';
+import { useTimelinePointer, type TimelineToolMode } from '@/hooks/excat/useTimelinePointer';
+import { ExcatClipContextMenu } from './timeline/ExcatClipContextMenu';
+import { ExcatSequenceTabs } from './timeline/ExcatSequenceTabs';
+import { ExcatTimelineClipCard } from './timeline/ExcatTimelineClipCard';
+import { ExcatTimelineToolbar } from './timeline/ExcatTimelineToolbar';
 
 interface ExcatTimelineDockProps {
-  readonly sequence: Sequence;
+  readonly doc: ExcatDocument;
   readonly dispatcher: ExcatDispatcher;
   readonly playhead: Tick;
   readonly durationTicks: TickLen;
   readonly selectedClipId: string | null;
+  readonly locale: ExcatLocale;
+  readonly t: ExcatMessages;
+  readonly visualCache?: MediaVisualCache;
   readonly onSelectClip: (clipId: string | null) => void;
   readonly onSeek: (at: Tick) => void;
 }
 
-function clipBgClass(kind: ClipItem['kind'], laneKind?: LaneKind): string {
-  if (kind === 'title' || kind === 'caption') return 'bg-[#C79A45] text-[#0B1E4D] border-[#0B1E4D]/35';
-  if (kind === 'shape') return 'bg-[#4D5B7C] text-white border-white/25';
-  if (laneKind === 'audio') return 'bg-[#0B1E4D] text-white border-white/25';
-  return 'bg-[#1B45B4] text-white border-white/30';
-}
-
 export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
   const [pxPerSec, setPxPerSec] = useState(64);
+  const [toolMode, setToolMode] = useState<TimelineToolMode>('select');
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; clip: ClipItem } | null>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
+
+  const sequence = p.doc.sequences[p.doc.activeSequenceId];
+  const labels = getTimelineToolLabels(p.locale);
+  const selectedClip = p.selectedClipId ? sequence.clips[p.selectedClipId] ?? null : null;
   const totalSec = Math.max(12, ticksToSeconds(p.durationTicks) + 4);
   const timelineWidthPx = Math.round(totalSec * pxPerSec);
   const playheadPx = Math.round(ticksToSeconds(p.playhead) * pxPerSec);
-  const visualLanes = [...p.sequence.laneOrder].reverse().map((id) => p.sequence.lanes[id]).filter(Boolean);
+  const visualLanes = [...sequence.laneOrder].reverse().map((id) => sequence.lanes[id]).filter(Boolean);
 
-  const scrubFromClientX = (clientX: number) => {
-    const el = trackScrollRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = Math.max(0, clientX - rect.left + el.scrollLeft);
-    p.onSeek(asTick(secondsToTicks(x / pxPerSec)));
-  };
+  const { startClipGesture, clientXToTick, snapGuidePx } = useTimelinePointer({
+    sequence, dispatcher: p.dispatcher, playhead: p.playhead, pxPerSec,
+    snapEnabled, toolMode, trackListRef: trackScrollRef, onSelectClip: p.onSelectClip,
+  });
 
   const nudgeClip = (clip: ClipItem, deltaSec: number) => {
     const deltaTicks = secondsToTicks(Math.abs(deltaSec)) * (deltaSec < 0 ? -1 : 1);
     p.dispatcher.dispatch({ op: 'clipMove', clipIds: [clip.id], delta: deltaTicks });
   };
 
-  return (
-    <section aria-label="Timeline Multi-Track EXCat" className="h-[236px] lg:h-[260px] bg-[#FDFCFA] border-t border-[#0B1E4D]/15 flex flex-col shrink-0">
-      <div className="h-8 px-2.5 border-b border-[#0B1E4D]/12 flex items-center justify-between gap-2 text-xs shrink-0">
-        <div className="flex items-center gap-1 overflow-x-auto">
-          <button type="button" disabled={!p.selectedClipId} onClick={() => p.selectedClipId && p.dispatcher.dispatch({ op: 'clipSplit', clipIds: [p.selectedClipId], at: p.playhead })} title="Potong di playhead (S)" className="h-6 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer">
-            <Scissors className="w-3 h-3" aria-hidden="true" /><span>Split</span>
-          </button>
-          <button type="button" disabled={!p.selectedClipId} onClick={() => { if (p.selectedClipId) { p.dispatcher.dispatch({ op: 'clipRemove', clipIds: [p.selectedClipId] }); p.onSelectClip(null); } }} title="Hapus klip (Delete)" className="h-6 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-red-50 text-red-700 font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer">
-            <Trash2 className="w-3 h-3" aria-hidden="true" /><span>Hapus</span>
-          </button>
-          <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'markerSet', at: p.playhead, label: 'Catatan', kind: 'note' })} title="Tambah marker (M)" className="h-6 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold inline-flex items-center gap-1 cursor-pointer">
-            <Flag className="w-3 h-3 text-[#C79A45]" aria-hidden="true" /><span className="hidden sm:inline">Marker</span>
-          </button>
-          <span className="w-px h-4 bg-[#0B1E4D]/15 mx-0.5" />
-          {(['video', 'audio', 'title', 'caption'] as const).map((kind) => (
-            <button key={kind} type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneAdd', kind })} className="h-6 px-2 rounded bg-[#F8F7F4] hover:bg-[#E6EAF2] border border-[#0B1E4D]/12 text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer capitalize">
-              <Plus className="w-3 h-3" aria-hidden="true" /><span>{kind}</span>
-            </button>
-          ))}
-        </div>
+  const handleZoomFit = () => {
+    const el = trackScrollRef.current;
+    const avail = el ? Math.max(320, el.clientWidth - 32) : 640;
+    const seqSec = Math.max(4, ticksToSeconds(p.durationTicks));
+    setPxPerSec(Math.max(16, Math.min(240, Math.floor(avail / seqSec))));
+  };
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button type="button" onClick={() => setPxPerSec((z) => Math.max(20, z - 16))} aria-label="Perkecil zoom timeline" className="w-6 h-6 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center cursor-pointer">
-            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <span className="text-[10px] font-mono font-bold w-10 text-center">{pxPerSec}px</span>
-          <button type="button" onClick={() => setPxPerSec((z) => Math.min(240, z + 16))} aria-label="Perbesar zoom timeline" className="w-6 h-6 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center cursor-pointer">
-            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+  return (
+    <section aria-label={p.t.timeline.trackHeader} className="h-[256px] lg:h-[288px] bg-[#161619] border-t border-white/10 text-[#F4F4F5] flex flex-col shrink-0">
+      <ExcatSequenceTabs doc={p.doc} dispatcher={p.dispatcher} labels={labels} />
+
+      <ExcatTimelineToolbar
+        sequence={sequence}
+        dispatcher={p.dispatcher}
+        playhead={p.playhead}
+        selectedClip={selectedClip}
+        toolMode={toolMode}
+        snapEnabled={snapEnabled}
+        pxPerSec={pxPerSec}
+        t={p.t}
+        labels={labels}
+        onSetToolMode={setToolMode}
+        onToggleSnap={() => setSnapEnabled((v) => !v)}
+        onClearSelection={() => p.onSelectClip(null)}
+        onZoomDelta={(d) => setPxPerSec((z) => Math.max(16, Math.min(240, z + d)))}
+        onZoomFit={handleZoomFit}
+      />
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        <div className="w-[128px] shrink-0 border-r border-[#0B1E4D]/12 bg-[#F8F7F4] overflow-y-auto">
-          <div className="h-6 border-b border-[#0B1E4D]/12 px-2 flex items-center text-[10px] font-bold uppercase text-[#4D5B7C]">Track</div>
+        <div className="w-[132px] shrink-0 border-r border-white/10 bg-[#141417] overflow-y-auto">
+          <div className="h-6 border-b border-white/10 px-2 flex items-center text-[10px] font-bold uppercase text-[#A1A1AA]">{p.t.timeline.trackHeader}</div>
           {visualLanes.map((lane) => (
-            <div key={lane.id} className="h-11 px-2 border-b border-[#0B1E4D]/10 flex items-center justify-between gap-1 text-[11px]">
-              <span className="font-bold text-[#0B1E4D] truncate">{lane.name}</span>
+            <div key={lane.id} className="h-12 px-2 border-b border-white/6 flex items-center justify-between gap-1 text-[11px]">
+              <span className="font-medium text-[#E4E4E7] truncate">{lane.name}</span>
               <div className="flex items-center gap-0.5 shrink-0">
-                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'muted', value: !lane.muted })} aria-label={`Mute ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center cursor-pointer">
-                  {lane.muted ? <VolumeX className="w-3 h-3 text-red-700" /> : <Volume2 className="w-3 h-3 text-[#4D5B7C]" />}
+                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'muted', value: !lane.muted })} title={p.t.timeline.muteTrackTip} aria-label={`${p.t.timeline.muteTrackTip} ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#2B2B33] inline-flex items-center justify-center cursor-pointer">
+                  {lane.muted ? <VolumeX className="w-3 h-3 text-red-400" /> : <Volume2 className="w-3 h-3 text-[#A1A1AA]" />}
                 </button>
-                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'hidden', value: !lane.hidden })} aria-label={`Sembunyikan ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center cursor-pointer">
-                  {lane.hidden ? <EyeOff className="w-3 h-3 text-red-700" /> : <Eye className="w-3 h-3 text-[#4D5B7C]" />}
+                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'hidden', value: !lane.hidden })} title={p.t.timeline.hideTrackTip} aria-label={`${p.t.timeline.hideTrackTip} ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#2B2B33] inline-flex items-center justify-center cursor-pointer">
+                  {lane.hidden ? <EyeOff className="w-3 h-3 text-red-400" /> : <Eye className="w-3 h-3 text-[#A1A1AA]" />}
                 </button>
-                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'locked', value: !lane.locked })} aria-label={`Kunci ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center cursor-pointer">
-                  {lane.locked ? <Lock className="w-3 h-3 text-[#C79A45]" /> : <Unlock className="w-3 h-3 text-[#4D5B7C]" />}
+                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'locked', value: !lane.locked })} title={p.t.timeline.lockTrackTip} aria-label={`${p.t.timeline.lockTrackTip} ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#2B2B33] inline-flex items-center justify-center cursor-pointer">
+                  {lane.locked ? <Lock className="w-3 h-3 text-[#00D4DA]" /> : <Unlock className="w-3 h-3 text-[#A1A1AA]" />}
                 </button>
               </div>
             </div>
           ))}
         </div>
 
-        <div ref={trackScrollRef} className="flex-1 min-w-0 overflow-auto relative bg-[#E6EAF2]/45">
+        <div ref={trackScrollRef} className="flex-1 min-w-0 overflow-auto relative bg-[#0E0E11]" onClick={() => p.onSelectClip(null)}>
           <div style={{ width: timelineWidthPx }} className="relative min-h-full">
             <div
-              onPointerDown={(e) => scrubFromClientX(e.clientX)}
-              onPointerMove={(e) => { if (e.buttons === 1) scrubFromClientX(e.clientX); }}
-              className="h-6 border-b border-[#0B1E4D]/15 bg-[#F8F7F4] relative cursor-ew-resize select-none"
+              onPointerDown={(e) => p.onSeek(clientXToTick(e.clientX, trackScrollRef.current))}
+              onPointerMove={(e) => { if (e.buttons === 1) p.onSeek(clientXToTick(e.clientX, trackScrollRef.current)); }}
+              className="h-6 border-b border-white/10 bg-[#161619] relative cursor-ew-resize select-none"
             >
               {Array.from({ length: Math.ceil(totalSec) + 1 }, (_, s) => (
-                <div key={s} style={{ left: s * pxPerSec }} className="absolute top-0 bottom-0 border-l border-[#0B1E4D]/20 pl-1 text-[9px] font-mono text-[#4D5B7C]">
-                  {s}s
-                </div>
+                <div key={s} style={{ left: s * pxPerSec }} className="absolute top-0 bottom-0 border-l border-white/15 pl-1 text-[9px] font-mono text-[#71717A]">{s}s</div>
               ))}
-              {p.sequence.markers.map((m) => (
-                <div key={m.id} style={{ left: Math.round(ticksToSeconds(m.at) * pxPerSec) }} title={m.label} className="absolute bottom-0 w-1.5 h-2.5 bg-[#C79A45]" />
+              {sequence.markers.map((m) => (
+                <div key={m.id} style={{ left: Math.round(ticksToSeconds(m.at) * pxPerSec) }} title={m.label} className="absolute bottom-0 w-1.5 h-2.5 bg-[#00D4DA]" />
               ))}
             </div>
 
             {visualLanes.map((lane) => {
-              const clips = Object.values(p.sequence.clips).filter((c) => c.laneId === lane.id);
+              const clips = Object.values(sequence.clips).filter((c) => c.laneId === lane.id);
               return (
-                <div key={lane.id} className="h-11 border-b border-[#0B1E4D]/10 relative">
-                  {clips.map((clip) => {
-                    const leftPx = Math.round(ticksToSeconds(clip.start) * pxPerSec);
-                    const widthPx = Math.max(22, Math.round(ticksToSeconds(clip.length) * pxPerSec));
-                    const isSelected = clip.id === p.selectedClipId;
-                    return (
-                      <div
-                        key={clip.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => p.onSelectClip(clip.id)}
-                        onKeyDown={(e) => { if (e.key === 'ArrowLeft') nudgeClip(clip, -0.2); if (e.key === 'ArrowRight') nudgeClip(clip, 0.2); }}
-                        style={{ left: leftPx, width: widthPx }}
-                        className={`absolute top-1.5 bottom-1.5 rounded-md border px-2 flex items-center justify-between gap-1 text-[11px] font-semibold truncate cursor-pointer select-none ${clipBgClass(clip.kind, lane.kind)} ${
-                          isSelected ? 'ring-2 ring-[#C79A45]' : ''
-                        }`}
-                      >
-                        <span className="truncate">{clip.title?.text || clip.id}</span>
-                      </div>
-                    );
-                  })}
+                <div key={lane.id} className="h-12 border-b border-white/6 relative">
+                  {clips.map((clip) => (
+                    <ExcatTimelineClipCard
+                      key={clip.id}
+                      clip={clip}
+                      laneKind={lane.kind}
+                      assetName={clip.mediaId ? p.doc.media[clip.mediaId]?.name : undefined}
+                      leftPx={Math.round(ticksToSeconds(clip.start) * pxPerSec)}
+                      widthPx={Math.max(24, Math.round(ticksToSeconds(clip.length) * pxPerSec))}
+                      selected={clip.id === p.selectedClipId}
+                      toolMode={toolMode}
+                      filmstripUrls={clip.mediaId ? p.visualCache?.filmstrips.get(clip.mediaId) : undefined}
+                      waveformPeaks={clip.mediaId ? p.visualCache?.waveforms.get(clip.mediaId) : undefined}
+                      labels={labels}
+                      onStartGesture={startClipGesture}
+                      onContextMenu={(e, c) => { e.preventDefault(); p.onSelectClip(c.id); setCtxMenu({ x: e.clientX, y: e.clientY, clip: c }); }}
+                      onNudge={nudgeClip}
+                    />
+                  ))}
                 </div>
               );
             })}
 
-            <div style={{ left: playheadPx }} className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#C79A45] z-10" />
+            {snapGuidePx !== null && <div style={{ left: snapGuidePx }} className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#00D4DA]/80 z-[8]" />}
+            <div style={{ left: playheadPx }} className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#00D4DA] z-10" />
           </div>
         </div>
       </div>
+
+      {ctxMenu && (
+        <ExcatClipContextMenu x={ctxMenu.x} y={ctxMenu.y} clip={ctxMenu.clip} playhead={p.playhead} dispatcher={p.dispatcher} t={p.t} labels={labels} onClose={() => setCtxMenu(null)} onClearSelection={() => p.onSelectClip(null)} />
+      )}
     </section>
   );
 }

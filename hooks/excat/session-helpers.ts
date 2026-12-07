@@ -8,6 +8,7 @@ import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { probeMediaBlob } from '@/lib/excat/media/media-probe';
 import { asLen, asTick, type Tick } from '@/lib/excat/core/ticks';
 import type { MediaAsset } from '@/lib/excat/core/types';
+import { populateAssetVisualCache, type MediaVisualCache } from './media-visual-cache';
 
 export function createBrowserStorage(): ExcatStorageAdapter {
   if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.getDirectory === 'function') {
@@ -50,18 +51,23 @@ export async function importSingleMediaFile(params: {
   readonly framePool: MediaFramePool;
   readonly runner: SingleFlightRunner;
   readonly pcmMap: Map<string, Float32Array>;
+  readonly visualCache?: MediaVisualCache;
   readonly onJob: (p: JobProgress | null) => void;
 }): Promise<string | null> {
-  const { file, projectId, playhead, storage, dispatcher, framePool, runner, pcmMap, onJob } = params;
+  const { file, projectId, playhead, storage, dispatcher, framePool, runner, pcmMap, visualCache, onJob } = params;
   const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const asset: MediaAsset = await probeMediaBlob(file, { id: mediaId, name: file.name, lastModified: file.lastModified });
   const bytes = new Uint8Array(await file.arrayBuffer());
   await storage.writeBytes(`projects/${projectId}/media/${asset.id}`, bytes);
   framePool.registerMedia(asset.id, file, asset.kind);
 
+  let decodedPcm: Float32Array | null = null;
   if (asset.hasAudio) {
-    const pcm = await decodeAudioPcmMono(file);
-    if (pcm) pcmMap.set(asset.id, pcm);
+    decodedPcm = await decodeAudioPcmMono(file);
+    if (decodedPcm) pcmMap.set(asset.id, decodedPcm);
+  }
+  if (visualCache) {
+    void populateAssetVisualCache({ asset, blob: file, projectId, storage, pcm: decodedPcm, visualCache });
   }
 
   const snap = dispatcher.getSnapshot();
@@ -144,7 +150,8 @@ export async function reloadProjectMediaBlobs(
   storage: ExcatStorageAdapter,
   framePool: MediaFramePool,
   pcmMap: Map<string, Float32Array>,
-  assets: Readonly<Record<string, MediaAsset>>
+  assets: Readonly<Record<string, MediaAsset>>,
+  visualCache?: MediaVisualCache
 ): Promise<void> {
   for (const asset of Object.values(assets)) {
     const raw = await storage.readBytes(`projects/${projectId}/media/${asset.id}`);
@@ -153,9 +160,11 @@ export async function reloadProjectMediaBlobs(
     copy.set(raw);
     const blob = new Blob([copy]);
     framePool.registerMedia(asset.id, blob, asset.kind);
-    if (asset.hasAudio && !pcmMap.has(asset.id)) {
-      const pcm = await decodeAudioPcmMono(blob);
+    let pcm: Float32Array | null = pcmMap.get(asset.id) ?? null;
+    if (asset.hasAudio && !pcm) {
+      pcm = await decodeAudioPcmMono(blob);
       if (pcm) pcmMap.set(asset.id, pcm);
     }
+    if (visualCache) void populateAssetVisualCache({ asset, blob, projectId, storage, pcm, visualCache });
   }
 }

@@ -11,6 +11,8 @@ import {
 } from 'mediabunny';
 import { asLen, frameToTicks, ticksPerFrame, ticksToSeconds, type TickLen } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
+import { clearExportCheckpoint, writeExportCheckpoint } from '../host/export-checkpoint';
+import type { ExcatStorageAdapter } from '../host/storage';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '../media/audio-graph';
 import type { MediaFramePool } from '../media/frame-decoder';
 import { renderFramePlanCanvas2D } from '../render/canvas2d-compositor';
@@ -57,6 +59,8 @@ export async function exportTimelineVideo(params: {
   readonly framePool: MediaFramePool;
   readonly spec: ExportVideoSpec;
   readonly sequenceId?: string;
+  readonly storage?: ExcatStorageAdapter;
+  readonly projectId?: string;
   readonly pcmByMediaId?: Readonly<Record<string, Float32Array>>;
   readonly signal?: AbortSignal;
   readonly onProgress?: (ev: ExportProgressEvent) => void;
@@ -67,7 +71,7 @@ export async function exportTimelineVideo(params: {
   readonly height: number;
   readonly totalFrames: number;
 }> {
-  const { doc, framePool, spec, sequenceId, pcmByMediaId, signal, onProgress } = params;
+  const { doc, framePool, spec, sequenceId, storage, projectId, pcmByMediaId, signal, onProgress } = params;
   const durTicks = computeSequenceDuration(doc, sequenceId);
   const fpsVal = spec.fps.num / spec.fps.den;
   const durSec = Math.max(1 / fpsVal, ticksToSeconds(durTicks));
@@ -125,6 +129,9 @@ export async function exportTimelineVideo(params: {
 
       const pct = Math.max(lastPct, Math.min(92, Math.round(((f + 1) / totalFrames) * 92)));
       lastPct = pct;
+      if (storage && projectId && ((f + 1) % 15 === 0 || f + 1 === totalFrames)) {
+        void writeExportCheckpoint(storage, { projectId, specKey: `${spec.container}_${spec.width}x${spec.height}`, completedFrames: f + 1, totalFrames, updatedAt: new Date().toISOString() });
+      }
       onProgress?.({ frame: f + 1, totalFrames, percent: pct, stage: 'video' });
     }
 
@@ -135,6 +142,7 @@ export async function exportTimelineVideo(params: {
 
     onProgress?.({ frame: totalFrames, totalFrames, percent: 98, stage: 'mux' });
     await output.finalize();
+    if (storage && projectId) await clearExportCheckpoint(storage, projectId);
   } catch (err) {
     await output.cancel().catch(() => undefined);
     throw err;

@@ -44,18 +44,30 @@ const titleSchema = z.object({
     weight: z.number().optional(),
     scale: z.number().positive().optional(),
   })),
+  weight: z.number().optional(),
+  italic: z.boolean().optional(),
+  letterSpacing: z.number().optional(),
+  strokeColor: z.string().optional(),
+  strokeWidth: z.number().nonnegative().optional(),
+  shadowColor: z.string().optional(),
+  shadowBlur: z.number().nonnegative().optional(),
+  bgColor: z.string().optional(),
+  bgEnabled: z.boolean().optional(),
 });
 
 const clipSchema = z.object({
   id: z.string().min(1),
   laneId: z.string().min(1),
-  kind: z.enum(['media', 'title', 'shape', 'caption']),
+  kind: z.enum(['media', 'title', 'shape', 'caption', 'transition', 'effect']),
   mediaId: z.string().nullable(),
   start: tickSchema,
   length: lenSchema,
   sourceIn: tickSchema,
   speed: speedSchema,
   reversed: z.boolean(),
+  freezeFrame: z.boolean().optional(),
+  disabled: z.boolean().optional(),
+  audioMuted: z.boolean().optional(),
   transform: z.object({
     x: z.number(), y: z.number(), scale: z.number(), rotation: z.number(),
     opacity: z.number(), flipX: z.boolean(), flipY: z.boolean(),
@@ -78,7 +90,7 @@ const clipSchema = z.object({
 
 const laneSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(['video', 'audio', 'title', 'sticker', 'caption']),
+  kind: z.enum(['video', 'audio', 'title', 'sticker', 'caption', 'effect']),
   name: z.string(),
   muted: z.boolean(),
   hidden: z.boolean(),

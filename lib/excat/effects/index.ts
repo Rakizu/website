@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
 
+import { EXTENDED_ANIMATION_DESCRIPTORS } from './catalog-animations-ext';
+import { EXTENDED_FILTER_DESCRIPTORS } from './catalog-filters-looks';
+import { EXTENDED_STYLIZE_DESCRIPTORS } from './catalog-flash-glitch';
+import { EXTENDED_TRANSITION_DESCRIPTORS } from './catalog-transitions-ext';
 import { registerEffects } from './effect-registry';
 import { COLOR_EFFECT_DESCRIPTORS } from './filters-color';
 import { STYLIZE_EFFECT_DESCRIPTORS } from './filters-stylize';
@@ -11,6 +15,10 @@ registerEffects([
   ...STYLIZE_EFFECT_DESCRIPTORS,
   ...MOTION_EFFECT_DESCRIPTORS,
   ...MASK_EFFECT_DESCRIPTORS,
+  ...EXTENDED_FILTER_DESCRIPTORS,
+  ...EXTENDED_STYLIZE_DESCRIPTORS,
+  ...EXTENDED_TRANSITION_DESCRIPTORS,
+  ...EXTENDED_ANIMATION_DESCRIPTORS,
 ]);
 
 export {

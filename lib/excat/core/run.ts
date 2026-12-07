@@ -27,6 +27,20 @@ import {
   handleSequenceSetLinkage,
 } from './commands-props';
 import {
+  handleClipDetachAudio,
+  handleClipFreezeFrame,
+  handleClipSetReversed,
+  handleClipToggleDisabled,
+  handleClipTrimRippleEdge,
+} from './commands-clip-extra';
+import {
+  handleSequenceAdd,
+  handleSequenceRemove,
+  handleSequenceRename,
+  handleSequenceSelect,
+} from './commands-sequence';
+import {
+  handleCaptionsApplyStyleAll,
   handleMarkerRemove,
   handleMarkerSet,
   handleTitleSet,
@@ -49,6 +63,11 @@ const HANDLERS: Record<ExcatCommand['op'], AnyHandler> = {
   clipSplit: handleClipSplit as AnyHandler,
   clipMove: handleClipMove as AnyHandler,
   clipRemove: handleClipRemove as AnyHandler,
+  clipFreezeFrame: handleClipFreezeFrame as AnyHandler,
+  clipDetachAudio: handleClipDetachAudio as AnyHandler,
+  clipSetReversed: handleClipSetReversed as AnyHandler,
+  clipToggleDisabled: handleClipToggleDisabled as AnyHandler,
+  clipTrimRippleEdge: handleClipTrimRippleEdge as AnyHandler,
   clipSetTransform: handleClipSetTransform as AnyHandler,
   clipSetCrop: handleClipSetCrop as AnyHandler,
   clipSetSpeed: handleClipSetSpeed as AnyHandler,
@@ -60,10 +79,15 @@ const HANDLERS: Record<ExcatCommand['op'], AnyHandler> = {
   effectRemove: handleEffectRemove as AnyHandler,
   titleSet: handleTitleSet as AnyHandler,
   titleStyleWords: handleTitleStyleWords as AnyHandler,
+  captionsApplyStyleAll: handleCaptionsApplyStyleAll as AnyHandler,
   markerSet: handleMarkerSet as AnyHandler,
   markerRemove: handleMarkerRemove as AnyHandler,
   sequenceSetFrame: handleSequenceSetFrame as AnyHandler,
   sequenceSetLinkage: handleSequenceSetLinkage as AnyHandler,
+  sequenceAdd: handleSequenceAdd as AnyHandler,
+  sequenceSelect: handleSequenceSelect as AnyHandler,
+  sequenceRename: handleSequenceRename as AnyHandler,
+  sequenceRemove: handleSequenceRemove as AnyHandler,
 };
 
 export function runBatch(doc: ExcatDocument, cmds: readonly ExcatCommand[]): CommandResult {

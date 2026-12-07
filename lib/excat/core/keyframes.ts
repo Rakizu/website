@@ -101,14 +101,16 @@ function forwardOffsetTicks(speed: SpeedSpec, length: TickLen, tInClip: TickLen)
   return asLen(rescale(length, areaScaled, integralScale));
 }
 
-export function sourceSpan(clip: Pick<ClipItem, 'length' | 'speed'>): TickLen {
+export function sourceSpan(clip: Pick<ClipItem, 'length' | 'speed' | 'freezeFrame'>): TickLen {
+  if (clip.freezeFrame) return asLen(0);
   return forwardOffsetTicks(clip.speed, clip.length, clip.length);
 }
 
 export function mapTimelineToSource(
-  clip: Pick<ClipItem, 'length' | 'sourceIn' | 'speed' | 'reversed'>,
+  clip: Pick<ClipItem, 'length' | 'sourceIn' | 'speed' | 'reversed' | 'freezeFrame'>,
   tInClip: TickLen
 ): Tick {
+  if (clip.freezeFrame) return clip.sourceIn;
   const forward = forwardOffsetTicks(clip.speed, clip.length, tInClip);
   if (!clip.reversed) {
     return asTick(clip.sourceIn + forward);

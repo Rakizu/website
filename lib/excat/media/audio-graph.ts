@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 
+import { isolateVocalPcm } from '../ai/voice-isolation';
 import { ticksToSeconds } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
 import { timeStretchPcm } from './pitch-stretch';
 
-export type VoiceEffectKind = 'none' | 'telephone' | 'robot' | 'chipmunk';
+export type VoiceEffectKind = 'none' | 'telephone' | 'robot' | 'chipmunk' | 'deep' | 'echo';
 
 export interface AudioClipRenderSpec {
   readonly clipId: string;
@@ -17,6 +18,7 @@ export interface AudioClipRenderSpec {
   readonly fadeOutSec: number;
   readonly rate: number;
   readonly voiceCleanup: boolean;
+  readonly voiceIsolation?: { readonly vocalGain: number; readonly backgroundGain: number } | null;
   readonly voiceEffect: VoiceEffectKind;
 }
 
@@ -27,7 +29,7 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
   const specs: AudioClipRenderSpec[] = [];
   for (const clip of Object.values(seq.clips)) {
     const lane = seq.lanes[clip.laneId];
-    if (!lane || lane.muted || clip.kind !== 'media' || !clip.mediaId || clip.volume <= 0) continue;
+    if (!lane || lane.muted || clip.disabled || clip.audioMuted || clip.kind !== 'media' || !clip.mediaId || clip.volume <= 0) continue;
     const asset = doc.media[clip.mediaId];
     if (!asset || !asset.hasAudio) continue;
 
@@ -36,10 +38,13 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       : clip.speed.points.reduce((sum, p) => sum + p.rate, 0) / Math.max(1, clip.speed.points.length);
 
     const cleanupFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-cleanup');
+    const isolateFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-isolate');
     const voiceFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-fx');
     const rawKind = String(voiceFx?.params.mode ?? 'none');
     const voiceEffect: VoiceEffectKind =
-      rawKind === 'telephone' || rawKind === 'robot' || rawKind === 'chipmunk' ? rawKind : 'none';
+      rawKind === 'telephone' || rawKind === 'robot' || rawKind === 'chipmunk' || rawKind === 'deep' || rawKind === 'echo'
+        ? rawKind
+        : 'none';
 
     specs.push({
       clipId: clip.id,
@@ -52,6 +57,9 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       fadeOutSec: ticksToSeconds(clip.fadeOut),
       rate,
       voiceCleanup: Boolean(cleanupFx),
+      voiceIsolation: isolateFx
+        ? { vocalGain: Number(isolateFx.params.vocalGain ?? 1), backgroundGain: Number(isolateFx.params.backgroundGain ?? 0.08) }
+        : null,
       voiceEffect,
     });
   }
@@ -91,13 +99,17 @@ export function mixAudioBuffersOffline(
     const slice = src.slice(srcStartIdx, Math.min(src.length, srcStartIdx + consumedSamples));
     if (slice.length === 0) continue;
 
-    const stretched = Math.abs(spec.rate - 1) > 1e-4 ? timeStretchPcm(slice, spec.rate, sampleRate) : slice;
+    const pitchMul = spec.voiceEffect === 'chipmunk' ? 1.4 : spec.voiceEffect === 'deep' ? 0.76 : 1;
+    const effRate = spec.rate * pitchMul;
+    let stretched = Math.abs(effRate - 1) > 1e-4 ? timeStretchPcm(slice, effRate, sampleRate) : slice;
+    if (spec.voiceIsolation) stretched = isolateVocalPcm(stretched, sampleRate, spec.voiceIsolation);
     if (spec.voiceCleanup) applyHighPass80Hz(stretched, sampleRate);
 
     const outStartIdx = Math.max(0, Math.floor(spec.startSec * sampleRate));
     const outSamples = Math.min(stretched.length, Math.round(spec.durationSec * sampleRate), totalSamples - outStartIdx);
     const fadeInSamples = Math.round(spec.fadeInSec * sampleRate);
     const fadeOutSamples = Math.round(spec.fadeOutSec * sampleRate);
+    const echoDelay = Math.round(0.18 * sampleRate);
 
     for (let i = 0; i < outSamples; i += 1) {
       let gain = spec.volume;
@@ -107,6 +119,8 @@ export function mixAudioBuffersOffline(
       }
       let s = stretched[i] * gain;
       if (spec.voiceEffect === 'robot') s *= Math.sin(2 * Math.PI * 55 * (i / sampleRate));
+      else if (spec.voiceEffect === 'telephone') s = Math.tanh(s * 2.1) * 0.7;
+      else if (spec.voiceEffect === 'echo' && i >= echoDelay) s += stretched[i - echoDelay] * gain * 0.42;
       left[outStartIdx + i] += s;
       right[outStartIdx + i] += s;
     }

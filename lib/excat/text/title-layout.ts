@@ -20,9 +20,10 @@ export interface TitleLayoutMetrics {
 export function resolveWordStyleRuns(
   text: string,
   baseColor: string,
-  wordStyles: readonly WordStyleRange[]
+  wordStyles: readonly WordStyleRange[],
+  baseWeight = 700
 ): StyledTextRun[] {
-  if (!text) return [{ text: '', color: baseColor, weight: 700, scale: 1 }];
+  if (!text) return [{ text: '', color: baseColor, weight: baseWeight, scale: 1 }];
   const points = new Set<number>([0, text.length]);
   for (const r of wordStyles) {
     points.add(Math.max(0, Math.min(text.length, r.from)));
@@ -38,7 +39,7 @@ export function resolveWordStyleRuns(
     runs.push({
       text: text.slice(start, end),
       color: match?.color ?? baseColor,
-      weight: match?.weight ?? 700,
+      weight: match?.weight ?? baseWeight,
       scale: match?.scale ?? 1,
     });
   }
@@ -49,9 +50,8 @@ export function computeTitleLayout(title: TitleSpec, frameW: number, frameH: num
   const fontSizePx = Math.max(10, Math.round(title.size * frameH));
   const lineHeightPx = fontSizePx * 1.25;
   const overscanPx = Math.ceil(fontSizePx * 0.45);
-  const fullRuns = resolveWordStyleRuns(title.text, title.color, title.wordStyles);
+  const fullRuns = resolveWordStyleRuns(title.text, title.color, title.wordStyles, title.weight ?? 700);
 
-  // Split styled runs cleanly at line breaks while keeping per-word styles intact.
   const lines: StyledTextRun[][] = [[]];
   for (const run of fullRuns) {
     const parts = run.text.split('\n');
@@ -69,20 +69,9 @@ export function computeTitleLayout(title: TitleSpec, frameW: number, frameH: num
 
   const widthFrac = Math.min(1, (maxUnits * fontSizePx * 0.56 + overscanPx * 2) / Math.max(1, frameW));
   const heightFrac = Math.min(1, (lines.length * lineHeightPx + overscanPx * 2) / Math.max(1, frameH));
-  const xFrac =
-    title.align === 'left'
-      ? -0.42
-      : title.align === 'right'
-        ? 0.42 - widthFrac
-        : -widthFrac * 0.5;
+  const xFrac = title.align === 'left' ? -0.42 : title.align === 'right' ? 0.42 - widthFrac : -widthFrac * 0.5;
 
-  return {
-    fontSizePx,
-    lineHeightPx,
-    overscanPx,
-    lines,
-    boundsFrac: { x: xFrac, y: -heightFrac * 0.5, width: widthFrac, height: heightFrac },
-  };
+  return { fontSizePx, lineHeightPx, overscanPx, lines, boundsFrac: { x: xFrac, y: -heightFrac * 0.5, width: widthFrac, height: heightFrac } };
 }
 
 export function renderStyledTitleCanvas2D(
@@ -94,11 +83,12 @@ export function renderStyledTitleCanvas2D(
 ): void {
   const layout = computeTitleLayout(title, frameW, frameH);
   const startY = -((layout.lines.length - 1) * layout.lineHeightPx) * 0.5;
+  const showBg = title.bgEnabled ?? isCaption;
 
-  if (isCaption) {
+  if (showBg) {
     const boxW = layout.boundsFrac.width * frameW;
     const boxH = layout.boundsFrac.height * frameH;
-    ctx.fillStyle = 'rgba(11, 30, 77, 0.78)';
+    ctx.fillStyle = title.bgColor || 'rgba(11, 14, 24, 0.8)';
     ctx.beginPath();
     ctx.roundRect(layout.boundsFrac.x * frameW, -boxH * 0.5, boxW, boxH, 8);
     ctx.fill();
@@ -106,29 +96,32 @@ export function renderStyledTitleCanvas2D(
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
+  const italicPrefix = title.italic ? 'italic ' : '';
+
   layout.lines.forEach((line, lineIdx) => {
     const runWidths = line.map((r) => {
       const px = Math.round(layout.fontSizePx * r.scale);
-      ctx.font = `${r.weight} ${px}px ${title.font}, sans-serif`;
+      ctx.font = `${italicPrefix}${r.weight} ${px}px ${title.font}, sans-serif`;
       return ctx.measureText(r.text).width;
     });
     const totalW = runWidths.reduce((a, b) => a + b, 0);
-    let cursorX =
-      title.align === 'left'
-        ? -frameW * 0.42
-        : title.align === 'right'
-          ? frameW * 0.42 - totalW
-          : -totalW * 0.5;
+    let cursorX = title.align === 'left' ? -frameW * 0.42 : title.align === 'right' ? frameW * 0.42 - totalW : -totalW * 0.5;
     const y = startY + lineIdx * layout.lineHeightPx;
 
     line.forEach((run, runIdx) => {
       const px = Math.round(layout.fontSizePx * run.scale);
-      ctx.font = `${run.weight} ${px}px ${title.font}, sans-serif`;
-      ctx.lineWidth = Math.max(2, Math.round(px * 0.08));
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.font = `${italicPrefix}${run.weight} ${px}px ${title.font}, sans-serif`;
+      ctx.shadowColor = (title.shadowBlur ?? 0) > 0 ? (title.shadowColor || 'rgba(0,0,0,0.85)') : 'transparent';
+      ctx.shadowBlur = title.shadowBlur ?? 0;
+      const sw = title.strokeWidth ?? Math.max(2, Math.round(px * 0.08));
+      if (sw > 0) {
+        ctx.lineWidth = sw;
+        ctx.strokeStyle = title.strokeColor || 'rgba(0, 0, 0, 0.78)';
+        ctx.strokeText(run.text, cursorX, y);
+      }
       ctx.fillStyle = run.color;
-      ctx.strokeText(run.text, cursorX, y);
       ctx.fillText(run.text, cursorX, y);
+      ctx.shadowBlur = 0;
       cursorX += runWidths[runIdx];
     });
   });

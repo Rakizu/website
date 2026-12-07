@@ -66,11 +66,11 @@ function evalClipEffects(clip: ClipItem, progress: number): ResolvedEffect[] {
   return out;
 }
 
-function planSingleClip(clip: ClipItem, tInClip: TickLen): PlannedLayer {
+function planSingleClip(clip: ClipItem, tInClip: TickLen, extraOverlayEffects: readonly ResolvedEffect[]): PlannedLayer {
   const progress = clip.length > 0 ? tInClip / clip.length : 0;
   const evalNum = (prop: string, base: number) => evaluateKeyframes(clip.keyframes[prop] ?? [], progress, base);
 
-  const resolved = evalClipEffects(clip, progress);
+  const resolved = [...evalClipEffects(clip, progress), ...extraOverlayEffects];
   const colorEffects = resolved.filter((e) => e.category === 'color' || e.category === 'lut');
   const stylizeEffects = resolved.filter((e) => e.category === 'stylize' || e.category === 'key');
   const masks = resolved.filter((e) => e.category === 'mask');
@@ -126,8 +126,18 @@ export function planFrame(
   if (!seq) throw new Error(`Sequence not found: ${opts?.sequenceId ?? doc.activeSequenceId}`);
 
   const clipsByLane = new Map<string, ClipItem[]>();
+  const overlayEffects: ResolvedEffect[] = [];
+
   for (const clip of Object.values(seq.clips)) {
+    if (clip.disabled) continue;
     if (at >= clip.start && at < clip.start + clip.length) {
+      const lane = seq.lanes[clip.laneId];
+      if (!lane || lane.hidden) continue;
+      if (clip.kind === 'transition' || clip.kind === 'effect') {
+        const prog = clip.length > 0 ? (at - clip.start) / clip.length : 0;
+        overlayEffects.push(...evalClipEffects(clip, prog));
+        continue;
+      }
       const list = clipsByLane.get(clip.laneId) ?? [];
       list.push(clip);
       clipsByLane.set(clip.laneId, list);
@@ -137,11 +147,12 @@ export function planFrame(
   const layers: PlannedLayer[] = [];
   for (const laneId of seq.laneOrder) {
     const lane = seq.lanes[laneId];
-    if (!lane || lane.hidden || lane.kind === 'audio') continue;
+    if (!lane || lane.hidden || lane.kind === 'audio' || lane.kind === 'effect') continue;
     const active = clipsByLane.get(laneId) ?? [];
     active.sort((a, b) => a.start - b.start);
     for (const clip of active) {
-      layers.push(planSingleClip(clip, asLen(at - clip.start)));
+      const extras = clip.kind === 'media' ? overlayEffects : [];
+      layers.push(planSingleClip(clip, asLen(at - clip.start), extras));
     }
   }
 

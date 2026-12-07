@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 'use client';
 
 import React, { useMemo } from 'react';
@@ -22,10 +23,10 @@ export function StandaloneExcatClient() {
       onClick={openAdminNavDrawer}
       aria-label="Buka panel navigasi admin"
       title="Panel Navigasi Admin"
-      className="h-8 px-2 rounded-md border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] text-xs font-bold text-[#0B1E4D] inline-flex items-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
+      className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-[11px] font-semibold text-[#F4F4F5] inline-flex items-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#00D4DA]"
     >
-      <PanelLeft className="w-4 h-4" aria-hidden="true" />
-      <span className="hidden xl:inline">Menu</span>
+      <PanelLeft className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
+      <span className="hidden xl:inline">CMS</span>
     </button>
   );
 

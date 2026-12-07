@@ -6,6 +6,8 @@ export type ExportContainer = 'mp4' | 'mov' | 'webm';
 export type ExportVideoCodec = 'avc' | 'hevc' | 'vp9' | 'av1';
 export type ExportQualityPreset = 'draft' | 'standard' | 'high' | 'master';
 export type ExportRateMode = 'vbr' | 'cbr';
+export type ExportColorDepth = '8bit' | '10bit';
+export type ExportHdrTransfer = 'sdr' | 'hlg' | 'pq';
 
 export interface ExportVideoSpec {
   readonly container: ExportContainer;
@@ -18,6 +20,8 @@ export interface ExportVideoSpec {
   readonly bitrateMbps: number;
   readonly includeAudio: boolean;
   readonly transparentAlpha?: boolean;
+  readonly colorDepth?: ExportColorDepth;
+  readonly hdrTransfer?: ExportHdrTransfer;
 }
 
 export const RESOLUTION_PRESETS: readonly { readonly label: string; readonly longSide: number }[] = [
@@ -113,4 +117,21 @@ export async function probeSupportedExportCodecs(
     }
   }
   return out;
+}
+
+export async function probeHdr10Support(width: number, height: number, fps: number): Promise<boolean> {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoEncoder.isConfigSupported !== 'function') {
+    return false;
+  }
+  try {
+    const res = await VideoEncoder.isConfigSupported({
+      codec: 'hvc1.2.4.L123.B0',
+      width: makeEven(width),
+      height: makeEven(height),
+      framerate: Math.max(1, fps),
+    });
+    return Boolean(res.supported);
+  } catch {
+    return false;
+  }
 }

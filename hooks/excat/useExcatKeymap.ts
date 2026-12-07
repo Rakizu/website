@@ -10,6 +10,8 @@ interface ExcatKeymapOpts {
   readonly onShuttle: (dir: -1 | 0 | 1) => void;
   readonly onStepFrame: (delta: number, rate: FrameRate) => void;
   readonly onSplitSelected: () => void;
+  readonly onTrimLeftRipple?: () => void;
+  readonly onTrimRightRipple?: () => void;
   readonly onRemoveSelected: () => void;
   readonly onAddMarker: () => void;
   readonly onUndo: () => void;
@@ -38,6 +40,11 @@ export function useExcatKeymap(opts: ExcatKeymapOpts): void {
         opts.onSave();
         return;
       }
+      if (meta && key === 'b') {
+        e.preventDefault();
+        opts.onSplitSelected();
+        return;
+      }
       if (meta || e.altKey) return;
 
       if (e.code === 'Space') {
@@ -58,6 +65,12 @@ export function useExcatKeymap(opts: ExcatKeymapOpts): void {
       } else if (key === 's') {
         e.preventDefault();
         opts.onSplitSelected();
+      } else if (key === 'q') {
+        e.preventDefault();
+        opts.onTrimLeftRipple?.();
+      } else if (key === 'w') {
+        e.preventDefault();
+        opts.onTrimRightRipple?.();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         opts.onRemoveSelected();

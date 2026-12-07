@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { applyCatalogStylizeToRgba } from './catalog-flash-glitch';
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 
 export const STYLIZE_EFFECT_DESCRIPTORS: readonly EffectDescriptor[] = [
@@ -156,6 +157,22 @@ export function applyStylizeEffectsToRgba(
         rgba[i + 1] = Math.max(0, Math.min(255, Math.round(rgba[i + 1] + delta)));
         rgba[i + 2] = Math.max(0, Math.min(255, Math.round(rgba[i + 2] + delta)));
       }
+    } else if (fx.effectId === 'stylize:sharpen') {
+      const amt = Math.max(0, Number(fx.params.amount ?? 0.35)) * 1.4;
+      if (amt > 0.01 && width > 2 && height > 2) {
+        const copy = new Uint8ClampedArray(rgba);
+        for (let y = 1; y < height - 1; y += 1) {
+          for (let x = 1; x < width - 1; x += 1) {
+            const c = (y * width + x) * 4;
+            for (let ch = 0; ch < 3; ch += 1) {
+              const avg = (copy[c - 4 + ch] + copy[c + 4 + ch] + copy[c - width * 4 + ch] + copy[c + width * 4 + ch]) * 0.25;
+              rgba[c + ch] = Math.max(0, Math.min(255, Math.round(copy[c + ch] + (copy[c + ch] - avg) * amt)));
+            }
+          }
+        }
+      }
+    } else {
+      applyCatalogStylizeToRgba(rgba, width, height, fx);
     }
   }
 }

@@ -12,7 +12,10 @@ export function handleClipSetTransform(doc: ExcatDocument, cmd: PropCmd<'clipSet
   const clip = resolveClip(seq, cmd.clipId);
   return updateSequence(doc, {
     ...seq,
-    clips: { ...seq.clips, [clip.id]: { ...clip, transform: { ...clip.transform, ...cmd.patch } } },
+    clips: {
+      ...seq.clips,
+      [clip.id]: { ...clip, transform: { ...clip.transform, ...cmd.patch }, blend: cmd.blend ?? clip.blend },
+    },
   });
 }
 

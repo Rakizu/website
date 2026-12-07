@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import { evalExtendedAnimation } from './catalog-animations-ext';
+import { evalExtendedTransition } from './catalog-transitions-ext';
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 
 function transDesc(id: string, name: string, description: string): EffectDescriptor {
@@ -125,6 +127,20 @@ export function evaluateClipMotion(
     } else if (fx.effectId === 'anim:float-loop') {
       dy += Math.sin(tInClipSec * 2.5) * 0.035 * intensity;
       rotationDelta += Math.cos(tInClipSec * 2.5) * 1.5 * intensity;
+    } else {
+      const ext = evalExtendedTransition(fx, tProgress) ?? evalExtendedAnimation(fx, tInClipSec, inU, intensity);
+      if (ext) {
+        if (ext.opacityMul !== undefined) opacityMul *= ext.opacityMul;
+        if (ext.dx !== undefined) dx += ext.dx;
+        if (ext.dy !== undefined) dy += ext.dy;
+        if (ext.scaleMul !== undefined) scaleMul *= ext.scaleMul;
+        if (ext.rotationDelta !== undefined) rotationDelta += ext.rotationDelta;
+        if (ext.wipeLeft !== undefined) wipeLeft = Math.max(wipeLeft, ext.wipeLeft);
+        if (ext.dipAmount !== undefined && ext.dipAmount > dipAmount) {
+          dipAmount = ext.dipAmount;
+          dipColor = ext.dipColor ?? '#000000';
+        }
+      }
     }
   }
 

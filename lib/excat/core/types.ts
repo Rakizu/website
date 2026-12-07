@@ -23,7 +23,7 @@ export interface CanvasFrameSpec {
   readonly background: string;
 }
 
-export type LaneKind = 'video' | 'audio' | 'title' | 'sticker' | 'caption';
+export type LaneKind = 'video' | 'audio' | 'title' | 'sticker' | 'caption' | 'effect';
 
 export interface Lane {
   readonly id: string;
@@ -93,9 +93,18 @@ export interface TitleSpec {
   readonly color: string;
   readonly align: 'left' | 'center' | 'right';
   readonly wordStyles: readonly WordStyleRange[];
+  readonly weight?: number;
+  readonly italic?: boolean;
+  readonly letterSpacing?: number;
+  readonly strokeColor?: string;
+  readonly strokeWidth?: number;
+  readonly shadowColor?: string;
+  readonly shadowBlur?: number;
+  readonly bgColor?: string;
+  readonly bgEnabled?: boolean;
 }
 
-export type ClipKind = 'media' | 'title' | 'shape' | 'caption';
+export type ClipKind = 'media' | 'title' | 'shape' | 'caption' | 'transition' | 'effect';
 
 export interface ClipItem {
   readonly id: string;
@@ -107,6 +116,9 @@ export interface ClipItem {
   readonly sourceIn: Tick;
   readonly speed: SpeedSpec;
   readonly reversed: boolean;
+  readonly freezeFrame?: boolean;
+  readonly disabled?: boolean;
+  readonly audioMuted?: boolean;
   readonly transform: Transform2D;
   readonly crop: CropRect;
   readonly blend: BlendMode;

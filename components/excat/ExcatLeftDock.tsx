@@ -2,14 +2,18 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { ArrowRightLeft, Film, Music, Plus, Sparkles, Type, Upload, Wand2 } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { asLen, secondsToTicks, type Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument, LaneKind, MediaAsset } from '@/lib/excat/core/types';
-import { listEffects } from '@/lib/excat/effects/index';
-import { BUILTIN_STICKER_SHAPES } from '@/lib/excat/text/shape-renderer';
-
-type DockTab = 'media' | 'effects' | 'transitions' | 'text' | 'audio';
+import { listEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
+import type { ExcatDockTabId, ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { ExcatAudioTab } from './dock/ExcatAudioTab';
+import { ExcatDockTabBar } from './dock/ExcatDockTabBar';
+import { ExcatEffectCardGrid } from './dock/ExcatEffectCardGrid';
+import { ExcatMediaGrid } from './dock/ExcatMediaGrid';
+import { ExcatTemplateTab } from './dock/ExcatTemplateTab';
+import { ExcatTextDockTab } from './dock/ExcatTextDockTab';
 
 export interface ExternalLutPreset {
   readonly id: string;
@@ -22,24 +26,21 @@ interface ExcatLeftDockProps {
   readonly dispatcher: ExcatDispatcher;
   readonly selectedClipId: string | null;
   readonly playhead: Tick;
+  readonly locale: ExcatLocale;
+  readonly t: ExcatMessages;
   readonly externalLuts?: readonly ExternalLutPreset[];
-  readonly onImportMedia: (files: FileList) => void;
+  readonly onImportMedia: (files: FileList | File[]) => void;
   readonly onImportSrt: (file: File) => void;
   readonly onImportCapCut: (file: File) => void;
   readonly onRunBeatMarkers: () => void;
   readonly onRunWhisperCaptions: () => void;
+  readonly onApplyTemplateDoc: (name: string, nextDoc: ExcatDocument) => void;
+  readonly onNotify: (msg: string) => void;
 }
 
-const TABS: readonly { id: DockTab; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'media', label: 'Media', Icon: Film },
-  { id: 'effects', label: 'Efek', Icon: Sparkles },
-  { id: 'transitions', label: 'Transisi', Icon: ArrowRightLeft },
-  { id: 'text', label: 'Teks', Icon: Type },
-  { id: 'audio', label: 'Audio/AI', Icon: Music },
-];
-
 export function ExcatLeftDock(p: ExcatLeftDockProps) {
-  const [tab, setTab] = useState<DockTab>('media');
+  const [tab, setTab] = useState<ExcatDockTabId>('media');
+  const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'audio' | 'image'>('all');
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const srtInputRef = useRef<HTMLInputElement>(null);
   const ccInputRef = useRef<HTMLInputElement>(null);
@@ -54,14 +55,11 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
 
   const placeAsset = (asset: MediaAsset) => {
     const laneId = ensureLane(asset.kind === 'audio' ? 'audio' : 'video');
-    if (laneId) {
-      p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: p.playhead, length: asset.duration });
-    }
+    if (laneId) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: p.playhead, length: asset.duration });
   };
 
   const applyFx = (effectId: string, params: Record<string, number | string | boolean> = {}) => {
-    if (!p.selectedClipId) return;
-    p.dispatcher.dispatch({ op: 'effectAdd', clipId: p.selectedClipId, effectId, params });
+    if (p.selectedClipId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: p.selectedClipId, effectId, params });
   };
 
   const addTextOrShape = (kind: 'title' | 'caption' | 'shape', label: string, shapeId?: string) => {
@@ -71,101 +69,68 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
       op: 'clipAdd', laneId, kind, mediaId: null, start: p.playhead, length: asLen(secondsToTicks(3)),
       ...(kind === 'shape' ? {} : { title: { text: label, font: 'Inter', size: 0.055, color: '#FFFFFF', align: 'center', wordStyles: [] } }),
     });
-    if (res.ok && kind === 'shape' && shapeId) {
-      p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: 'lut:cube17', params: { name: shapeId, strength: 0 } });
-    }
+    if (res.ok && kind === 'shape' && shapeId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: 'lut:cube17', params: { name: shapeId, strength: 0 } });
   };
 
-  return (
-    <div className="flex min-h-0 shrink-0 border-r border-[#0B1E4D]/12 bg-[#FDFCFA]">
-      <nav aria-label="Panel Aset EXCat" className="w-[60px] border-r border-[#0B1E4D]/10 p-1 flex flex-col gap-1 shrink-0">
-        {TABS.map(({ id, label, Icon }) => (
-          <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id} className={`py-2 px-1 rounded-lg flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer ${tab === id ? 'bg-[#E6EAF2] text-[#0B1E4D] font-bold' : 'text-[#4D5B7C] hover:bg-[#F8F7F4]'}`}>
-            <Icon className="w-4 h-4" aria-hidden="true" /><span>{label}</span>
-          </button>
-        ))}
-      </nav>
+  const addOverlayFxClip = (desc: EffectDescriptor) => {
+    const laneId = ensureLane('effect');
+    if (!laneId) return;
+    const clipKind = desc.category === 'transition' ? 'transition' : 'effect';
+    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: clipKind, mediaId: null, start: p.playhead, length: asLen(secondsToTicks(clipKind === 'transition' ? 1 : 3)) });
+    if (res.ok) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: desc.id, params: {} });
+  };
 
-      <div className="w-[248px] xl:w-[264px] p-2.5 overflow-y-auto space-y-2.5 text-xs">
+  const mediaAssets = Object.values(p.doc.media).filter((m) => mediaFilter === 'all' || m.kind === mediaFilter);
+  const effectsList = listEffects().filter((d) => {
+    if (tab === 'transitions') return d.category === 'transition' || d.category === 'animation';
+    if (tab === 'filters') return d.id === 'color:cinematic' || d.id === 'color:mono' || d.id === 'lut:cube17' || d.id.startsWith('filter:');
+    if (tab === 'adjust') return d.category === 'color' && !d.id.startsWith('filter:');
+    return d.category === 'stylize' || d.category === 'key' || d.category === 'mask';
+  });
+
+  return (
+    <div className="w-[336px] xl:w-[368px] flex flex-col min-h-0 shrink-0 border-r border-white/10 bg-[#161619] text-[#F4F4F5]">
+      <ExcatDockTabBar activeTab={tab} t={p.t} onSelect={setTab} />
+      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2.5 text-xs">
         <input ref={mediaInputRef} type="file" multiple accept="video/*,audio/*,image/*" className="hidden" onChange={(e) => { if (e.target.files?.length) p.onImportMedia(e.target.files); e.target.value = ''; }} />
         <input ref={srtInputRef} type="file" accept=".srt,.vtt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onImportSrt(f); e.target.value = ''; }} />
         <input ref={ccInputRef} type="file" accept=".json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onImportCapCut(f); e.target.value = ''; }} />
 
         {tab === 'media' && (
           <>
-            <button type="button" onClick={() => mediaInputRef.current?.click()} className="w-full h-9 rounded-lg bg-[#1B45B4] hover:bg-[#1C429E] text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" aria-hidden="true" /><span>Impor Video / Audio / Foto</span>
+            <button type="button" onClick={() => mediaInputRef.current?.click()} className="w-full h-8 rounded-md bg-[#202026] hover:bg-[#2B2B33] border border-white/12 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" /><span>{p.t.dock.importMediaBtn}</span>
             </button>
             <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" onClick={() => srtInputRef.current?.click()} className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold text-[#141D33] cursor-pointer">Impor .SRT</button>
-              <button type="button" onClick={() => ccInputRef.current?.click()} className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold text-[#141D33] cursor-pointer">Draft CapCut</button>
+              <button type="button" onClick={() => srtInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importSrtBtn}</button>
+              <button type="button" onClick={() => ccInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importCapCutBtn}</button>
             </div>
-            <div className="space-y-1.5 pt-1">
-              {Object.values(p.doc.media).length === 0 ? (
-                <p className="text-[11px] text-[#4D5B7C] py-4 text-center">Belum ada media. Unggah video, audio, atau gambar untuk memulai.</p>
-              ) : Object.values(p.doc.media).map((m) => (
-                <div key={m.id} className="p-2 rounded-lg border border-[#0B1E4D]/12 bg-[#F8F7F4] flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[#141D33] truncate">{m.name}</div>
-                    <div className="text-[10px] text-[#4D5B7C] uppercase">{m.kind} · {m.width ? `${m.width}x${m.height}` : 'Audio'}</div>
-                  </div>
-                  <button type="button" onClick={() => placeAsset(m)} title="Tambahkan ke timeline" aria-label={`Tambah ${m.name}`} className="w-7 h-7 rounded bg-[#0B1E4D] text-white inline-flex items-center justify-center shrink-0 cursor-pointer">
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
+            <div className="flex gap-1 border-b border-white/8 pb-1.5">
+              {(['all', 'video', 'audio', 'image'] as const).map((f) => (
+                <button key={f} type="button" onClick={() => setMediaFilter(f)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${mediaFilter === f ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'text-[#A1A1AA] hover:text-white'}`}>
+                  {f === 'all' ? p.t.dock.subAll : f === 'video' ? p.t.dock.subVideo : f === 'audio' ? p.t.dock.subAudio : p.t.dock.subImage}
+                </button>
               ))}
             </div>
+            <ExcatMediaGrid assets={mediaAssets} t={p.t} onPlaceAsset={placeAsset} />
           </>
         )}
 
-        {(tab === 'effects' || tab === 'transitions') && (
-          <div className="space-y-1.5">
-            {!p.selectedClipId && <p className="p-2 rounded bg-[#E6EAF2] text-[11px] text-[#0B1E4D] font-medium">Pilih satu klip di timeline terlebih dahulu untuk menerapkan efek.</p>}
-            {tab === 'effects' && p.externalLuts?.map((lut) => (
-              <button key={lut.id} type="button" disabled={!p.selectedClipId} onClick={() => applyFx('lut:cube17', { name: lut.name, lutBase64: lut.lutBase64, strength: 0.85 })} className="w-full p-2 rounded-lg border border-[#C79A45]/40 bg-[#F8F7F4] hover:bg-[#E6EAF2] text-left disabled:opacity-45 cursor-pointer">
-                <div className="font-bold text-[#0B1E4D]">LUT Studio: {lut.name}</div>
-                <div className="text-[10px] text-[#4D5B7C]">Preset grading 3D LUT .cube/.xmp</div>
+        {(tab === 'effects' || tab === 'transitions' || tab === 'filters' || tab === 'adjust') && (
+          <div className="space-y-2">
+            {tab === 'filters' && p.externalLuts?.map((lut) => (
+              <button key={lut.id} type="button" disabled={!p.selectedClipId} onClick={() => applyFx('lut:cube17', { name: lut.name, lutBase64: lut.lutBase64, strength: 0.85 })} className="w-full p-2 rounded-lg border border-[#00D4DA]/35 bg-[#202026] hover:bg-[#2B2B33] text-left disabled:opacity-40 cursor-pointer">
+                <div className="font-semibold text-[#00D4DA]">{p.t.dock.studioLutLabel}: {lut.name}</div>
+                <div className="text-[10px] text-[#A1A1AA]">{p.t.dock.studioLutDesc}</div>
               </button>
             ))}
-            {listEffects().filter((d) => tab === 'transitions' ? (d.category === 'transition' || d.category === 'animation') : (d.category === 'color' || d.category === 'stylize' || d.category === 'key' || d.category === 'mask')).map((desc) => (
-              <button key={desc.id} type="button" disabled={!p.selectedClipId} onClick={() => applyFx(desc.id)} className="w-full p-2 rounded-lg border border-[#0B1E4D]/12 bg-[#F8F7F4] hover:bg-[#E6EAF2] text-left disabled:opacity-45 cursor-pointer">
-                <div className="font-bold text-[#141D33]">{desc.name}</div>
-                <div className="text-[10px] text-[#4D5B7C] truncate">{desc.description}</div>
-              </button>
-            ))}
+            <ExcatEffectCardGrid descriptors={effectsList} selectedClipId={p.selectedClipId} locale={p.locale} allowOverlayTrack={tab === 'effects' || tab === 'transitions'} selectClipNotice={p.t.dock.selectClipForFx} onApplyToClip={(id) => applyFx(id)} onAddOverlayClip={addOverlayFxClip} />
           </div>
         )}
 
-        {tab === 'text' && (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" onClick={() => addTextOrShape('title', 'Judul Utama')} className="h-8 rounded-lg bg-[#0B1E4D] text-white font-bold cursor-pointer">+ Judul</button>
-              <button type="button" onClick={() => addTextOrShape('caption', 'Teks Subtitle')} className="h-8 rounded-lg border border-[#0B1E4D]/20 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-bold text-[#0B1E4D] cursor-pointer">+ Caption</button>
-            </div>
-            <div className="text-[11px] font-bold text-[#4D5B7C] pt-1">Stiker &amp; Bentuk Vektor</div>
-            {BUILTIN_STICKER_SHAPES.map((s) => (
-              <button key={s.id} type="button" onClick={() => addTextOrShape('shape', s.name, s.id)} className="w-full p-2 rounded-lg border border-[#0B1E4D]/12 bg-[#F8F7F4] hover:bg-[#E6EAF2] text-left font-semibold text-[#141D33] cursor-pointer">
-                {s.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {tab === 'audio' && (
-          <div className="space-y-2">
-            <button type="button" onClick={p.onRunWhisperCaptions} className="w-full h-9 rounded-lg bg-[#0B1E4D] text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
-              <Wand2 className="w-3.5 h-3.5" aria-hidden="true" /><span>Auto-Caption Whisper Lokal</span>
-            </button>
-            <button type="button" onClick={p.onRunBeatMarkers} className="w-full h-8 rounded-lg border border-[#0B1E4D]/20 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-bold text-[#0B1E4D] cursor-pointer">
-              Deteksi Beat Musik
-            </button>
-            {p.selectedClipId && (
-              <button type="button" onClick={() => applyFx('audio:voice-cleanup')} className="w-full h-8 rounded-lg border border-[#0B1E4D]/20 bg-[#FDFCFA] hover:bg-[#E6EAF2] font-semibold text-[#141D33] cursor-pointer">
-                + Pembersih Suara Klip (80Hz HPF)
-              </button>
-            )}
-          </div>
-        )}
+        {(tab === 'text' || tab === 'stickers') && <ExcatTextDockTab isTextTab={tab === 'text'} t={p.t} onAddTextOrShape={addTextOrShape} />}
+        {tab === 'audio' && <ExcatAudioTab locale={p.locale} t={p.t} selectedClipId={p.selectedClipId} onInsertAudioFile={(file) => p.onImportMedia([file])} onApplyVoiceCleanup={() => applyFx('audio:voice-cleanup')} onRunBeatMarkers={p.onRunBeatMarkers} onRunWhisperCaptions={p.onRunWhisperCaptions} />}
+        {tab === 'templates' && <ExcatTemplateTab doc={p.doc} locale={p.locale} onApplyTemplateDoc={p.onApplyTemplateDoc} onNotify={p.onNotify} />}
       </div>
     </div>
   );

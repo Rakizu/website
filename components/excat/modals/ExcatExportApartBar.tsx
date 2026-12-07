@@ -5,6 +5,7 @@ import React from 'react';
 import type { Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument } from '@/lib/excat/core/types';
 import { captureFrameStill, encodeStereoWav16, exportCaptionTrackSubtitle } from '@/lib/excat/export/export-apart';
+import type { ExcatMessages } from '@/lib/excat/i18n/index';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '@/lib/excat/media/audio-graph';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { triggerBlobDownload } from '@/hooks/excat/session-helpers';
@@ -16,6 +17,7 @@ interface ExcatExportApartBarProps {
   readonly playhead: Tick;
   readonly framePool: MediaFramePool;
   readonly pcmMap: Map<string, Float32Array>;
+  readonly t: ExcatMessages;
 }
 
 export function ExcatExportApartBar({
@@ -25,6 +27,7 @@ export function ExcatExportApartBar({
   playhead,
   framePool,
   pcmMap,
+  t,
 }: ExcatExportApartBarProps) {
   const handleExportWav = () => {
     const pcmObj: Record<string, Float32Array> = Object.fromEntries(pcmMap.entries());
@@ -46,13 +49,13 @@ export function ExcatExportApartBar({
   };
 
   return (
-    <div className="pt-2 border-t border-[#0B1E4D]/12 flex flex-wrap items-center justify-between gap-1.5">
-      <span className="text-[11px] font-bold text-[#4D5B7C]">Export Terpisah:</span>
+    <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5">
+      <span className="text-[11px] font-semibold text-[#A1A1AA]">{t.modals.exportApartLabel}</span>
       <div className="flex gap-1.5">
-        <button type="button" onClick={handleExportWav} className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold cursor-pointer">Audio .WAV</button>
-        <button type="button" onClick={() => handleExportSub('srt')} className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold cursor-pointer">Sub .SRT</button>
-        <button type="button" onClick={() => handleExportSub('vtt')} className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold cursor-pointer">Sub .VTT</button>
-        <button type="button" onClick={() => { void handleExportCover(); }} className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] font-semibold cursor-pointer">Cover .PNG</button>
+        <button type="button" onClick={handleExportWav} className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-white font-semibold cursor-pointer">WAV</button>
+        <button type="button" onClick={() => handleExportSub('srt')} className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-white font-semibold cursor-pointer">SRT</button>
+        <button type="button" onClick={() => handleExportSub('vtt')} className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-white font-semibold cursor-pointer">VTT</button>
+        <button type="button" onClick={() => { void handleExportCover(); }} className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-white font-semibold cursor-pointer">PNG</button>
       </div>
     </div>
   );

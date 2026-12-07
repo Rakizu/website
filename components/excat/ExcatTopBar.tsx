@@ -2,10 +2,12 @@
 'use client';
 
 import React from 'react';
-import { Download, FolderOpen, Loader2, Magnet, Redo2, Save, Undo2 } from 'lucide-react';
+import { Cpu, Download, FolderOpen, HelpCircle, Loader2, Redo2, Save, Undo2 } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { Sequence } from '@/lib/excat/core/types';
 import type { JobProgress } from '@/lib/excat/host/job-runner';
+import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { ExcatTooltipButton } from './ui/ExcatTooltipButton';
 
 interface ExcatTopBarProps {
   readonly leadingNavSlot?: React.ReactNode;
@@ -13,16 +15,21 @@ interface ExcatTopBarProps {
   readonly sequence: Sequence;
   readonly dispatcher: ExcatDispatcher;
   readonly jobProgress: JobProgress | null;
+  readonly locale: ExcatLocale;
+  readonly t: ExcatMessages;
+  readonly onToggleLocale: () => void;
   readonly onOpenProjects: () => void;
   readonly onSaveProject: () => void;
+  readonly onOpenGuide: () => void;
+  readonly onOpenAiModels?: () => void;
   readonly onOpenExport: () => void;
 }
 
-const ASPECT_PRESETS: readonly { readonly id: string; readonly label: string; readonly w: number; readonly h: number }[] = [
-  { id: '16:9', label: '16:9', w: 1920, h: 1080 },
-  { id: '9:16', label: '9:16', w: 1080, h: 1920 },
-  { id: '1:1', label: '1:1', w: 1080, h: 1080 },
-  { id: '4:5', label: '4:5', w: 1080, h: 1350 },
+const ASPECT_PRESETS: readonly { readonly id: string; readonly w: number; readonly h: number }[] = [
+  { id: '16:9', w: 1920, h: 1080 },
+  { id: '9:16', w: 1080, h: 1920 },
+  { id: '1:1', w: 1080, h: 1080 },
+  { id: '4:5', w: 1080, h: 1350 },
 ];
 
 export function ExcatTopBar({
@@ -31,41 +38,53 @@ export function ExcatTopBar({
   sequence,
   dispatcher,
   jobProgress,
+  locale,
+  t,
+  onToggleLocale,
   onOpenProjects,
   onSaveProject,
+  onOpenGuide,
+  onOpenAiModels,
   onOpenExport,
 }: ExcatTopBarProps) {
   const curAspect = `${sequence.frame.width}:${sequence.frame.height}`;
 
   return (
-    <header className="h-11 px-2.5 bg-[#FDFCFA] border-b border-[#0B1E4D]/12 text-[#141D33] flex items-center justify-between gap-2 shrink-0">
+    <header className="h-10 px-2.5 bg-[#161619] border-b border-white/10 text-[#F4F4F5] flex items-center justify-between gap-2 shrink-0 select-none">
       <div className="flex items-center gap-1.5 min-w-0">
         {leadingNavSlot}
-        <span className="px-2 py-0.5 rounded bg-[#0B1E4D] text-white text-[11px] font-bold tracking-wide shrink-0">
+        <span className="px-2 py-0.5 rounded bg-[#00D4DA] text-[#071316] text-[11px] font-extrabold tracking-wide shrink-0">
           EXCat
         </span>
-        <button
-          type="button"
+        <ExcatTooltipButton
+          label={t.common.menu}
+          description={t.topBar.projectsTooltip}
           onClick={onOpenProjects}
-          title="Kelola proyek lokal, folder & impor"
-          className="h-8 px-2.5 rounded-md border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] text-xs font-semibold text-[#141D33] inline-flex items-center gap-1.5 min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
+          textLabel={projectName}
         >
-          <FolderOpen className="w-3.5 h-3.5 text-[#1B45B4] shrink-0" aria-hidden="true" />
-          <span className="max-w-[110px] sm:max-w-[180px] truncate">{projectName}</span>
-        </button>
-        <button
-          type="button"
+          <FolderOpen className="w-3.5 h-3.5 text-[#00D4DA] shrink-0" aria-hidden="true" />
+        </ExcatTooltipButton>
+        <ExcatTooltipButton
+          label={t.topBar.saveLabel}
+          description={t.topBar.saveTooltip}
+          shortcut="Ctrl+S"
+          compact
           onClick={onSaveProject}
-          title="Simpan ke disk browser (Ctrl+S)"
-          aria-label="Simpan proyek"
-          className="w-8 h-8 rounded-md border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#0B1E4D] shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
         >
           <Save className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        </ExcatTooltipButton>
+        <ExcatTooltipButton
+          label={t.topBar.guideLabel}
+          description={t.topBar.guideTooltip}
+          onClick={onOpenGuide}
+          textLabel={t.topBar.guideLabel}
+        >
+          <HelpCircle className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
+        </ExcatTooltipButton>
       </div>
 
-      <div className="flex items-center gap-1 rounded-md border border-[#0B1E4D]/12 bg-[#F8F7F4] p-0.5 shrink-0">
-        <div className="hidden md:flex items-center gap-0.5 pr-1 border-r border-[#0B1E4D]/12">
+      <div className="flex items-center gap-1 rounded-md border border-white/10 bg-[#0E0E11] p-0.5 shrink-0">
+        <div className="hidden md:flex items-center gap-0.5 pr-1 border-r border-white/10">
           {ASPECT_PRESETS.map((preset) => {
             const active = curAspect === `${preset.w}:${preset.h}`;
             return (
@@ -74,65 +93,56 @@ export function ExcatTopBar({
                 type="button"
                 onClick={() => dispatcher.dispatch({ op: 'sequenceSetFrame', frame: { width: preset.w, height: preset.h } })}
                 aria-pressed={active}
-                className={`h-7 px-2 rounded text-[11px] font-bold cursor-pointer ${
-                  active ? 'bg-[#0B1E4D] text-white' : 'text-[#4D5B7C] hover:text-[#141D33] hover:bg-[#E6EAF2]'
+                className={`h-6 px-2 rounded text-[10px] font-bold cursor-pointer ${
+                  active ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA] hover:text-white hover:bg-[#202026]'
                 }`}
               >
-                {preset.label}
+                {preset.id}
               </button>
             );
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => dispatcher.undo()}
-          disabled={!dispatcher.canUndo}
-          title="Urungkan (Ctrl+Z)"
-          aria-label="Undo"
-          className="w-7 h-7 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-        >
+        <ExcatTooltipButton label="Undo" description={t.topBar.undoTooltip} shortcut="Ctrl+Z" compact disabled={!dispatcher.canUndo} onClick={() => dispatcher.undo()}>
           <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => dispatcher.redo()}
-          disabled={!dispatcher.canRedo}
-          title="Ulangi (Ctrl+Shift+Z)"
-          aria-label="Redo"
-          className="w-7 h-7 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-        >
+        </ExcatTooltipButton>
+        <ExcatTooltipButton label="Redo" description={t.topBar.redoTooltip} shortcut="Ctrl+Shift+Z" compact disabled={!dispatcher.canRedo} onClick={() => dispatcher.redo()}>
           <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => dispatcher.dispatch({ op: 'sequenceSetLinkage', magnetic: !sequence.magnetic })}
-          aria-pressed={sequence.magnetic}
-          title="Timeline Magnetik (Auto-Ripple)"
-          className={`h-7 px-2 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
-            sequence.magnetic ? 'bg-[#C79A45] text-[#0B1E4D]' : 'text-[#4D5B7C] hover:bg-[#E6EAF2]'
-          }`}
-        >
-          <Magnet className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Magnet</span>
-        </button>
+        </ExcatTooltipButton>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         {jobProgress && (
-          <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-[#E6EAF2] border border-[#0B1E4D]/15 text-[11px] font-semibold text-[#0B1E4D]">
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-2 h-7 rounded bg-[#202026] border border-[#00D4DA]/35 text-[11px] font-semibold text-[#00D4DA]">
             <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-            <span className="max-w-[140px] truncate">{jobProgress.stage}</span>
+            <span className="max-w-[120px] truncate">{jobProgress.stage}</span>
             <span className="font-mono">{jobProgress.percent}%</span>
           </div>
         )}
+        {onOpenAiModels && (
+          <ExcatTooltipButton label="AI Models" description="Whisper, Cutout & Local TTS" compact onClick={onOpenAiModels}>
+            <Cpu className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
+          </ExcatTooltipButton>
+        )}
+        <button
+          type="button"
+          onClick={onToggleLocale}
+          title={t.topBar.langToggleTooltip}
+          aria-label={t.topBar.langToggleTooltip}
+          className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-[10px] font-mono font-bold text-[#F4F4F5] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#00D4DA]"
+        >
+          <span className={locale === 'id' ? 'text-[#00D4DA]' : 'text-[#71717A]'}>ID</span>
+          <span className="text-[#52525B] mx-1">/</span>
+          <span className={locale === 'en' ? 'text-[#00D4DA]' : 'text-[#71717A]'}>EN</span>
+        </button>
         <button
           type="button"
           onClick={onOpenExport}
-          className="h-8 px-3 rounded-md bg-[#1B45B4] hover:bg-[#1C429E] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0B1E4D] focus-visible:outline-offset-2"
+          title={t.topBar.exportTooltip}
+          className="h-7 px-3 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Ekspor</span>
+          <span>{t.topBar.exportLabel}</span>
         </button>
       </div>
     </header>

@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
-import { beatsToMarkerCommands, detectAudioBeats } from '@/lib/excat/ai/beat-detector';
 import { createEmptyDocument } from '@/lib/excat/core/factory';
 import type { Tick } from '@/lib/excat/core/ticks';
 import type { CanvasFrameSpec, ExcatDocument } from '@/lib/excat/core/types';
@@ -13,12 +12,12 @@ import { SingleFlightRunner, type JobProgress } from '@/lib/excat/host/job-runne
 import { ProjectSessionManager, type ExcatProjectManifest } from '@/lib/excat/host/project-session';
 import { cuesToCaptionCommands, parseSrtOrVtt } from '@/lib/excat/host/srt-codec';
 import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
+import { createMediaVisualCache, revokeFilmstripUrls } from './media-visual-cache';
 import {
   createBrowserStorage,
   getLocalFolderPicker,
   importSingleMediaFile,
   reloadProjectMediaBlobs,
-  runAutoCaptionsTask,
   triggerBlobDownload,
 } from './session-helpers';
 
@@ -33,6 +32,7 @@ export function useExcatSession() {
       framePool: new MediaFramePool(),
       runner: new SingleFlightRunner(),
       pcmMap: new Map<string, Float32Array>(),
+      visualCache: createMediaVisualCache(),
     };
   });
 
@@ -56,12 +56,20 @@ export function useExcatSession() {
     return () => { active = false; };
   }, [rt]);
 
+  const applyTemplateDoc = useCallback((name: string, nextDoc: ExcatDocument) => {
+    setDispatcher(new ExcatDispatcher(nextDoc));
+    setProjectName(name);
+    setSelectedClipId(null);
+    setNotice(`Template "${name}" dimuat.`);
+  }, []);
+
   const loadIntoEngine = useCallback(async (id: string, name: string, nextDoc: ExcatDocument) => {
     setDispatcher(new ExcatDispatcher(nextDoc));
     setProjectId(id);
     setProjectName(name);
     setSelectedClipId(null);
-    await reloadProjectMediaBlobs(id, rt.storage, rt.framePool, rt.pcmMap, nextDoc.media);
+    revokeFilmstripUrls(rt.visualCache);
+    await reloadProjectMediaBlobs(id, rt.storage, rt.framePool, rt.pcmMap, nextDoc.media, rt.visualCache);
   }, [rt]);
 
   const createNewProject = useCallback(async (name: string, frame: CanvasFrameSpec) => {
@@ -93,7 +101,7 @@ export function useExcatSession() {
     for (const file of Array.from(files)) {
       const added = await importSingleMediaFile({
         file, projectId, playhead, storage: rt.storage, dispatcher,
-        framePool: rt.framePool, runner: rt.runner, pcmMap: rt.pcmMap, onJob: setJobProgress,
+        framePool: rt.framePool, runner: rt.runner, pcmMap: rt.pcmMap, visualCache: rt.visualCache, onJob: setJobProgress,
       });
       if (added) lastId = added;
     }
@@ -154,24 +162,10 @@ export function useExcatSession() {
     setNotice(`Folder "${loaded.manifest.name}" dimuat.`);
   }, [rt, loadIntoEngine, refreshRecents]);
 
-  const runBeatMarkers = useCallback(() => {
-    const firstPcm = rt.pcmMap.values().next().value;
-    if (!firstPcm) { setNotice('Tambahkan media beraudio untuk deteksi beat.'); return; }
-    const beats = detectAudioBeats(firstPcm, 48_000);
-    if (beats.length > 0) dispatcher.dispatchBatch(beatsToMarkerCommands(beats));
-    setNotice(`${beats.length} marker beat ditambahkan.`);
-  }, [rt, dispatcher]);
-
-  const runWhisperCaptions = useCallback(async () => {
-    const msg = await runAutoCaptionsTask({ dispatcher, runner: rt.runner, pcmMap: rt.pcmMap, onJob: setJobProgress });
-    setNotice(msg);
-  }, [rt, dispatcher]);
-
   return {
-    doc, dispatcher, framePool: rt.framePool, pcmMap: rt.pcmMap, storage: rt.storage,
-    projectId, projectName, setProjectName, recents, selectedClipId, setSelectedClipId,
-    jobProgress, notice, setNotice, createNewProject, openSavedProject, saveCurrentProject, deleteSavedProject,
-    importMediaFiles, exportBundleZip, importBundleZip, importCapCutFile, importSrtFile,
-    saveLocalFolder, loadLocalFolder, runBeatMarkers, runWhisperCaptions,
+    doc, dispatcher, framePool: rt.framePool, pcmMap: rt.pcmMap, storage: rt.storage, runner: rt.runner, visualCache: rt.visualCache,
+    projectId, projectName, setProjectName, recents, selectedClipId, setSelectedClipId, applyTemplateDoc,
+    jobProgress, setJobProgress, notice, setNotice, createNewProject, openSavedProject, saveCurrentProject, deleteSavedProject,
+    importMediaFiles, exportBundleZip, importBundleZip, importCapCutFile, importSrtFile, saveLocalFolder, loadLocalFolder,
   };
 }

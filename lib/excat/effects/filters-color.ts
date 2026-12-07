@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { applyPresetFilterToRgba } from './catalog-filters-looks';
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 import { applyLut17ToRgba, decodeLut17Base64 } from './lut-bridge';
 
@@ -155,6 +156,8 @@ export function applyColorEffectsToRgba(
     } else if (fx.effectId === 'lut:cube17') {
       const table = decodeLut17Base64(String(fx.params.lutBase64 ?? ''));
       if (table) applyLut17ToRgba(rgba, table, num(fx.params, 'strength', 1));
+    } else {
+      applyPresetFilterToRgba(rgba, fx);
     }
   }
 }

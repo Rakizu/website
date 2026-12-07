@@ -1,19 +1,43 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React from 'react';
-import { Camera, Pause, Play, SkipBack, StepBack, StepForward, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Camera, Crop, Maximize, Pause, Play, SkipBack, StepBack, StepForward, X } from 'lucide-react';
+import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import type { FractionalStroke } from '@/lib/excat/ai/mask-store';
 import { asTick, formatTimecode, type FrameRate, type Tick, type TickLen } from '@/lib/excat/core/ticks';
+import type { ClipItem } from '@/lib/excat/core/types';
+import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import type { StereoLevels } from '@/lib/excat/media/realtime-audio';
+import type { CompositorBackendKind } from '@/lib/excat/render/compositor-bridge';
+import type { PreviewQualityMode } from '@/hooks/excat/useExcatTransport';
+import { ExcatMaskBrushOverlay } from './monitor/ExcatMaskBrushOverlay';
+import { ExcatMonitorGizmo } from './monitor/ExcatMonitorGizmo';
+import { ExcatVuMeter } from './monitor/ExcatVuMeter';
+import { ExcatTooltipButton } from './ui/ExcatTooltipButton';
 
 interface ExcatPreviewMonitorProps {
   readonly canvasRef: React.RefObject<HTMLCanvasElement | null>;
   readonly fps: FrameRate;
+  readonly width: number;
+  readonly height: number;
   readonly playhead: Tick;
   readonly durationTicks: TickLen;
   readonly playing: boolean;
   readonly resting: boolean;
   readonly shuttleRate: number;
+  readonly stereoLevels?: StereoLevels;
+  readonly previewQuality: PreviewQualityMode;
+  readonly gpuBackend: CompositorBackendKind;
+  readonly selectedVisualClip: ClipItem | null;
+  readonly dispatcher: ExcatDispatcher;
   readonly notice: string | null;
+  readonly locale: ExcatLocale;
+  readonly t: ExcatMessages;
+  readonly maskBrushOpen?: boolean;
+  readonly onCommitMaskStroke?: (stroke: FractionalStroke) => void;
+  readonly onCloseMaskBrush?: () => void;
+  readonly onChangeQuality: (q: PreviewQualityMode) => void;
   readonly onDismissNotice: () => void;
   readonly onTogglePlay: () => void;
   readonly onSeek: (at: Tick) => void;
@@ -24,72 +48,102 @@ interface ExcatPreviewMonitorProps {
 export function ExcatPreviewMonitor({
   canvasRef,
   fps,
+  width,
+  height,
   playhead,
   durationTicks,
   playing,
   resting,
   shuttleRate,
+  stereoLevels,
+  previewQuality,
+  gpuBackend,
+  selectedVisualClip,
+  dispatcher,
   notice,
+  locale,
+  t,
+  maskBrushOpen,
+  onCommitMaskStroke,
+  onCloseMaskBrush,
+  onChangeQuality,
   onDismissNotice,
   onTogglePlay,
   onSeek,
   onStepFrame,
   onCaptureStill,
 }: ExcatPreviewMonitorProps) {
-  return (
-    <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#0B1224] relative overflow-hidden">
-      <div className="flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4 relative">
-        <canvas
-          ref={canvasRef}
-          className="max-w-full max-h-full w-auto h-auto shadow-lg border border-white/10 bg-black"
-        />
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [cropMode, setCropMode] = useState(false);
 
-        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#040A1A]/80 border border-white/15 text-[10px] font-mono text-[#E6EAF2]">
-          {resting ? 'Original HD' : 'Proxy Scrub'}
-          {playing && shuttleRate !== 1 ? ` · ${shuttleRate}x` : ''}
-        </span>
+  const toggleFullscreen = () => {
+    const el = stageRef.current;
+    if (!el || typeof document === 'undefined') return;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void el.requestFullscreen?.().catch(() => undefined);
+  };
+
+  return (
+    <div ref={stageRef} className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#0B0B0E] relative overflow-hidden">
+      <div className="h-7 px-3 bg-[#161619] border-b border-white/8 flex items-center justify-between text-[10px] text-[#A1A1AA] shrink-0">
+        <span className="font-semibold text-[#E4E4E7]">Player</span>
+        <span className="font-mono">{width} x {height} · {(fps.num / fps.den).toFixed(fps.den > 1 ? 2 : 0)} fps</span>
+        <div className="flex items-center gap-2 font-mono">
+          <span className="px-1.5 py-0.5 rounded bg-[#202026] text-[#A1A1AA] uppercase">{gpuBackend}</span>
+          <span className="text-[#00D4DA]">{resting ? t.monitor.originalHd : t.monitor.proxyScrub}{playing && shuttleRate !== 1 ? ` · ${shuttleRate}x` : ''}</span>
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 flex items-center justify-center p-2.5 sm:p-4 relative">
+        <div className="relative max-w-full max-h-full inline-flex items-center justify-center">
+          <canvas ref={canvasRef} className="max-w-full max-h-full w-auto h-auto shadow-2xl border border-white/10 bg-black" />
+          <ExcatMonitorGizmo clip={selectedVisualClip} dispatcher={dispatcher} cropMode={cropMode} />
+          {onCommitMaskStroke && onCloseMaskBrush && (
+            <ExcatMaskBrushOverlay active={Boolean(maskBrushOpen && selectedVisualClip)} locale={locale} onCommitStroke={onCommitMaskStroke} onClose={onCloseMaskBrush} />
+          )}
+        </div>
 
         {notice && (
-          <div role="status" className="absolute top-2.5 right-2.5 max-w-xs px-3 py-1.5 rounded-lg bg-[#FDFCFA] border border-[#0B1E4D]/25 text-xs font-semibold text-[#0B1E4D] shadow flex items-center gap-2">
+          <div role="status" className="absolute top-3 right-3 max-w-xs px-3 py-1.5 rounded-lg bg-[#202026] border border-[#00D4DA]/45 text-xs font-medium text-[#F4F4F5] shadow-xl flex items-center gap-2 z-20">
             <span className="truncate">{notice}</span>
-            <button type="button" onClick={onDismissNotice} aria-label="Tutup pemberitahuan" className="text-[#4D5B7C] hover:text-[#141D33] cursor-pointer">
+            <button type="button" onClick={onDismissNotice} aria-label={t.common.close} className="text-[#A1A1AA] hover:text-white cursor-pointer">
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
       </div>
 
-      <div className="h-9 px-3 bg-[#FDFCFA] border-t border-[#0B1E4D]/12 flex items-center justify-between gap-2 text-xs shrink-0">
-        <div className="font-mono text-[11px] font-bold text-[#0B1E4D] tabular-nums">
-          <span>{formatTimecode(playhead, fps)}</span>
-          <span className="text-[#4D5B7C] mx-1">/</span>
-          <span className="text-[#4D5B7C]">{formatTimecode(durationTicks, fps)}</span>
+      <div className="h-9 px-2.5 bg-[#161619] border-t border-white/10 flex items-center justify-between gap-2 text-xs shrink-0">
+        <div className="font-mono text-[11px] font-bold tabular-nums shrink-0">
+          <span className="text-[#00D4DA]">{formatTimecode(playhead, fps)}</span>
+          <span className="text-[#52525B] mx-1">/</span>
+          <span className="text-[#A1A1AA]">{formatTimecode(durationTicks, fps)}</span>
         </div>
 
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => onSeek(asTick(0))} title="Awal timeline" aria-label="Ke awal" className="w-7 h-7 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] cursor-pointer">
-            <SkipBack className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => onStepFrame(-1, fps)} title="Mundur 1 frame (Panah Kiri)" aria-label="Mundur 1 frame" className="w-7 h-7 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] cursor-pointer">
-            <StepBack className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={onTogglePlay} title="Putar / Jeda (Spasi)" aria-label={playing ? 'Jeda' : 'Putar'} className="w-8 h-7 rounded-md bg-[#0B1E4D] text-white inline-flex items-center justify-center cursor-pointer">
+          <ExcatTooltipButton label="00:00" description={t.monitor.toStartTip} compact onClick={() => onSeek(asTick(0))}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton label="-1f" description={t.monitor.prevFrameTip} shortcut="←" compact onClick={() => onStepFrame(-1, fps)}><StepBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <button type="button" onClick={onTogglePlay} title={t.monitor.playPauseTip} aria-label={playing ? 'Pause' : 'Play'} className="w-8 h-7 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] inline-flex items-center justify-center cursor-pointer">
             {playing ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
           </button>
-          <button type="button" onClick={() => onStepFrame(1, fps)} title="Maju 1 frame (Panah Kanan)" aria-label="Maju 1 frame" className="w-7 h-7 rounded hover:bg-[#E6EAF2] inline-flex items-center justify-center text-[#141D33] cursor-pointer">
-            <StepForward className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          <ExcatTooltipButton label="+1f" description={t.monitor.nextFrameTip} shortcut="→" compact onClick={() => onStepFrame(1, fps)}><StepForward className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
         </div>
 
-        <button
-          type="button"
-          onClick={onCaptureStill}
-          title="Tangkap frame diam PNG"
-          className="h-7 px-2 rounded border border-[#0B1E4D]/15 bg-[#F8F7F4] hover:bg-[#E6EAF2] text-[11px] font-semibold text-[#141D33] inline-flex items-center gap-1 cursor-pointer"
-        >
-          <Camera className="w-3.5 h-3.5 text-[#1B45B4]" aria-hidden="true" />
-          <span className="hidden sm:inline">Frame PNG</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {stereoLevels && <ExcatVuMeter levels={stereoLevels} />}
+          <select aria-label="Preview quality" value={previewQuality} onChange={(e) => onChangeQuality(e.target.value as PreviewQualityMode)} className="hidden sm:block h-7 px-1.5 rounded border border-white/12 bg-[#202026] text-[10px] font-semibold text-white cursor-pointer">
+            <option value="auto">Auto</option><option value="full">Full HD</option><option value="half">Half</option><option value="proxy">Proxy</option>
+          </select>
+          <ExcatTooltipButton label="Crop" active={cropMode} compact disabled={!selectedVisualClip} onClick={() => setCropMode((v) => !v)}>
+            <Crop className="w-3.5 h-3.5" aria-hidden="true" />
+          </ExcatTooltipButton>
+          <ExcatTooltipButton label={t.monitor.snapshotLabel} description={t.monitor.snapshotTip} compact onClick={onCaptureStill}>
+            <Camera className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
+          </ExcatTooltipButton>
+          <ExcatTooltipButton label="Fullscreen" compact onClick={toggleFullscreen}>
+            <Maximize className="w-3.5 h-3.5" aria-hidden="true" />
+          </ExcatTooltipButton>
+        </div>
       </div>
     </div>
   );
