@@ -15,7 +15,7 @@ import { clearExportCheckpoint, writeExportCheckpoint } from '../host/export-che
 import type { ExcatStorageAdapter } from '../host/storage';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '../media/audio-graph';
 import type { MediaFramePool } from '../media/frame-decoder';
-import { renderFramePlanCanvas2D } from '../render/canvas2d-compositor';
+import { ExcatCompositorBridge } from '../render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '../render/frame-planner';
 import { estimateVideoBitrateBps, type ExportVideoSpec } from './export-capabilities';
 
@@ -81,14 +81,18 @@ export async function exportTimelineVideo(params: {
   const canvas = createExportCanvas(spec.width, spec.height);
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!ctx) throw new Error('Unable to acquire 2D context for export');
+  const compositor = new ExcatCompositorBridge();
+  await compositor.ensureInitialized();
 
   const target = new BufferTarget();
   const output = new Output({ format: createOutputFormat(spec.container), target });
+  const hdrTag = spec.colorDepth === '10bit' && spec.hdrTransfer && spec.hdrTransfer !== 'sdr' ? spec.hdrTransfer : undefined;
   const videoSource = new CanvasSource(canvas, {
     codec: spec.codec,
     bitrate: estimateVideoBitrateBps(spec),
     keyFrameInterval: 2,
-  });
+    ...(hdrTag ? { colorSpace: { transfer: hdrTag === 'pq' ? 'pq' : 'hlg', primaries: 'bt2020' } } : {}),
+  } as ConstructorParameters<typeof CanvasSource>[1]);
   output.addVideoTrack(videoSource, { frameRate: fpsVal });
 
   let audioBuffer: AudioBuffer | null = null;
@@ -119,12 +123,14 @@ export async function exportTimelineVideo(params: {
       const frameMap = new Map<string, CanvasImageSource>();
       for (const layer of plan.layers) {
         if (layer.kind === 'media' && layer.mediaId) {
-          // Always resolve original full-resolution source during export.
-          const img = await framePool.getFrame(layer.mediaId, ticksToSeconds(layer.sourceTime), 'original');
+          const clip = doc.sequences[sequenceId ?? doc.activeSequenceId]?.clips[layer.clipId];
+          const tSec = ticksToSeconds(layer.sourceTime);
+          const img = await framePool.getFrame(layer.mediaId, tSec, 'original', { reversed: Boolean(clip?.reversed) });
           if (img) frameMap.set(layer.clipId, img);
+          framePool.prefetchAhead(layer.mediaId, [tSec + frameDurSec], 'original');
         }
       }
-      renderFramePlanCanvas2D(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null);
+      compositor.render(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null);
       await videoSource.add(f * frameDurSec, frameDurSec);
 
       const pct = Math.max(lastPct, Math.min(92, Math.round(((f + 1) / totalFrames) * 92)));
@@ -142,8 +148,10 @@ export async function exportTimelineVideo(params: {
 
     onProgress?.({ frame: totalFrames, totalFrames, percent: 98, stage: 'mux' });
     await output.finalize();
+    compositor.dispose();
     if (storage && projectId) await clearExportCheckpoint(storage, projectId);
   } catch (err) {
+    compositor.dispose();
     await output.cancel().catch(() => undefined);
     throw err;
   }

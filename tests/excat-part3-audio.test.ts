@@ -24,8 +24,8 @@ test('Part 3: All 25 built-in SFX presets synthesize finite non-silent audio', (
   }
 });
 
-test('Part 3: All 6 voice changer presets mix cleanly offline and skip audioMuted clips', () => {
-  assert.equal(VOICE_CHANGER_PRESETS.length, 6);
+test('Part 3: All voice changer presets mix cleanly offline and skip audioMuted clips', () => {
+  assert.ok(VOICE_CHANGER_PRESETS.length >= 12);
   const doc0 = createEmptyDocument({ width: 1920, height: 1080, rate: { num: 30, den: 1 }, background: '#000000' });
   const seq = doc0.sequences[doc0.activeSequenceId];
   const audioLane = seq.laneOrder.find((id) => seq.lanes[id].kind === 'audio')!;

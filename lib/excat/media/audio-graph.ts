@@ -4,8 +4,15 @@ import { isolateVocalPcm } from '../ai/voice-isolation';
 import { ticksToSeconds } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
 import { timeStretchPcm } from './pitch-stretch';
+import {
+  computeAutoDuckGain,
+  parseVoiceEffectKind,
+  processVoiceEffectSample,
+  type SpeechTimeRange,
+  type VoiceEffectKind,
+} from './voice-fx-presets';
 
-export type VoiceEffectKind = 'none' | 'telephone' | 'robot' | 'chipmunk' | 'deep' | 'echo';
+export type { VoiceEffectKind };
 
 export interface AudioClipRenderSpec {
   readonly clipId: string;
@@ -18,6 +25,7 @@ export interface AudioClipRenderSpec {
   readonly fadeOutSec: number;
   readonly rate: number;
   readonly voiceCleanup: boolean;
+  readonly autoDuck: boolean;
   readonly voiceIsolation?: { readonly vocalGain: number; readonly backgroundGain: number } | null;
   readonly voiceEffect: VoiceEffectKind;
 }
@@ -39,12 +47,8 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
 
     const cleanupFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-cleanup');
     const isolateFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-isolate');
+    const duckFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:auto-duck');
     const voiceFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-fx');
-    const rawKind = String(voiceFx?.params.mode ?? 'none');
-    const voiceEffect: VoiceEffectKind =
-      rawKind === 'telephone' || rawKind === 'robot' || rawKind === 'chipmunk' || rawKind === 'deep' || rawKind === 'echo'
-        ? rawKind
-        : 'none';
 
     specs.push({
       clipId: clip.id,
@@ -57,10 +61,11 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       fadeOutSec: ticksToSeconds(clip.fadeOut),
       rate,
       voiceCleanup: Boolean(cleanupFx),
+      autoDuck: Boolean(duckFx),
       voiceIsolation: isolateFx
         ? { vocalGain: Number(isolateFx.params.vocalGain ?? 1), backgroundGain: Number(isolateFx.params.backgroundGain ?? 0.08) }
         : null,
-      voiceEffect,
+      voiceEffect: parseVoiceEffectKind(String(voiceFx?.params.mode ?? 'none')),
     });
   }
   return specs.sort((a, b) => a.startSec - b.startSec);
@@ -70,8 +75,7 @@ function applyHighPass80Hz(buf: Float32Array, sampleRate: number): void {
   const dt = 1 / Math.max(1, sampleRate);
   const rc = 1 / (2 * Math.PI * 80);
   const alpha = rc / (rc + dt);
-  let prevIn = 0;
-  let prevOut = 0;
+  let prevIn = 0, prevOut = 0;
   for (let i = 0; i < buf.length; i += 1) {
     const next = alpha * (prevOut + buf[i] - prevIn);
     prevIn = buf[i];
@@ -89,6 +93,9 @@ export function mixAudioBuffersOffline(
   const totalSamples = Math.max(1, Math.round(Math.max(0.01, totalDurationSec) * sampleRate));
   const left = new Float32Array(totalSamples);
   const right = new Float32Array(totalSamples);
+  const speechRanges: SpeechTimeRange[] = specs
+    .filter((s) => !s.autoDuck)
+    .map((s) => ({ startSec: s.startSec, endSec: s.startSec + s.durationSec }));
 
   for (const spec of specs) {
     const src = pcmByMediaId[spec.mediaId];
@@ -109,18 +116,13 @@ export function mixAudioBuffersOffline(
     const outSamples = Math.min(stretched.length, Math.round(spec.durationSec * sampleRate), totalSamples - outStartIdx);
     const fadeInSamples = Math.round(spec.fadeInSec * sampleRate);
     const fadeOutSamples = Math.round(spec.fadeOutSec * sampleRate);
-    const echoDelay = Math.round(0.18 * sampleRate);
 
     for (let i = 0; i < outSamples; i += 1) {
       let gain = spec.volume;
       if (fadeInSamples > 0 && i < fadeInSamples) gain *= i / fadeInSamples;
-      if (fadeOutSamples > 0 && outSamples - 1 - i < fadeOutSamples) {
-        gain *= (outSamples - 1 - i) / fadeOutSamples;
-      }
-      let s = stretched[i] * gain;
-      if (spec.voiceEffect === 'robot') s *= Math.sin(2 * Math.PI * 55 * (i / sampleRate));
-      else if (spec.voiceEffect === 'telephone') s = Math.tanh(s * 2.1) * 0.7;
-      else if (spec.voiceEffect === 'echo' && i >= echoDelay) s += stretched[i - echoDelay] * gain * 0.42;
+      if (fadeOutSamples > 0 && outSamples - 1 - i < fadeOutSamples) gain *= (outSamples - 1 - i) / fadeOutSamples;
+      if (spec.autoDuck && speechRanges.length > 0) gain *= computeAutoDuckGain(spec.startSec + i / sampleRate, speechRanges);
+      const s = processVoiceEffectSample(stretched, i, sampleRate, gain, spec.voiceEffect);
       left[outStartIdx + i] += s;
       right[outStartIdx + i] += s;
     }
@@ -133,6 +135,5 @@ export function mixAudioBuffersOffline(
     const pk = Math.max(Math.abs(left[i]), Math.abs(right[i]));
     if (pk > peakLinear) peakLinear = pk;
   }
-  const peakDb = 20 * Math.log10(Math.max(1e-6, peakLinear));
-  return { left, right, peakLinear, peakDb };
+  return { left, right, peakLinear, peakDb: 20 * Math.log10(Math.max(1e-6, peakLinear)) };
 }

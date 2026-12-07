@@ -88,14 +88,18 @@ export function useExcatTransport(
       const sources = new Map<string, CanvasImageSource>();
       for (const layer of plan.layers) {
         if (layer.kind === 'media' && layer.mediaId) {
-          const img = await framePool.getFrame(layer.mediaId, ticksToSeconds(layer.sourceTime), mode);
+          const tSec = ticksToSeconds(layer.sourceTime);
+          const img = await framePool.getFrame(layer.mediaId, tSec, mode);
           if (img) sources.set(layer.clipId, img);
+          if (snap.playing) {
+            framePool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08, tSec + 0.12], mode);
+          }
         }
       }
       if (renderTokenRef.current !== myToken) return;
       store.compositor.render(ctx, plan, (layer: PlannedLayer) => sources.get(layer.clipId) ?? null);
     })();
-  }, [store, canvasRef, doc, framePool, snap.playhead, snap.resting, previewQuality]);
+  }, [store, canvasRef, doc, framePool, snap.playhead, snap.playing, snap.resting, previewQuality]);
 
   const play = useCallback(() => store.clock.play(), [store]);
   const pause = useCallback(() => store.clock.pause(), [store]);

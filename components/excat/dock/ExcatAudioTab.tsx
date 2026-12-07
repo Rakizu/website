@@ -109,7 +109,7 @@ export function ExcatAudioTab({
       <ExcatTtsSubPanel locale={locale} onInsertAudioFile={onInsertAudioFile} />
 
       <div className="pt-1 border-t border-white/10 space-y-1.5">
-        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? 'Built-in Sound Effects (25)' : 'Efek Suara Bawaan (25)'}</div>
+        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? `Built-in Sound Effects (${SFX_CATALOG.length})` : `Efek Suara Bawaan (${SFX_CATALOG.length})`}</div>
         <div className="flex flex-wrap gap-1">
           {CATS.map((c) => (
             <button key={c.id} type="button" onClick={() => setCat(c.id)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${cat === c.id ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'bg-[#202026] text-[#A1A1AA] hover:text-white'}`}>

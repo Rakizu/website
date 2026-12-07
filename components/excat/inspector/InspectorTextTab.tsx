@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { ClipItem, TitleSpec } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { CAPCUT_CAPTION_PRESETS } from '@/lib/excat/text/caption-presets';
 
 interface InspectorTextTabProps {
   readonly clip: ClipItem;
@@ -43,6 +44,13 @@ export function InspectorTextTab({ clip, dispatcher, locale, t }: InspectorTextT
   return (
     <div className="p-2.5 rounded-lg bg-[#202026] border border-white/8 space-y-2.5 text-[11px]">
       <div className="font-semibold text-[#00D4DA]">{t.inspector.textSection}</div>
+      <div className="flex flex-wrap gap-1">
+        {CAPCUT_CAPTION_PRESETS.map((p) => (
+          <button key={p.id} type="button" onClick={() => patchTitle(p.patch, 'preset')} className="px-2 py-0.5 rounded bg-[#0E0E11] hover:bg-[#2B2B33] border border-white/12 text-[10px] text-[#E4E4E7] cursor-pointer">
+            {locale === 'en' ? p.nameEn : p.nameId}
+          </button>
+        ))}
+      </div>
       <textarea rows={2} value={title.text} onChange={(e) => patchTitle({ text: e.target.value }, 'body')} className="w-full p-2 rounded border border-white/12 bg-[#0E0E11] text-white text-xs" />
 
       <div className="grid grid-cols-2 gap-1.5">

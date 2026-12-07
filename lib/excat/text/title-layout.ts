@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { TitleSpec, WordStyleRange } from '../core/types';
+import { applyTypewriterSlice } from './caption-presets';
 
 export interface StyledTextRun {
   readonly text: string;
@@ -79,11 +80,13 @@ export function renderStyledTitleCanvas2D(
   title: TitleSpec,
   frameW: number,
   frameH: number,
-  isCaption = false
+  isCaption = false,
+  revealProgress = 1
 ): void {
-  const layout = computeTitleLayout(title, frameW, frameH);
+  const effectiveTitle = revealProgress < 0.999 ? { ...title, text: applyTypewriterSlice(title.text, revealProgress) } : title;
+  const layout = computeTitleLayout(effectiveTitle, frameW, frameH);
   const startY = -((layout.lines.length - 1) * layout.lineHeightPx) * 0.5;
-  const showBg = title.bgEnabled ?? isCaption;
+  const showBg = effectiveTitle.bgEnabled ?? isCaption;
 
   if (showBg) {
     const boxW = layout.boundsFrac.width * frameW;

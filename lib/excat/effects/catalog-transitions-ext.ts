@@ -14,6 +14,10 @@ const EXT_TRANSITIONS: readonly [string, string, string][] = [
   ['transition:spin-ccw', 'Spin Counter', 'Counter-clockwise whirl transition'],
   ['transition:whip-left', 'Whip Pan Left', 'Rapid lateral camera whip left'],
   ['transition:whip-right', 'Whip Pan Right', 'Rapid lateral camera whip right'],
+  ['transition:whip-up', 'Whip Pan Up', 'Fast upward vertical whip cut'],
+  ['transition:whip-down', 'Whip Pan Down', 'Fast downward vertical whip cut'],
+  ['transition:blur-dissolve', 'Blur Dissolve', 'Soft optical defocus cross-blend'],
+  ['transition:flash-glare', '2-Frame Glare', 'Crisp CapCut bright flare bridge'],
   ['transition:glitch-cut', 'Glitch Cut', 'Fast digital offset jump'],
   ['transition:flash-white', 'White Flash Cut', 'Bright strobe punch cut'],
   ['transition:flash-black', 'Black Flash Cut', 'Dark beat dip cut'],
@@ -48,38 +52,46 @@ export function evalExtendedTransition(fx: ResolvedEffect, tProgress: number): P
   const inv = 1 - tProgress;
   const smooth = tProgress * tProgress * (3 - 2 * tProgress);
   const invSmooth = 1 - smooth;
+  const edge = String(fx.params.edge ?? 'in');
 
   switch (fx.effectId) {
     case 'transition:luma-wipe':
     case 'transition:blinds-h':
     case 'transition:blinds-v':
     case 'transition:curtain':
-      return { wipeLeft: invSmooth };
+      return edge === 'out' ? {} : { wipeLeft: invSmooth };
     case 'transition:spin-cw':
-      return { rotationDelta: invSmooth * 180, scaleMul: 0.5 + 0.5 * smooth, opacityMul: smooth };
+      return { rotationDelta: invSmooth * (edge === 'out' ? -180 : 180), scaleMul: 0.5 + 0.5 * smooth, opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:spin-ccw':
-      return { rotationDelta: -invSmooth * 180, scaleMul: 0.5 + 0.5 * smooth, opacityMul: smooth };
+      return { rotationDelta: invSmooth * (edge === 'out' ? 180 : -180), scaleMul: 0.5 + 0.5 * smooth, opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:whip-left':
     case 'transition:page-slide':
-      return { dx: invSmooth * 0.65, opacityMul: Math.min(1, tProgress * 1.6) };
+      return { dx: invSmooth * (edge === 'out' ? -0.65 : 0.65), opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.6) };
     case 'transition:whip-right':
-      return { dx: -invSmooth * 0.65, opacityMul: Math.min(1, tProgress * 1.6) };
+      return { dx: invSmooth * (edge === 'out' ? 0.65 : -0.65), opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.6) };
+    case 'transition:whip-up':
+      return { dy: invSmooth * (edge === 'out' ? -0.6 : 0.6), opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.6) };
+    case 'transition:whip-down':
+      return { dy: invSmooth * (edge === 'out' ? 0.6 : -0.6), opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.6) };
     case 'transition:flash-white':
+    case 'transition:flash-glare':
     case 'transition:light-sweep':
     case 'transition:burn':
-      return { dipColor: '#FFFFFF', dipAmount: inv * 0.85 };
+      return { dipColor: '#FFFFFF', dipAmount: inv * (fx.effectId === 'transition:flash-glare' ? 0.95 : 0.8) };
     case 'transition:flash-black':
       return { dipColor: '#000000', dipAmount: inv * 0.9 };
+    case 'transition:blur-dissolve':
+      return { scaleMul: 1 + invSmooth * 0.12, opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:zoom-out':
     case 'transition:iris':
-      return { scaleMul: 1 + invSmooth * 0.6, opacityMul: smooth };
+      return { scaleMul: 1 + invSmooth * (edge === 'out' ? -0.35 : 0.6), opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:doors-open':
     case 'transition:doors-close':
-      return { scaleMul: 0.25 + 0.75 * smooth, opacityMul: smooth };
+      return { scaleMul: 0.25 + 0.75 * smooth, opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:glitch-cut':
     case 'transition:mosaic':
     case 'transition:shake-cut':
-      return { dx: Math.sin(inv * 26) * 0.045 * inv, opacityMul: Math.min(1, tProgress * 1.8) };
+      return { dx: Math.sin(inv * 26) * 0.045 * inv, opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.8) };
     default:
       return null;
   }

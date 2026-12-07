@@ -3,24 +3,10 @@
 
 import React, { useState } from 'react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import { CAPCUT_SPEED_PRESETS } from '@/lib/excat/core/speed-presets';
 import type { Tick } from '@/lib/excat/core/ticks';
 import type { ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale } from '@/lib/excat/i18n/index';
-
-export interface SpeedRampPreset {
-  readonly id: string;
-  readonly label: string;
-  readonly points: readonly { readonly at: number; readonly rate: number }[];
-}
-
-export const SPEED_RAMP_PRESETS: readonly SpeedRampPreset[] = [
-  { id: 'montage', label: 'Montage', points: [{ at: 0, rate: 0.6 }, { at: 0.3, rate: 2.8 }, { at: 0.7, rate: 0.5 }, { at: 1, rate: 1.8 }] },
-  { id: 'hero', label: 'Hero', points: [{ at: 0, rate: 2.2 }, { at: 0.45, rate: 0.35 }, { at: 0.65, rate: 0.35 }, { at: 1, rate: 2.2 }] },
-  { id: 'bullet', label: 'Bullet', points: [{ at: 0, rate: 3.5 }, { at: 0.4, rate: 0.4 }, { at: 0.75, rate: 0.4 }, { at: 1, rate: 3.0 }] },
-  { id: 'jump-cut', label: 'Jump Cut', points: [{ at: 0, rate: 0.8 }, { at: 0.5, rate: 3.2 }, { at: 1, rate: 0.8 }] },
-  { id: 'flash-in', label: 'Flash In', points: [{ at: 0, rate: 3.6 }, { at: 0.35, rate: 1.0 }, { at: 1, rate: 1.0 }] },
-  { id: 'flash-out', label: 'Flash Out', points: [{ at: 0, rate: 1.0 }, { at: 0.65, rate: 1.0 }, { at: 1, rate: 3.6 }] },
-];
 
 interface InspectorSpeedTabProps {
   readonly clip: ClipItem;
@@ -32,7 +18,7 @@ interface InspectorSpeedTabProps {
 export function InspectorSpeedTab({ clip, playhead, dispatcher, locale }: InspectorSpeedTabProps) {
   const [sub, setSub] = useState<'normal' | 'curve'>(clip.speed.kind === 'curve' ? 'curve' : 'normal');
   const speedRate = clip.speed.kind === 'constant' ? clip.speed.rate : 1;
-  const pts = clip.speed.kind === 'curve' ? clip.speed.points : SPEED_RAMP_PRESETS[0].points;
+  const pts = clip.speed.kind === 'curve' ? clip.speed.points : CAPCUT_SPEED_PRESETS[0].points;
 
   const svgPts = pts.map((p) => `${Math.round(p.at * 220)},${Math.round(90 - (Math.min(4, p.rate) / 4) * 80)}`).join(' ');
 
@@ -72,7 +58,7 @@ export function InspectorSpeedTab({ clip, playhead, dispatcher, locale }: Inspec
             </svg>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {SPEED_RAMP_PRESETS.map((preset) => (
+            {CAPCUT_SPEED_PRESETS.map((preset) => (
               <button key={preset.id} type="button" onClick={() => dispatcher.dispatch({ op: 'clipSetSpeed', clipId: clip.id, speed: { kind: 'curve', points: preset.points } })} className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] hover:border-[#00D4DA]/50 text-[11px] font-semibold cursor-pointer">
                 {preset.label}
               </button>

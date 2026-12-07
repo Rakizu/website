@@ -36,7 +36,15 @@ struct GradeUniforms {
   vignette: f32,
   lutStrength: f32,
   opacity: f32,
-  pad: f32,
+  chromatic: f32,
+  tx: f32,
+  ty: f32,
+  invScale: f32,
+  rotCos: f32,
+  rotSin: f32,
+  flipX: f32,
+  flipY: f32,
+  timeSec: f32,
 };
 
 @group(0) @binding(0) var srcSamp: sampler;
@@ -59,9 +67,28 @@ fn sampleLut17(rgb: vec3<f32>) -> vec3<f32> {
   return mix(s0, s1, fb);
 }
 
+fn transformUv(uv: vec2<f32>) -> vec2<f32> {
+  let centered = (uv - vec2<f32>(0.5 + u.tx, 0.5 + u.ty)) * u.invScale;
+  let rx = centered.x * u.rotCos + centered.y * u.rotSin;
+  let ry = -centered.x * u.rotSin + centered.y * u.rotCos;
+  return vec2<f32>(rx * u.flipX + 0.5, ry * u.flipY + 0.5);
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-  let base = textureSample(srcTex, srcSamp, in.uv);
+  let tuv = transformUv(in.uv);
+  let inBounds = tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0;
+  let suv = clamp(tuv, vec2<f32>(0.0), vec2<f32>(1.0));
+  var base = textureSample(srcTex, srcSamp, suv);
+  if (u.chromatic > 0.0005) {
+    let shift = vec2<f32>(u.chromatic, 0.0);
+    let rC = textureSample(srcTex, srcSamp, clamp(suv + shift, vec2<f32>(0.0), vec2<f32>(1.0))).r;
+    let bC = textureSample(srcTex, srcSamp, clamp(suv - shift, vec2<f32>(0.0), vec2<f32>(1.0))).b;
+    base = vec4<f32>(rC, base.g, bC, base.a);
+  }
+  if (!inBounds) {
+    return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+  }
   let gain = pow(2.0, u.exposure);
   var rgb = base.rgb * gain + vec3<f32>(u.temperature * 0.09, 0.0, -u.temperature * 0.09);
   let con = 1.0 + u.contrast * 0.85;

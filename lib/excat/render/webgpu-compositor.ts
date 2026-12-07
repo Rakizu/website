@@ -4,6 +4,7 @@ import { EXCAT_COLOR_PASS_WGSL } from './wgsl-shaders';
 
 interface GpuQueueLike {
   writeBuffer(buf: unknown, offset: number, data: BufferSource): void;
+  writeTexture(dst: { texture: unknown }, data: BufferSource, layout: { bytesPerRow: number; rowsPerImage: number }, size: [number, number]): void;
   copyExternalImageToTexture(src: { source: CanvasImageSource }, dst: { texture: unknown }, size: [number, number]): void;
   submit(commands: unknown[]): void;
 }
@@ -33,9 +34,28 @@ interface GpuCanvasContextLike {
   getCurrentTexture(): { createView(): unknown };
 }
 
+export interface WebGpuLayerParams {
+  readonly exposure: number;
+  readonly contrast: number;
+  readonly saturation: number;
+  readonly temperature: number;
+  readonly vignette: number;
+  readonly lutStrength?: number;
+  readonly opacity?: number;
+  readonly chromatic?: number;
+  readonly x?: number;
+  readonly y?: number;
+  readonly scale?: number;
+  readonly rotationDeg?: number;
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+  readonly timeSec?: number;
+}
+
 export class ExcatWebGpuCompositor {
   private sourceTex: { createView(): unknown; destroy?: () => void } | null = null;
   private sourceSize: [number, number] = [0, 0];
+  private lastLutKey = '';
 
   private constructor(
     private readonly device: GpuDeviceLike,
@@ -72,8 +92,8 @@ export class ExcatWebGpuCompositor {
       });
 
       const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-      // 8 float32 values = 32 bytes, matching GradeUniforms.
-      const uniformBuffer = device.createBuffer({ size: 32, usage: 0x0040 | 0x0008 });
+      // 16 float32 values = 64 bytes, matching GradeUniforms.
+      const uniformBuffer = device.createBuffer({ size: 64, usage: 0x0040 | 0x0008 });
       const lutTexture = device.createTexture({ size: [289, 17], format: 'rgba8unorm', usage: 0x0004 | 0x0002 });
 
       return new ExcatWebGpuCompositor(device, context, pipeline, sampler, uniformBuffer, lutTexture);
@@ -82,10 +102,18 @@ export class ExcatWebGpuCompositor {
     }
   }
 
-  renderLayerTexture(
-    source: CanvasImageSource,
-    params: { exposure: number; contrast: number; saturation: number; temperature: number; vignette: number; opacity?: number }
-  ): void {
+  uploadLut17(key: string, rgbaAtlas: Uint8Array): void {
+    if (this.lastLutKey === key || rgbaAtlas.byteLength !== 289 * 17 * 4) return;
+    this.device.queue.writeTexture(
+      { texture: this.lutTexture },
+      rgbaAtlas as unknown as BufferSource,
+      { bytesPerRow: 289 * 4, rowsPerImage: 17 },
+      [289, 17]
+    );
+    this.lastLutKey = key;
+  }
+
+  renderLayerTexture(source: CanvasImageSource, params: WebGpuLayerParams): void {
     const s = source as { videoWidth?: number; naturalWidth?: number; width?: number; videoHeight?: number; naturalHeight?: number; height?: number };
     const w = Math.max(1, s.videoWidth || s.naturalWidth || (typeof s.width === 'number' ? s.width : 1));
     const h = Math.max(1, s.videoHeight || s.naturalHeight || (typeof s.height === 'number' ? s.height : 1));
@@ -97,15 +125,13 @@ export class ExcatWebGpuCompositor {
     }
 
     this.device.queue.copyExternalImageToTexture({ source }, { texture: this.sourceTex }, [w, h]);
+    const rad = ((params.rotationDeg ?? 0) * Math.PI) / 180;
+    const scale = Math.max(0.05, params.scale ?? 1);
     const uniformData = new Float32Array([
-      params.exposure,
-      params.contrast,
-      params.saturation,
-      params.temperature,
-      params.vignette,
-      0,
-      params.opacity ?? 1,
-      0,
+      params.exposure, params.contrast, params.saturation, params.temperature,
+      params.vignette, params.lutStrength ?? 0, params.opacity ?? 1, params.chromatic ?? 0,
+      params.x ?? 0, params.y ?? 0, 1 / scale, Math.cos(rad),
+      Math.sin(rad), params.flipX ? -1 : 1, params.flipY ? -1 : 1, params.timeSec ?? 0,
     ]);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, uniformData);
 

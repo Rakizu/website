@@ -96,7 +96,7 @@ export function evaluateClipMotion(
     const inv = 1 - tProgress;
 
     if (fx.effectId === 'transition:dissolve') {
-      opacityMul *= tProgress;
+      opacityMul *= edge === 'out' && fx.params._paired ? 1 : tProgress;
     } else if (fx.effectId === 'transition:dip-black' || fx.effectId === 'transition:dip-white') {
       const amount = Math.max(0, inv);
       if (amount > dipAmount) {

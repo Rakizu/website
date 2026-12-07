@@ -20,13 +20,14 @@ export function InspectorAudioTab({ clip, dispatcher, locale, t, onIsolateVoice 
   const fadeInSec = ticksToSeconds(clip.fadeIn);
   const fadeOutSec = ticksToSeconds(clip.fadeOut);
   const cleanupFx = clip.effects.find((fx) => fx.effectId === 'audio:voice-cleanup' && fx.enabled);
+  const duckFx = clip.effects.find((fx) => fx.effectId === 'audio:auto-duck' && fx.enabled);
   const voiceFx = clip.effects.find((fx) => fx.effectId === 'audio:voice-fx');
   const voiceMode = String(voiceFx?.params.mode ?? 'none');
 
-  const toggleCleanup = () => {
-    const existing = clip.effects.find((fx) => fx.effectId === 'audio:voice-cleanup');
+  const toggleEffect = (effectId: string) => {
+    const existing = clip.effects.find((fx) => fx.effectId === effectId);
     if (existing) dispatcher.dispatch({ op: 'effectRemove', clipId: clip.id, fxId: existing.id });
-    else dispatcher.dispatch({ op: 'effectAdd', clipId: clip.id, effectId: 'audio:voice-cleanup', params: {} });
+    else dispatcher.dispatch({ op: 'effectAdd', clipId: clip.id, effectId, params: {} });
   };
 
   const setVoiceMode = (mode: string) => {
@@ -59,7 +60,11 @@ export function InspectorAudioTab({ clip, dispatcher, locale, t, onIsolateVoice 
       <div className="p-2.5 rounded-lg bg-[#202026] border border-white/8 space-y-2">
         <label className="flex items-center justify-between text-[11px] font-medium cursor-pointer">
           <span>{locale === 'en' ? 'Voice Cleanup (80Hz HPF)' : 'Bersihkan Suara (80Hz HPF)'}</span>
-          <input type="checkbox" checked={Boolean(cleanupFx)} onChange={toggleCleanup} className="accent-[#00D4DA]" />
+          <input type="checkbox" checked={Boolean(cleanupFx)} onChange={() => toggleEffect('audio:voice-cleanup')} className="accent-[#00D4DA]" />
+        </label>
+        <label className="flex items-center justify-between text-[11px] font-medium cursor-pointer">
+          <span>{locale === 'en' ? 'Auto-Duck BGM Under Speech' : 'Auto-Duck Musik di Bawah Suara'}</span>
+          <input type="checkbox" checked={Boolean(duckFx)} onChange={() => toggleEffect('audio:auto-duck')} className="accent-[#00D4DA]" />
         </label>
 
         <label className="block space-y-1 text-[11px]">

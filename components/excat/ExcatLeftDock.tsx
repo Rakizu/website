@@ -5,7 +5,7 @@ import React, { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { asLen, secondsToTicks, type Tick } from '@/lib/excat/core/ticks';
-import type { ExcatDocument, LaneKind, MediaAsset } from '@/lib/excat/core/types';
+import type { ExcatDocument, LaneKind, MediaAsset, TitleSpec } from '@/lib/excat/core/types';
 import { listEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
 import type { ExcatDockTabId, ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { ExcatAudioTab } from './dock/ExcatAudioTab';
@@ -62,14 +62,22 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     if (p.selectedClipId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: p.selectedClipId, effectId, params });
   };
 
-  const addTextOrShape = (kind: 'title' | 'caption' | 'shape', label: string, shapeId?: string) => {
+  const addTextOrShape = (
+    kind: 'title' | 'caption' | 'shape',
+    label: string,
+    shapeId?: string,
+    titlePatch?: Partial<TitleSpec>,
+    animationId?: string
+  ) => {
     const laneId = ensureLane(kind === 'caption' ? 'caption' : kind === 'shape' ? 'sticker' : 'title');
     if (!laneId) return;
+    const baseTitle: TitleSpec = { text: label, font: 'Inter', size: 0.055, color: '#FFFFFF', align: 'center', wordStyles: [], ...titlePatch };
     const res = p.dispatcher.dispatch({
       op: 'clipAdd', laneId, kind, mediaId: null, start: p.playhead, length: asLen(secondsToTicks(3)),
-      ...(kind === 'shape' ? {} : { title: { text: label, font: 'Inter', size: 0.055, color: '#FFFFFF', align: 'center', wordStyles: [] } }),
+      ...(kind === 'shape' ? {} : { title: baseTitle }),
     });
     if (res.ok && kind === 'shape' && shapeId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: 'lut:cube17', params: { name: shapeId, strength: 0 } });
+    if (res.ok && animationId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: animationId, params: {} });
   };
 
   const addOverlayFxClip = (desc: EffectDescriptor) => {
@@ -128,7 +136,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
           </div>
         )}
 
-        {(tab === 'text' || tab === 'stickers') && <ExcatTextDockTab isTextTab={tab === 'text'} t={p.t} onAddTextOrShape={addTextOrShape} />}
+        {(tab === 'text' || tab === 'stickers') && <ExcatTextDockTab isTextTab={tab === 'text'} locale={p.locale} t={p.t} onAddTextOrShape={addTextOrShape} />}
         {tab === 'audio' && <ExcatAudioTab locale={p.locale} t={p.t} selectedClipId={p.selectedClipId} onInsertAudioFile={(file) => p.onImportMedia([file])} onApplyVoiceCleanup={() => applyFx('audio:voice-cleanup')} onRunBeatMarkers={p.onRunBeatMarkers} onRunWhisperCaptions={p.onRunWhisperCaptions} />}
         {tab === 'templates' && <ExcatTemplateTab doc={p.doc} locale={p.locale} onApplyTemplateDoc={p.onApplyTemplateDoc} onNotify={p.onNotify} />}
       </div>

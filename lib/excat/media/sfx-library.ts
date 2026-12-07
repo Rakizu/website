@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 
+import { SFX_CATALOG_EXT } from './sfx-catalog-ext';
+import { VOICE_FX_PRESETS_EXT, type VoiceEffectKind } from './voice-fx-presets';
+
 export type SfxCategory = 'transition' | 'ui' | 'impact' | 'musical' | 'ambience';
 
 export interface SfxPresetItem {
@@ -13,7 +16,7 @@ export interface SfxPresetItem {
   readonly f1: number;
 }
 
-export const SFX_CATALOG: readonly SfxPresetItem[] = [
+const BASE_SFX: readonly SfxPresetItem[] = [
   { id: 'sfx_whoosh_soft', category: 'transition', nameId: 'Whoosh Halus', nameEn: 'Soft Whoosh', durationSec: 0.45, kind: 'whoosh', f0: 110, f1: 420 },
   { id: 'sfx_whip_pan', category: 'transition', nameId: 'Whip Pan Cepat', nameEn: 'Fast Whip Pan', durationSec: 0.28, kind: 'whoosh', f0: 220, f1: 880 },
   { id: 'sfx_swoosh_air', category: 'transition', nameId: 'Angin Lewat', nameEn: 'Air Swoosh', durationSec: 0.55, kind: 'whoosh', f0: 90, f1: 310 },
@@ -41,13 +44,16 @@ export const SFX_CATALOG: readonly SfxPresetItem[] = [
   { id: 'sfx_applause_sim', category: 'ambience', nameId: 'Tepuk Tangan Halus', nameEn: 'Light Applause', durationSec: 1.4, kind: 'noise', f0: 520, f1: 480 },
 ];
 
-export const VOICE_CHANGER_PRESETS: readonly { readonly id: 'none' | 'chipmunk' | 'robot' | 'telephone' | 'deep' | 'echo'; readonly labelId: string; readonly labelEn: string }[] = [
+export const SFX_CATALOG: readonly SfxPresetItem[] = [...BASE_SFX, ...SFX_CATALOG_EXT];
+
+export const VOICE_CHANGER_PRESETS: readonly { readonly id: VoiceEffectKind; readonly labelId: string; readonly labelEn: string }[] = [
   { id: 'none', labelId: 'Normal (Asli)', labelEn: 'Normal' },
   { id: 'chipmunk', labelId: 'Tupai (Tinggi)', labelEn: 'Chipmunk' },
   { id: 'deep', labelId: 'Suara Berat', labelEn: 'Deep Voice' },
   { id: 'robot', labelId: 'Robot', labelEn: 'Robot' },
   { id: 'telephone', labelId: 'Telepon Jadul', labelEn: 'Telephone' },
   { id: 'echo', labelId: 'Gema Aula', labelEn: 'Hall Echo' },
+  ...VOICE_FX_PRESETS_EXT,
 ];
 
 export function synthesizeSfxById(id: string, sampleRate = 48_000): Float32Array {
@@ -61,33 +67,13 @@ export function synthesizeSfxById(id: string, sampleRate = 48_000): Float32Array
     const hash = (((Math.imul(i + 13, 1664525) + 1013904223) >>> 16) & 255) / 127.5 - 1;
     let val = 0;
 
-    if (item.kind === 'whoosh') {
-      const env = Math.sin(Math.PI * u);
-      const freq = item.f0 + (item.f1 - item.f0) * u;
-      val = env * (0.42 * hash + 0.4 * Math.sin(2 * Math.PI * freq * t));
-    } else if (item.kind === 'pop') {
-      const env = Math.exp(-u * 6.5);
-      const freq = item.f0 + (item.f1 - item.f0) * u;
-      val = env * Math.sin(2 * Math.PI * freq * t) * 0.85;
-    } else if (item.kind === 'impact') {
-      const env = Math.exp(-t * 7.2);
-      const freq = item.f1 + (item.f0 - item.f1) * Math.exp(-t * 10);
-      val = env * (0.85 * Math.sin(2 * Math.PI * freq * t) + 0.12 * hash * Math.exp(-t * 18));
-    } else if (item.kind === 'chime') {
-      const env = Math.exp(-t * 4.8);
-      val = env * (0.55 * Math.sin(2 * Math.PI * item.f0 * t) + 0.35 * Math.sin(2 * Math.PI * item.f1 * t));
-    } else if (item.kind === 'sweep') {
-      const env = Math.sin(Math.PI * Math.min(1, u * 1.1));
-      const freq = item.f0 * Math.pow(Math.max(0.1, item.f1 / Math.max(1, item.f0)), u);
-      val = env * 0.65 * Math.sin(2 * Math.PI * freq * t);
-    } else if (item.kind === 'pulse') {
-      const env = Math.exp(-u * 4.5);
-      const sq = Math.sin(2 * Math.PI * item.f0 * t) >= 0 ? 1 : -1;
-      val = env * 0.45 * sq * (0.5 + 0.5 * Math.sin(2 * Math.PI * 18 * t));
-    } else {
-      const env = Math.sin(Math.PI * u) * (item.category === 'ui' ? Math.exp(-u * 5) : 0.6);
-      val = env * (0.55 * hash + 0.25 * Math.sin(2 * Math.PI * item.f0 * t));
-    }
+    if (item.kind === 'whoosh') val = Math.sin(Math.PI * u) * (0.42 * hash + 0.4 * Math.sin(2 * Math.PI * (item.f0 + (item.f1 - item.f0) * u) * t));
+    else if (item.kind === 'pop') val = Math.exp(-u * 6.5) * Math.sin(2 * Math.PI * (item.f0 + (item.f1 - item.f0) * u) * t) * 0.85;
+    else if (item.kind === 'impact') val = Math.exp(-t * 7.2) * (0.85 * Math.sin(2 * Math.PI * (item.f1 + (item.f0 - item.f1) * Math.exp(-t * 10)) * t) + 0.12 * hash * Math.exp(-t * 18));
+    else if (item.kind === 'chime') val = Math.exp(-t * 4.8) * (0.55 * Math.sin(2 * Math.PI * item.f0 * t) + 0.35 * Math.sin(2 * Math.PI * item.f1 * t));
+    else if (item.kind === 'sweep') val = Math.sin(Math.PI * Math.min(1, u * 1.1)) * 0.65 * Math.sin(2 * Math.PI * (item.f0 * Math.pow(Math.max(0.1, item.f1 / Math.max(1, item.f0)), u)) * t);
+    else if (item.kind === 'pulse') val = Math.exp(-u * 4.5) * 0.45 * (Math.sin(2 * Math.PI * item.f0 * t) >= 0 ? 1 : -1) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 18 * t));
+    else val = Math.sin(Math.PI * u) * (item.category === 'ui' ? Math.exp(-u * 5) : 0.6) * (0.55 * hash + 0.25 * Math.sin(2 * Math.PI * item.f0 * t));
     out[i] = Math.max(-1, Math.min(1, val));
   }
   return out;

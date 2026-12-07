@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 
+import { ticksToSeconds } from '../core/ticks';
 import type { BlendMode } from '../core/types';
 import { applyColorEffectsToRgba, applyMasksToRgba, applyStylizeEffectsToRgba } from '../effects/index';
 import { BUILTIN_STICKER_SHAPES, renderShapeCanvas2D } from '../text/shape-renderer';
 import { renderStyledTitleCanvas2D } from '../text/title-layout';
 import type { FramePlan, PlannedLayer } from './frame-planner';
+import { acquirePooledSurface } from './surface-pool';
 
 export type SourceFrameResolver = (layer: PlannedLayer) => CanvasImageSource | null;
 
@@ -24,18 +26,7 @@ function sourceDimensions(src: CanvasImageSource): { width: number; height: numb
   return { width: w, height: h };
 }
 
-function createScratchSurface(width: number, height: number): HTMLCanvasElement | OffscreenCanvas | null {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
-  if (typeof document !== 'undefined') {
-    const el = document.createElement('canvas');
-    el.width = width;
-    el.height = height;
-    return el;
-  }
-  return null;
-}
-
-function applyPixelPasses(src: CanvasImageSource, layer: PlannedLayer): CanvasImageSource {
+function applyPixelPasses(src: CanvasImageSource, layer: PlannedLayer, maxW: number, maxH: number): CanvasImageSource {
   const blurFx = layer.stylizeEffects.find((e) => e.effectId === 'stylize:blur');
   const needsPixels =
     layer.colorEffects.length > 0 ||
@@ -43,22 +34,27 @@ function applyPixelPasses(src: CanvasImageSource, layer: PlannedLayer): CanvasIm
     layer.stylizeEffects.some((e) => e.effectId !== 'stylize:blur');
   if (!needsPixels && !blurFx) return src;
 
-  const { width, height } = sourceDimensions(src);
-  const surface = createScratchSurface(width, height);
+  const natural = sourceDimensions(src);
+  const scale = Math.min(1, maxW / Math.max(1, natural.width), maxH / Math.max(1, natural.height));
+  const width = Math.max(2, Math.round(natural.width * scale));
+  const height = Math.max(2, Math.round(natural.height * scale));
+  const surface = acquirePooledSurface(width, height, `fx_${layer.clipId}`);
   if (!surface) return src;
   const sCtx = surface.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!sCtx) return src;
 
-  if (blurFx) {
-    sCtx.filter = `blur(${Number(blurFx.params.radius ?? 4)}px)`;
-  }
+  sCtx.clearRect(0, 0, width, height);
+  if (blurFx) sCtx.filter = `blur(${Number(blurFx.params.radius ?? 4) * scale}px)`;
   sCtx.drawImage(src, 0, 0, width, height);
   sCtx.filter = 'none';
 
   if (needsPixels) {
     const img = sCtx.getImageData(0, 0, width, height);
+    const timeSec = ticksToSeconds(layer.tInClip);
+    const withTime = (list: typeof layer.stylizeEffects) =>
+      list.map((fx) => ({ ...fx, params: { ...fx.params, _timeSec: timeSec } }));
     if (layer.colorEffects.length > 0) applyColorEffectsToRgba(img.data, width, height, layer.colorEffects);
-    if (layer.stylizeEffects.length > 0) applyStylizeEffectsToRgba(img.data, width, height, layer.stylizeEffects);
+    if (layer.stylizeEffects.length > 0) applyStylizeEffectsToRgba(img.data, width, height, withTime(layer.stylizeEffects));
     if (layer.masks.length > 0) applyMasksToRgba(img.data, width, height, layer.masks);
     sCtx.putImageData(img, 0, 0);
   }
@@ -95,7 +91,7 @@ export function renderFramePlanCanvas2D(
     );
 
     if (layer.title && (layer.kind === 'title' || layer.kind === 'caption')) {
-      renderStyledTitleCanvas2D(ctx, layer.title, plan.width, plan.height, layer.kind === 'caption');
+      renderStyledTitleCanvas2D(ctx, layer.title, plan.width, plan.height, layer.kind === 'caption', layer.typewriterProgress ?? 1);
     } else if (layer.kind === 'shape') {
       const shapeId = layer.colorEffects[0]?.params.name ?? layer.mediaId;
       const entry = BUILTIN_STICKER_SHAPES.find((s) => s.id === shapeId) ?? BUILTIN_STICKER_SHAPES[0];
@@ -103,7 +99,7 @@ export function renderFramePlanCanvas2D(
     } else {
       const rawSrc = resolveSource(layer);
       if (rawSrc) {
-        const processed = applyPixelPasses(rawSrc, layer);
+        const processed = applyPixelPasses(rawSrc, layer, plan.width, plan.height);
         const dims = sourceDimensions(processed);
         const sx = Math.max(0, Math.min(dims.width - 1, Math.round(layer.crop.left * dims.width)));
         const sy = Math.max(0, Math.min(dims.height - 1, Math.round(layer.crop.top * dims.height)));
