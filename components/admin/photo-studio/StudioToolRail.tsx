@@ -33,7 +33,7 @@ export function StudioToolRail({ activeTool, modifiedTools, onSelectTool }: Stud
   return (
     <nav
       aria-label="Alat Studio Foto"
-      className="bg-[#FDFCFA] border-b lg:border-b-0 lg:border-r border-[#0B1E4D]/12 flex lg:flex-col items-stretch justify-around lg:justify-start lg:w-[96px] shrink-0 p-2 gap-1.5 overflow-x-auto"
+      className="bg-[#FDFCFA] border-b lg:border-b-0 lg:border-r border-[#0B1E4D]/12 flex lg:flex-col items-stretch justify-around lg:justify-start lg:w-[66px] shrink-0 p-1 lg:p-1.5 gap-1 overflow-x-auto"
     >
       {TOOL_ITEMS.map((item) => {
         const isActive = item.id === activeTool;
@@ -46,7 +46,7 @@ export function StudioToolRail({ activeTool, modifiedTools, onSelectTool }: Stud
             onClick={() => onSelectTool(item.id)}
             aria-pressed={isActive}
             title={item.hint}
-            className={`relative flex flex-col items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer min-w-[74px] lg:min-w-0 focus-visible:outline-2 focus-visible:outline-[#1B45B4] focus-visible:outline-offset-2 ${
+            className={`relative flex flex-col items-center justify-center gap-1 px-1.5 py-2 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer min-w-[60px] lg:min-w-0 focus-visible:outline-2 focus-visible:outline-[#1B45B4] focus-visible:outline-offset-2 ${
               isActive
                 ? 'bg-[#E6EAF2]/85 text-[#0B1E4D] font-bold border border-[#0B1E4D]/20'
                 : 'text-[#4D5B7C] hover:bg-[#F8F7F4] hover:text-[#141D33] border border-transparent'
@@ -55,17 +55,17 @@ export function StudioToolRail({ activeTool, modifiedTools, onSelectTool }: Stud
             {isActive && (
               <span
                 aria-hidden="true"
-                className="hidden lg:block absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r bg-[#C79A45]"
+                className="hidden lg:block absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#C79A45]"
               />
             )}
             {isModified && (
               <span
                 aria-hidden="true"
                 title="Ada penyesuaian aktif"
-                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#C79A45]"
+                className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#C79A45]"
               />
             )}
-            <Icon className="w-6 h-6 shrink-0" />
+            <Icon className="w-5 h-5 shrink-0" />
             <span className="leading-tight text-center">{item.label}</span>
           </button>
         );

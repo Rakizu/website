@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   getGroupedAdminNav,
@@ -13,6 +13,13 @@ import { AdminTopBar } from './AdminTopBar';
 
 const SIDEBAR_STORAGE_KEY = 'tj_admin_sidebar_collapsed';
 const SIDEBAR_CHANGE_EVENT = 'tj-admin-sidebar-change';
+const OPEN_NAV_EVENT = 'tj-admin-open-nav';
+
+export function openAdminNavDrawer(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(OPEN_NAV_EVENT));
+  }
+}
 
 function subscribeSidebarPref(callback: () => void): () => void {
   window.addEventListener('storage', callback);
@@ -47,16 +54,19 @@ export function AdminShell({
   const pathname = usePathname() || '/admin';
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [routeOverride, setRouteOverride] = useState<{
-    path: string;
-    collapsed: boolean;
-  } | null>(null);
+  const [fallbackCollapsed, setFallbackCollapsed] = useState(false);
 
   const savedCollapsed = useSyncExternalStore(
     subscribeSidebarPref,
     readSidebarPref,
     () => false
   );
+
+  useEffect(() => {
+    const onOpenNav = () => setMobileOpen(true);
+    window.addEventListener(OPEN_NAV_EVENT, onOpenNav);
+    return () => window.removeEventListener(OPEN_NAV_EVENT, onOpenNav);
+  }, []);
 
   const groups = useMemo(
     () => getGroupedAdminNav(role, hasSpmbAccess),
@@ -70,25 +80,38 @@ export function AdminShell({
   }
 
   const isStudioRoute = pathname === '/admin/studio-foto' || pathname.startsWith('/admin/studio-foto/');
-  const effectiveCollapsed =
-    routeOverride?.path === pathname
-      ? routeOverride.collapsed
-      : isStudioRoute
-        ? true
-        : savedCollapsed;
+  if (isStudioRoute) {
+    return (
+      <div className="w-full h-[100dvh] flex flex-col bg-[#F8F7F4] text-[#141D33] overflow-hidden">
+        <div id="admin-global-header" className="contents">
+          <AdminMobileDrawer
+            open={mobileOpen}
+            allowDesktop
+            groups={groups}
+            pathname={pathname}
+            role={role}
+            fullName={fullName}
+            onClose={() => setMobileOpen(false)}
+            returnFocusRef={menuButtonRef}
+          />
+        </div>
+        <main className="flex-1 min-h-0 flex flex-col relative w-full overflow-hidden">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  const effectiveCollapsed = fallbackCollapsed || savedCollapsed;
 
   const handleToggleCollapse = () => {
     const next = !effectiveCollapsed;
-    if (isStudioRoute) {
-      setRouteOverride({ path: pathname, collapsed: next });
-      return;
-    }
-    setRouteOverride(null);
+    setFallbackCollapsed(false);
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
       window.dispatchEvent(new Event(SIDEBAR_CHANGE_EVENT));
     } catch {
-      setRouteOverride({ path: pathname, collapsed: next });
+      setFallbackCollapsed(next);
     }
   };
 

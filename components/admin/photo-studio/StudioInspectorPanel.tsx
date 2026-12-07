@@ -52,9 +52,9 @@ export function StudioInspectorPanel(p: StudioInspectorPanelProps) {
   return (
     <aside
       aria-label="Panel Kontrol dan Output Studio"
-      className="w-full lg:w-[388px] xl:w-[412px] shrink-0 bg-[#FDFCFA] border-t lg:border-t-0 lg:border-l border-[#0B1E4D]/12 flex flex-col min-h-0 flex-1 lg:flex-initial"
+      className="w-full lg:w-[364px] xl:w-[384px] shrink-0 bg-[#FDFCFA] border-t lg:border-t-0 lg:border-l border-[#0B1E4D]/12 flex flex-col min-h-0 flex-1 lg:flex-initial"
     >
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className="flex-1 overflow-y-auto p-3.5">
         {activeTool === 'cutout' && (
           <CutoutBgPanel
             background={state.background}

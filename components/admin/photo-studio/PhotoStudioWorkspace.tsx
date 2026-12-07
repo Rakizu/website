@@ -22,6 +22,7 @@ export interface PhotoStudioWorkspaceProps {
   mode: 'modal' | 'standalone';
   onSaved: (result: UploadedStudioResult) => void;
   onCancel?: () => void;
+  menuLeadingSlot?: React.ReactNode;
   topSlot?: React.ReactNode;
 }
 
@@ -34,6 +35,7 @@ export function PhotoStudioWorkspace({
   mode,
   onSaved,
   onCancel,
+  menuLeadingSlot,
   topSlot,
 }: PhotoStudioWorkspaceProps) {
   const [privacyDrawEnabled, setPrivacyDrawEnabled] = useState(false);
@@ -85,6 +87,7 @@ export function PhotoStudioWorkspace({
         isSaving={session.isSaving}
         isBusy={!session.assets || session.bgAi.status === 'running'}
         mode={mode}
+        leadingSlot={menuLeadingSlot}
         onUndo={session.history.undo}
         onRedo={session.history.redo}
         onReset={() => session.history.reset(session.profile.defaultAspect)}

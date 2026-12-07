@@ -47,9 +47,9 @@ export function PhotoStudioModal({
       role="dialog"
       aria-modal="true"
       aria-label="Studio Foto CMS"
-      className="fixed inset-0 z-[180] bg-[#040A1A]/75 flex items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[180] bg-[#F8F7F4] flex"
     >
-      <div className="w-full h-full sm:max-w-[96vw] sm:h-[95vh] sm:rounded-xl border border-[#0B1E4D]/25 bg-[#F8F7F4] overflow-hidden shadow-2xl">
+      <div className="w-full h-[100dvh] bg-[#F8F7F4] overflow-hidden">
         <PhotoStudioWorkspace
           source={source}
           domain={resolveCmsMediaDomain(domain)}

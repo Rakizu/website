@@ -106,7 +106,7 @@ export function StudioCanvasStage({
         onPointerDown={(e) => viewport.startPanDrag(e)}
         onPointerMove={(e) => viewport.movePanDrag(e)}
         onPointerUp={() => viewport.endPanDrag()}
-        className="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-auto"
+        className="flex-1 flex items-center justify-center p-2 sm:p-3 overflow-auto"
       >
         <div
           ref={stageRef}
@@ -126,7 +126,7 @@ export function StudioCanvasStage({
           }}
           className={`relative inline-block shadow-md border border-[#0B1E4D]/20 bg-[#FDFCFA] select-none transition-transform duration-75 ${interactiveCursor}`}
         >
-          <canvas ref={canvasRef} className="block max-w-full max-h-[62vh] lg:max-h-[72vh] w-auto h-auto" />
+          <canvas ref={canvasRef} className="block max-w-full max-h-[calc(100dvh-160px)] lg:max-h-[calc(100dvh-96px)] w-auto h-auto" />
 
           {viewport.splitCompare && !isComparing && (
             <CanvasSplitCompare

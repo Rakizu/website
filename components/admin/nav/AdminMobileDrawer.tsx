@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { LogOut, X } from 'lucide-react';
+import { ExternalLink, LogOut, X } from 'lucide-react';
 import type { AdminNavGroup, CmsNavRole } from '@/lib/auth/staff-utils';
 import { AdminNavItemLink } from './AdminNavItemLink';
 
 interface AdminMobileDrawerProps {
   open: boolean;
+  allowDesktop?: boolean;
   groups: AdminNavGroup[];
   pathname: string;
   role: CmsNavRole;
@@ -17,6 +18,7 @@ interface AdminMobileDrawerProps {
 
 export function AdminMobileDrawer({
   open,
+  allowDesktop = false,
   groups,
   pathname,
   role,
@@ -48,7 +50,7 @@ export function AdminMobileDrawer({
   const roleLabel = role === 'writer' ? 'Writer · Penulis' : 'Publisher · Admin';
 
   return (
-    <div className="fixed inset-0 z-[160] lg:hidden flex">
+    <div className={`fixed inset-0 z-[160] ${allowDesktop ? 'flex' : 'lg:hidden flex'}`}>
       <button
         type="button"
         aria-label="Tutup panel navigasi"
@@ -117,6 +119,16 @@ export function AdminMobileDrawer({
               {roleLabel}
             </div>
           </div>
+
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="w-full min-h-10 px-3 rounded-lg border border-[#0B1E4D]/15 bg-[#FDFCFA] hover:bg-[#E6EAF2] text-xs font-bold text-[#141D33] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-[#1B45B4]"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#4D5B7C]" aria-hidden="true" />
+            <span>Lihat Website</span>
+          </a>
 
           <form action="/api/auth/logout" method="POST" className="m-0">
             <button

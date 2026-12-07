@@ -19,7 +19,7 @@ export function StudioCanvasFooter({
   onFitToScreen,
 }: StudioCanvasFooterProps) {
   return (
-    <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#FDFCFA] border-t border-[#0B1E4D]/12 text-xs text-[#4D5B7C]">
+    <div className="h-8 flex items-center justify-between gap-2 px-3 bg-[#FDFCFA] border-t border-[#0B1E4D]/12 text-[11px] text-[#4D5B7C] shrink-0">
       <p className="truncate font-medium">{hintText}</p>
 
       <div className="flex items-center gap-1 shrink-0">
