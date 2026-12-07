@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { EXCAT_COLOR_PASS_WGSL } from './wgsl-shaders';
+import { EXCAT_FX_LAYER_WGSL } from './wgsl-fx-shader';
 
 interface GpuQueueLike {
   writeBuffer(buf: unknown, offset: number, data: BufferSource): void;
@@ -34,24 +34,6 @@ interface GpuCanvasContextLike {
   getCurrentTexture(): { createView(): unknown };
 }
 
-export interface WebGpuLayerParams {
-  readonly exposure: number;
-  readonly contrast: number;
-  readonly saturation: number;
-  readonly temperature: number;
-  readonly vignette: number;
-  readonly lutStrength?: number;
-  readonly opacity?: number;
-  readonly chromatic?: number;
-  readonly x?: number;
-  readonly y?: number;
-  readonly scale?: number;
-  readonly rotationDeg?: number;
-  readonly flipX?: boolean;
-  readonly flipY?: boolean;
-  readonly timeSec?: number;
-}
-
 export class ExcatWebGpuCompositor {
   private sourceTex: { createView(): unknown; destroy?: () => void } | null = null;
   private sourceSize: [number, number] = [0, 0];
@@ -83,17 +65,17 @@ export class ExcatWebGpuCompositor {
       const format = navGpu.getPreferredCanvasFormat();
       context.configure({ device, format, alphaMode: 'premultiplied' });
 
-      const shader = device.createShaderModule({ code: EXCAT_COLOR_PASS_WGSL });
+      const shader = device.createShaderModule({ code: EXCAT_FX_LAYER_WGSL });
       const pipeline = device.createRenderPipeline({
         layout: 'auto',
         vertex: { module: shader, entryPoint: 'vs_main' },
-        fragment: { module: shader, entryPoint: 'fs_main', targets: [{ format }] },
+        fragment: { module: shader, entryPoint: 'fs_fx_main', targets: [{ format }] },
         primitive: { topology: 'triangle-strip' },
       });
 
       const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-      // 16 float32 values = 64 bytes, matching GradeUniforms.
-      const uniformBuffer = device.createBuffer({ size: 64, usage: 0x0040 | 0x0008 });
+      // 24 float32 values = 96 bytes matching FxUniforms.
+      const uniformBuffer = device.createBuffer({ size: 96, usage: 0x0040 | 0x0008 });
       const lutTexture = device.createTexture({ size: [289, 17], format: 'rgba8unorm', usage: 0x0004 | 0x0002 });
 
       return new ExcatWebGpuCompositor(device, context, pipeline, sampler, uniformBuffer, lutTexture);
@@ -113,7 +95,7 @@ export class ExcatWebGpuCompositor {
     this.lastLutKey = key;
   }
 
-  renderLayerTexture(source: CanvasImageSource, params: WebGpuLayerParams): void {
+  renderLayerUniforms(source: CanvasImageSource, uniforms: Float32Array): void {
     const s = source as { videoWidth?: number; naturalWidth?: number; width?: number; videoHeight?: number; naturalHeight?: number; height?: number };
     const w = Math.max(1, s.videoWidth || s.naturalWidth || (typeof s.width === 'number' ? s.width : 1));
     const h = Math.max(1, s.videoHeight || s.naturalHeight || (typeof s.height === 'number' ? s.height : 1));
@@ -125,15 +107,7 @@ export class ExcatWebGpuCompositor {
     }
 
     this.device.queue.copyExternalImageToTexture({ source }, { texture: this.sourceTex }, [w, h]);
-    const rad = ((params.rotationDeg ?? 0) * Math.PI) / 180;
-    const scale = Math.max(0.05, params.scale ?? 1);
-    const uniformData = new Float32Array([
-      params.exposure, params.contrast, params.saturation, params.temperature,
-      params.vignette, params.lutStrength ?? 0, params.opacity ?? 1, params.chromatic ?? 0,
-      params.x ?? 0, params.y ?? 0, 1 / scale, Math.cos(rad),
-      Math.sin(rad), params.flipX ? -1 : 1, params.flipY ? -1 : 1, params.timeSec ?? 0,
-    ]);
-    this.device.queue.writeBuffer(this.uniformBuffer, 0, uniformData);
+    this.device.queue.writeBuffer(this.uniformBuffer, 0, uniforms as unknown as BufferSource);
 
     const bindGroup = this.device.createBindGroup({
       layout: this.pipeline.getBindGroupLayout(0),
@@ -147,7 +121,7 @@ export class ExcatWebGpuCompositor {
 
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: this.context.getCurrentTexture().createView(), loadOp: 'clear', clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: 'store' }],
+      colorAttachments: [{ view: this.context.getCurrentTexture().createView(), loadOp: 'clear', clearValue: { r: 0, g: 0, b: 0, a: 0 }, storeOp: 'store' }],
     });
     pass.setPipeline(this.pipeline);
     pass.setBindGroup(0, bindGroup);

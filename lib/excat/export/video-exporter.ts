@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 import {
-  AudioBufferSource,
+  AudioSample,
+  AudioSampleSource,
   BufferTarget,
   CanvasSource,
   MovOutputFormat,
@@ -64,13 +65,7 @@ export async function exportTimelineVideo(params: {
   readonly pcmByMediaId?: Readonly<Record<string, Float32Array>>;
   readonly signal?: AbortSignal;
   readonly onProgress?: (ev: ExportProgressEvent) => void;
-}): Promise<{
-  readonly blob: Blob;
-  readonly mimeType: string;
-  readonly width: number;
-  readonly height: number;
-  readonly totalFrames: number;
-}> {
+}): Promise<{ readonly blob: Blob; readonly mimeType: string; readonly width: number; readonly height: number; readonly totalFrames: number }> {
   const { doc, framePool, spec, sequenceId, storage, projectId, pcmByMediaId, signal, onProgress } = params;
   const durTicks = computeSequenceDuration(doc, sequenceId);
   const fpsVal = spec.fps.num / spec.fps.den;
@@ -95,31 +90,27 @@ export async function exportTimelineVideo(params: {
   } as ConstructorParameters<typeof CanvasSource>[1]);
   output.addVideoTrack(videoSource, { frameRate: fpsVal });
 
-  let audioBuffer: AudioBuffer | null = null;
-  let audioSource: AudioBufferSource | null = null;
-  if (spec.includeAudio && pcmByMediaId && typeof AudioBuffer !== 'undefined') {
+  let audioSource: AudioSampleSource | null = null;
+  let audioPlanar: Float32Array | null = null;
+  if (spec.includeAudio && pcmByMediaId && typeof AudioData !== 'undefined') {
     const audioSpecs = collectAudioClipSpecs(doc, sequenceId);
     if (audioSpecs.length > 0) {
-      const sampleRate = 48_000;
-      const mixed = mixAudioBuffersOffline(audioSpecs, pcmByMediaId, durSec, sampleRate);
-      audioBuffer = new AudioBuffer({ length: mixed.left.length, numberOfChannels: 2, sampleRate });
-      audioBuffer.copyToChannel(new Float32Array(mixed.left), 0);
-      audioBuffer.copyToChannel(new Float32Array(mixed.right), 1);
-      audioSource = new AudioBufferSource({ codec: spec.container === 'webm' ? 'opus' : 'aac', bitrate: 192_000 });
+      const mixed = mixAudioBuffersOffline(audioSpecs, pcmByMediaId, durSec, 48_000);
+      audioPlanar = new Float32Array(mixed.left.length * 2);
+      audioPlanar.set(mixed.left, 0);
+      audioPlanar.set(mixed.right, mixed.left.length);
+      audioSource = new AudioSampleSource({ codec: spec.container === 'webm' ? 'opus' : 'aac', bitrate: 192_000 });
       output.addAudioTrack(audioSource);
     }
   }
 
   await output.start();
   let lastPct = 0;
-
   try {
     for (let f = 0; f < totalFrames; f += 1) {
       if (signal?.aborted) throw new Error('Export cancelled');
       const at = frameToTicks(f, spec.fps);
-      const rawPlan = planFrame(doc, at, { sequenceId });
-      const plan = { ...rawPlan, width: spec.width, height: spec.height };
-
+      const plan = { ...planFrame(doc, at, { sequenceId }), width: spec.width, height: spec.height };
       const frameMap = new Map<string, CanvasImageSource>();
       for (const layer of plan.layers) {
         if (layer.kind === 'media' && layer.mediaId) {
@@ -141,9 +132,11 @@ export async function exportTimelineVideo(params: {
       onProgress?.({ frame: f + 1, totalFrames, percent: pct, stage: 'video' });
     }
 
-    if (audioSource && audioBuffer) {
+    if (audioSource && audioPlanar) {
       onProgress?.({ frame: totalFrames, totalFrames, percent: 95, stage: 'audio' });
-      await audioSource.add(audioBuffer);
+      const sample = new AudioSample({ data: audioPlanar, format: 'f32-planar', numberOfChannels: 2, sampleRate: 48_000, timestamp: 0 });
+      await audioSource.add(sample);
+      sample.close();
     }
 
     onProgress?.({ frame: totalFrames, totalFrames, percent: 98, stage: 'mux' });
@@ -159,11 +152,5 @@ export async function exportTimelineVideo(params: {
   if (!target.buffer) throw new Error('Exporter finalized with empty output buffer');
   const mimeType = await output.getMimeType().catch(() => `video/${spec.container}`);
   onProgress?.({ frame: totalFrames, totalFrames, percent: 100, stage: 'mux' });
-  return {
-    blob: new Blob([target.buffer], { type: mimeType }),
-    mimeType,
-    width: spec.width,
-    height: spec.height,
-    totalFrames,
-  };
+  return { blob: new Blob([target.buffer], { type: mimeType }), mimeType, width: spec.width, height: spec.height, totalFrames };
 }

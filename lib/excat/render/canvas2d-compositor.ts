@@ -10,7 +10,7 @@ import { acquirePooledSurface } from './surface-pool';
 
 export type SourceFrameResolver = (layer: PlannedLayer) => CanvasImageSource | null;
 
-const COMPOSITE_MAP: Record<BlendMode, GlobalCompositeOperation> = {
+export const COMPOSITE_MAP: Record<BlendMode, GlobalCompositeOperation> = {
   normal: 'source-over',
   screen: 'screen',
   multiply: 'multiply',
@@ -61,6 +61,59 @@ function applyPixelPasses(src: CanvasImageSource, layer: PlannedLayer, maxW: num
   return surface;
 }
 
+export function renderSingleLayerCanvas2D(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  planW: number,
+  planH: number,
+  layer: PlannedLayer,
+  resolveSource: SourceFrameResolver
+): void {
+  if (layer.transform.opacity <= 0.001) return;
+  ctx.save();
+  ctx.globalAlpha = layer.transform.opacity;
+  ctx.globalCompositeOperation = COMPOSITE_MAP[layer.blend] ?? 'source-over';
+
+  if (layer.wipeLeft > 0.001) {
+    const cutX = planW * Math.min(1, layer.wipeLeft);
+    ctx.beginPath();
+    ctx.rect(cutX, 0, planW - cutX, planH);
+    ctx.clip();
+  }
+
+  ctx.translate(planW * (0.5 + layer.transform.x), planH * (0.5 + layer.transform.y));
+  ctx.rotate((layer.transform.rotation * Math.PI) / 180);
+  ctx.scale(layer.transform.scale * (layer.transform.flipX ? -1 : 1), layer.transform.scale * (layer.transform.flipY ? -1 : 1));
+
+  if (layer.title && (layer.kind === 'title' || layer.kind === 'caption')) {
+    renderStyledTitleCanvas2D(ctx, layer.title, planW, planH, layer.kind === 'caption', layer.typewriterProgress ?? 1);
+  } else if (layer.kind === 'shape') {
+    const shapeId = layer.colorEffects[0]?.params.name ?? layer.mediaId;
+    const entry = BUILTIN_STICKER_SHAPES.find((s) => s.id === shapeId) ?? BUILTIN_STICKER_SHAPES[0];
+    renderShapeCanvas2D(ctx, entry.spec, planW, planH);
+  } else {
+    const rawSrc = resolveSource(layer);
+    if (rawSrc) {
+      const processed = applyPixelPasses(rawSrc, layer, planW, planH);
+      const dims = sourceDimensions(processed);
+      const sx = Math.max(0, Math.min(dims.width - 1, Math.round(layer.crop.left * dims.width)));
+      const sy = Math.max(0, Math.min(dims.height - 1, Math.round(layer.crop.top * dims.height)));
+      const sw = Math.max(1, Math.round((layer.crop.right - layer.crop.left) * dims.width));
+      const sh = Math.max(1, Math.round((layer.crop.bottom - layer.crop.top) * dims.height));
+      const fit = Math.min(planW / sw, planH / sh);
+      ctx.drawImage(processed, sx, sy, sw, sh, -(sw * fit) * 0.5, -(sh * fit) * 0.5, sw * fit, sh * fit);
+    }
+  }
+
+  if (layer.dipColor && layer.dipAmount > 0.001) {
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, layer.dipAmount);
+    ctx.fillStyle = layer.dipColor;
+    ctx.fillRect(0, 0, planW, planH);
+  }
+  ctx.restore();
+}
+
 export function renderFramePlanCanvas2D(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   plan: FramePlan,
@@ -69,57 +122,8 @@ export function renderFramePlanCanvas2D(
   ctx.save();
   ctx.fillStyle = plan.background || '#000000';
   ctx.fillRect(0, 0, plan.width, plan.height);
-
   for (const layer of plan.layers) {
-    if (layer.transform.opacity <= 0.001) continue;
-    ctx.save();
-    ctx.globalAlpha = layer.transform.opacity;
-    ctx.globalCompositeOperation = COMPOSITE_MAP[layer.blend] ?? 'source-over';
-
-    if (layer.wipeLeft > 0.001) {
-      const cutX = plan.width * Math.min(1, layer.wipeLeft);
-      ctx.beginPath();
-      ctx.rect(cutX, 0, plan.width - cutX, plan.height);
-      ctx.clip();
-    }
-
-    ctx.translate(plan.width * (0.5 + layer.transform.x), plan.height * (0.5 + layer.transform.y));
-    ctx.rotate((layer.transform.rotation * Math.PI) / 180);
-    ctx.scale(
-      layer.transform.scale * (layer.transform.flipX ? -1 : 1),
-      layer.transform.scale * (layer.transform.flipY ? -1 : 1)
-    );
-
-    if (layer.title && (layer.kind === 'title' || layer.kind === 'caption')) {
-      renderStyledTitleCanvas2D(ctx, layer.title, plan.width, plan.height, layer.kind === 'caption', layer.typewriterProgress ?? 1);
-    } else if (layer.kind === 'shape') {
-      const shapeId = layer.colorEffects[0]?.params.name ?? layer.mediaId;
-      const entry = BUILTIN_STICKER_SHAPES.find((s) => s.id === shapeId) ?? BUILTIN_STICKER_SHAPES[0];
-      renderShapeCanvas2D(ctx, entry.spec, plan.width, plan.height);
-    } else {
-      const rawSrc = resolveSource(layer);
-      if (rawSrc) {
-        const processed = applyPixelPasses(rawSrc, layer, plan.width, plan.height);
-        const dims = sourceDimensions(processed);
-        const sx = Math.max(0, Math.min(dims.width - 1, Math.round(layer.crop.left * dims.width)));
-        const sy = Math.max(0, Math.min(dims.height - 1, Math.round(layer.crop.top * dims.height)));
-        const sw = Math.max(1, Math.round((layer.crop.right - layer.crop.left) * dims.width));
-        const sh = Math.max(1, Math.round((layer.crop.bottom - layer.crop.top) * dims.height));
-        const fit = Math.min(plan.width / sw, plan.height / sh);
-        const dw = sw * fit;
-        const dh = sh * fit;
-        ctx.drawImage(processed, sx, sy, sw, sh, -dw * 0.5, -dh * 0.5, dw, dh);
-      }
-    }
-
-    if (layer.dipColor && layer.dipAmount > 0.001) {
-      ctx.restore();
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, layer.dipAmount);
-      ctx.fillStyle = layer.dipColor;
-      ctx.fillRect(0, 0, plan.width, plan.height);
-    }
-    ctx.restore();
+    renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource);
   }
   ctx.restore();
 }

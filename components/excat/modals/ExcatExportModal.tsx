@@ -20,7 +20,8 @@ import {
   type ExportRateMode,
   type ExportVideoCodec,
 } from '@/lib/excat/export/export-capabilities';
-import { computeSequenceDuration, exportTimelineVideo, type ExportProgressEvent } from '@/lib/excat/export/video-exporter';
+import { computeSequenceDuration, type ExportProgressEvent } from '@/lib/excat/export/video-exporter';
+import { runExportInWorker } from '@/lib/excat/workers/worker-client';
 import type { ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
@@ -98,7 +99,7 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
-      const res = await exportTimelineVideo({
+      const res = await runExportInWorker({
         doc, framePool, spec, storage, projectId, pcmByMediaId: Object.fromEntries(pcmMap.entries()), signal: ctrl.signal, onProgress: setProgress,
       });
       triggerBlobDownload(res.blob, `${cleanName}-${dims.width}x${dims.height}.${container}`);

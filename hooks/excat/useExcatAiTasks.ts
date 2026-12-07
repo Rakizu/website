@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { beatsToMarkerCommands, detectAudioBeats } from '@/lib/excat/ai/beat-detector';
 import { applyFractionalStrokesToMask, ExcatMaskStore, type FractionalStroke } from '@/lib/excat/ai/mask-store';
 import { smoothCameraTrajectory } from '@/lib/excat/ai/motion-stabilizer';
-import { runVideoCutoutScan } from '@/lib/excat/ai/video-cutout-worker';
+import { runCutoutInWorker } from '@/lib/excat/workers/worker-client';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { ClipItem, ExcatDocument } from '@/lib/excat/core/types';
 import type { JobProgress, SingleFlightRunner } from '@/lib/excat/host/job-runner';
@@ -42,9 +42,8 @@ export function useExcatAiTasks(params: {
   const runClipCutout = useCallback(async (clip: ClipItem) => {
     const asset = clip.mediaId ? doc.media[clip.mediaId] : undefined;
     if (!asset) { onNotice('Pilih klip media video terlebih dahulu.'); return; }
-    const store = new ExcatMaskStore(storage);
     const saved = await runner.run(`cutout:${clip.id}`, async ({ report }) =>
-      runVideoCutoutScan({ store, projectId, asset, clip, framePool, onProgress: (pct) => report(pct, 'AI Cutout') }),
+      runCutoutInWorker({ storage, projectId, asset, clip, framePool, onProgress: (pct) => report(pct, 'AI Cutout') }),
     onJob).finally(() => onJob(null));
     onNotice(`AI Cutout selesai (${saved} frame mask disimpan di OPFS).`);
   }, [doc.media, projectId, storage, framePool, runner, onJob, onNotice]);

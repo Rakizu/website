@@ -52,6 +52,10 @@ export class MediaFramePool {
     if (entry) this.media.set(targetId, entry);
   }
 
+  exportMediaSnapshot(): readonly { readonly id: string; readonly kind: 'video' | 'audio' | 'image'; readonly blob: Blob; readonly proxy?: Blob; readonly fingerprint?: string }[] {
+    return [...this.media.entries()].map(([id, m]) => ({ id, kind: m.kind, blob: m.original, proxy: m.proxy, fingerprint: m.fingerprint }));
+  }
+
   private putCachedFrame(key: string, frame: CanvasImageSource): void {
     if (this.frameCache.has(key)) this.frameCache.delete(key);
     this.frameCache.set(key, frame);

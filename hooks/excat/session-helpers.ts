@@ -2,7 +2,7 @@
 
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { SingleFlightRunner, JobProgress } from '@/lib/excat/host/job-runner';
-import { ensureVideoProxy } from '@/lib/excat/host/proxy-cache';
+import { runProxyInWorker } from '@/lib/excat/workers/worker-client';
 import { MemoryStorageAdapter, OpfsStorageAdapter, type ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { probeMediaBlob } from '@/lib/excat/media/media-probe';
@@ -93,7 +93,11 @@ export async function importSingleMediaFile(params: {
   if (asset.kind === 'video' && typeof VideoEncoder !== 'undefined') {
     void runner
       .run(`proxy:${asset.id}`, async ({ signal, report }) => {
-        const res = await ensureVideoProxy(storage, projectId, file, asset.fingerprint, {
+        const res = await runProxyInWorker({
+          storage,
+          projectId,
+          sourceBlob: file,
+          fingerprint: asset.fingerprint,
           signal,
           onProgress: (pct) => report(pct, `Membuat proxy ${asset.name}`),
         });

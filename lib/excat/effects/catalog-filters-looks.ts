@@ -4,7 +4,7 @@ import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 
 export type FilterGroupName = 'Everyday' | 'Portrait' | 'Cinematic' | 'Film' | 'Scenery' | 'Vibe';
 
-interface ColorPresetRecipe {
+export interface ColorPresetRecipe {
   readonly id: string;
   readonly name: string;
   readonly group: FilterGroupName;
@@ -58,6 +58,9 @@ const RECIPES: readonly ColorPresetRecipe[] = [
 
 const RECIPE_MAP = new Map(RECIPES.map((r) => [r.id, r]));
 export const FILTER_GROUP_MAP = new Map<string, FilterGroupName>(RECIPES.map((r) => [r.id, r.group]));
+export function getFilterColorRecipe(effectId: string): ColorPresetRecipe | undefined {
+  return RECIPE_MAP.get(effectId);
+}
 
 export const EXTENDED_FILTER_DESCRIPTORS: readonly EffectDescriptor[] = RECIPES.map((r) => ({
   id: r.id,

@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MIT
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import { createEmptyDocument } from '@/lib/excat/core/factory';
+import { asLen, asTick, FPS_PRESETS, secondsToTicks } from '@/lib/excat/core/ticks';
+import type { MediaAsset } from '@/lib/excat/core/types';
+import { buildIdentityLut17, encodeLut17Base64 } from '@/lib/excat/effects/index';
+import { FILTER_GROUP_MAP } from '@/lib/excat/effects/catalog-filters-looks';
+import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
+import { ExcatCompositorBridge } from '@/lib/excat/render/compositor-bridge';
+import { planFrame } from '@/lib/excat/render/frame-planner';
+import { buildGpuLayerUniforms } from '@/lib/excat/render/gpu-layer-params';
+import { EXCAT_FX_LAYER_WGSL } from '@/lib/excat/render/wgsl-fx-shader';
+
+const ROOT = process.cwd();
+
+test('Hardware WebGPU: All 36 preset filters, LUT17, Chroma Key, Masks & GPU FX map cleanly to 96-byte uniforms', () => {
+  assert.ok(EXCAT_FX_LAYER_WGSL.includes('fs_fx_main') && EXCAT_FX_LAYER_WGSL.includes('sampleLut17Fx'));
+  const rate = FPS_PRESETS[4];
+  const lutB64 = encodeLut17Base64(buildIdentityLut17());
+
+  for (const filterId of FILTER_GROUP_MAP.keys()) {
+    const d = new ExcatDispatcher(createEmptyDocument({ width: 1920, height: 1080, rate, background: '#000000' }));
+    const seq = d.getSnapshot().sequences[d.getSnapshot().activeSequenceId];
+    const vLane = seq.laneOrder.find((id) => seq.lanes[id].kind === 'video')!;
+    const media: MediaAsset = { id: 'm1', name: 'v.mp4', kind: 'video', fingerprint: 'v:1', width: 1920, height: 1080, rate, duration: asLen(secondsToTicks(5)), hasAudio: false };
+    d.dispatch({ op: 'mediaAdd', asset: media });
+    const cRes = d.dispatch({ op: 'clipAdd', laneId: vLane, kind: 'media', mediaId: 'm1', start: asTick(0), length: asLen(secondsToTicks(3)) });
+    assert.ok(cRes.ok);
+    const cid = cRes.changes.clipsAdded[0];
+    d.dispatch({ op: 'effectAdd', clipId: cid, effectId: filterId, params: { strength: 0.9 } });
+    d.dispatch({ op: 'effectAdd', clipId: cid, effectId: 'lut:cube17', params: { lutBase64: lutB64, strength: 0.8 } });
+    d.dispatch({ op: 'effectAdd', clipId: cid, effectId: 'key:chroma', params: { similarity: 0.35 } });
+    d.dispatch({ op: 'effectAdd', clipId: cid, effectId: 'mask:circle', params: {} });
+    d.dispatch({ op: 'effectAdd', clipId: cid, effectId: 'fx:kaleidoscope', params: { intensity: 0.7 } });
+    d.dispatch({ op: 'clipSetTransform', clipId: cid, patch: { scale: 1.2, rotation: 15 } });
+
+    const plan = planFrame(d.getSnapshot(), asTick(secondsToTicks(1)));
+    const mapped = buildGpuLayerUniforms(plan.layers[0], plan.width);
+    assert.equal(mapped.supported, true, `Filter ${filterId} should stay GPU-supported`);
+    assert.equal(mapped.uniforms.length, 24);
+    assert.ok(mapped.lutAtlas && mapped.lutAtlas.byteLength === 289 * 17 * 4);
+    assert.equal(mapped.uniforms[20], 3);
+    assert.equal(mapped.uniforms[23], 2);
+  }
+});
+
+test('Hardware Fallback: Neighbor kernel FX & custom crop route cleanly to Canvas2D fallback alongside hybrid compositor', async () => {
+  const rate = FPS_PRESETS[4];
+  const d = new ExcatDispatcher(createEmptyDocument({ width: 1280, height: 720, rate, background: '#000000' }));
+  const seq = d.getSnapshot().sequences[d.getSnapshot().activeSequenceId];
+  const vLane = seq.laneOrder.find((id) => seq.lanes[id].kind === 'video')!;
+  d.dispatch({ op: 'mediaAdd', asset: { id: 'm1', name: 'v.mp4', kind: 'video', fingerprint: 'v:2', width: 1280, height: 720, rate, duration: asLen(secondsToTicks(5)), hasAudio: false } });
+  const cRes = d.dispatch({ op: 'clipAdd', laneId: vLane, kind: 'media', mediaId: 'm1', start: asTick(0), length: asLen(secondsToTicks(3)) });
+  assert.ok(cRes.ok);
+  d.dispatch({ op: 'effectAdd', clipId: cRes.changes.clipsAdded[0], effectId: 'fx:halation', params: { intensity: 0.6 } });
+
+  const plan = planFrame(d.getSnapshot(), asTick(secondsToTicks(0.5)));
+  const mapped = buildGpuLayerUniforms(plan.layers[0], plan.width);
+  assert.equal(mapped.supported, false);
+
+  const bridge = new ExcatCompositorBridge();
+  await bridge.ensureInitialized();
+  assert.ok(bridge.backend === 'canvas2d' || bridge.backend === 'webgpu');
+  bridge.dispose();
+});
+
+test('Worker & Contract Parity: Worker protocol ops, client dispatchers & snapshot export match CONTRACT.md', async () => {
+  const pool = new MediaFramePool();
+  const b = new Blob([new Uint8Array([9, 8, 7])], { type: 'video/mp4' });
+  pool.registerMedia('m1', b, 'video', undefined, 'fp_ok');
+  pool.aliasMedia('m1', 'slot_1');
+  const snap = pool.exportMediaSnapshot();
+  assert.equal(snap.length, 2);
+  assert.ok(snap.some((x) => x.id === 'm1' && x.blob === b) && snap.some((x) => x.id === 'slot_1' && x.blob === b));
+  await pool.dispose();
+
+  const contract = fs.readFileSync(path.join(ROOT, 'lib/excat/CONTRACT.md'), 'utf8');
+  for (const token of [
+    'EXCAT_FX_LAYER_WGSL',
+    'buildGpuLayerUniforms',
+    'excat-media.worker.ts',
+    'export-video',
+    'proxy-transcode',
+    'cutout-scan',
+    'abort',
+    'runExportInWorker',
+    'runProxyInWorker',
+    'runCutoutInWorker',
+    'AudioSampleSource',
+  ]) {
+    assert.ok(contract.includes(`\`${token}\``), `Missing hardware/worker token in CONTRACT.md: ${token}`);
+  }
+});

@@ -119,3 +119,22 @@ Exposed globally on `window.__EXCAT_RPC__` when `ExcatWorkspace` mounts (cleaned
 - **OPFS Paths (`projects/<projectId>/`):** `excat.manifest.json`, `project.excat.json`, `project.prev.json`, `media/`, `cache/reverse/`, `cache/masks/`, `cache/export-checkpoint.json`.
 - **Browser Preferences (`localStorage`):** `excat_locale` (`'id' | 'en'`), `excat_tour_seen_v1` (`'1'`).
 - **Session Unmount Lifecycle:** `useExcatSession` revokes active `visualCache` blob URLs via `revokeFilmstripUrls()` and calls `framePool.dispose()`; `useExcatTransport` disposes `audio` and `compositor`; `ExcatWorkspace` detaches `window.__EXCAT_RPC__`.
+
+
+---
+
+## 10. Hardware Acceleration, WebGPU Shader & Dedicated Web Worker Contract
+
+### Hybrid Multi-Layer WebGPU Pipeline (`lib/excat/render/`)
+- **Shaders & Uniforms:** `EXCAT_FX_LAYER_WGSL` (`wgsl-fx-shader.ts`) binds a 96-byte `FxUniforms` buffer (24 `f32` values mapped by `buildGpuLayerUniforms` in `gpu-layer-params.ts`) alongside `289x17` 3D LUT texture atlas (`uploadLut17`).
+- **GPU-Accelerated Effects:**
+  - All 36 `filter:*` color looks (`filter:fresh` .. `filter:lens-flare`), `color:adjust`, `color:vignette`, `color:mono`, `color:cinematic`, `lut:cube17`
+  - 2D Affine transforms (`scale`, `rotation`, `x`, `y`, `flipX`, `flipY`, `opacity`) + `key:chroma` + `mask:rect`, `mask:circle`, `mask:linear`
+  - GPU `fxMode` shaders: `stylize:chromatic`, `fx:rgb-flash`, `fx:ripple`, `fx:kaleidoscope`, `fx:fisheye`, `fx:pixelate`, `fx:glitch`, `fx:vhs-tracking`, `stylize:retro`, `fx:old-film`, `fx:crt-monitor`, `fx:invert`, `fx:flash`, `fx:strobe`, `fx:flicker`, `fx:beat-pulse`, `fx:split-screen-4`
+- **Hybrid Multi-Layer Compositing (`compositor-bridge.ts`):** Iterates every `PlannedLayer` bottom-to-top; GPU-supported media layers render into WebGPU `gpuSurface` and composite onto target `ctx` via `COMPOSITE_MAP`, while neighbor-kernel stylize/crop effects and vector `title`/`caption`/`shape` layers render cleanly via `renderSingleLayerCanvas2D` (`surface-pool.ts` LRU pooled scratch surfaces).
+
+### Dedicated Web Workers (`lib/excat/workers/`)
+- **Worker Entrypoint:** `excat-media.worker.ts` (loaded via `new Worker(new URL('./excat-media.worker.ts', import.meta.url), { type: 'module' })`), sharing `OpfsStorageAdapter` and `MediaFramePool` off the main UI thread.
+- **Canonical Worker Message Ops (`excat-worker-protocol.ts`):** `export-video`, `proxy-transcode`, `cutout-scan`, `abort`.
+- **Canonical Worker Client Dispatchers (`worker-client.ts`):** `runExportInWorker`, `runProxyInWorker`, `runCutoutInWorker` — each enforces `AbortSignal` propagation, guaranteed `worker.terminate()` cleanup in `finally`, and transparent inline fallback when `typeof Worker === 'undefined'`.
+- **Worker-Safe AudioMux (`video-exporter.ts`):** Encodes 48 kHz 2-channel `f32-planar` audio via `AudioSampleSource` + `AudioSample` (`mediabunny`), eliminating window-only `AudioBuffer` dependencies inside Dedicated Workers.
