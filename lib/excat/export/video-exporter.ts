@@ -12,12 +12,15 @@ import {
 } from 'mediabunny';
 import { asLen, frameToTicks, ticksPerFrame, ticksToSeconds, type TickLen } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
+import { TemporalEffectStateStore } from '../ai/temporal-state';
 import { clearExportCheckpoint, writeExportCheckpoint } from '../host/export-checkpoint';
 import type { ExcatStorageAdapter } from '../host/storage';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '../media/audio-graph';
+import { computeAudioSpectrumBins, type AudioSpectrumCache } from '../media/audio-spectrum-cache';
 import type { MediaFramePool } from '../media/frame-decoder';
 import { ExcatCompositorBridge } from '../render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '../render/frame-planner';
+import { sequenceNeedsAudioSpectrum } from '../render/layer-fx-overlay';
 import { estimateVideoBitrateBps, type ExportVideoSpec } from './export-capabilities';
 
 export interface ExportProgressEvent {
@@ -92,15 +95,22 @@ export async function exportTimelineVideo(params: {
 
   let audioSource: AudioSampleSource | null = null;
   let audioPlanar: Float32Array | null = null;
-  if (spec.includeAudio && pcmByMediaId && typeof AudioData !== 'undefined') {
+  let spectrumCache: AudioSpectrumCache | undefined;
+  const temporalStore = new TemporalEffectStateStore();
+  if ((spec.includeAudio || sequenceNeedsAudioSpectrum(doc, sequenceId)) && pcmByMediaId) {
     const audioSpecs = collectAudioClipSpecs(doc, sequenceId);
     if (audioSpecs.length > 0) {
       const mixed = mixAudioBuffersOffline(audioSpecs, pcmByMediaId, durSec, 48_000);
-      audioPlanar = new Float32Array(mixed.left.length * 2);
-      audioPlanar.set(mixed.left, 0);
-      audioPlanar.set(mixed.right, mixed.left.length);
-      audioSource = new AudioSampleSource({ codec: spec.container === 'webm' ? 'opus' : 'aac', bitrate: 192_000 });
-      output.addAudioTrack(audioSource);
+      if (sequenceNeedsAudioSpectrum(doc, sequenceId)) {
+        spectrumCache = computeAudioSpectrumBins(mixed.left, mixed.right, 48_000, fpsVal, 24);
+      }
+      if (spec.includeAudio && typeof AudioData !== 'undefined') {
+        audioPlanar = new Float32Array(mixed.left.length * 2);
+        audioPlanar.set(mixed.left, 0);
+        audioPlanar.set(mixed.right, mixed.left.length);
+        audioSource = new AudioSampleSource({ codec: spec.container === 'webm' ? 'opus' : 'aac', bitrate: 192_000 });
+        output.addAudioTrack(audioSource);
+      }
     }
   }
 
@@ -121,7 +131,7 @@ export async function exportTimelineVideo(params: {
           framePool.prefetchAhead(layer.mediaId, [tSec + frameDurSec], 'original');
         }
       }
-      compositor.render(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null);
+      compositor.render(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null, { temporalStore, frameIndex: f, spectrumCache });
       await videoSource.add(f * frameDurSec, frameDurSec);
 
       const pct = Math.max(lastPct, Math.min(92, Math.round(((f + 1) / totalFrames) * 92)));

@@ -62,7 +62,7 @@ export function InspectorEffectParams({ clip, dispatcher, clipProgress, t, filte
                     <div className="flex items-center justify-between text-[#D4D4D8]">
                       <span>{spec.label}</span>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[#00D4DA]">{val.toFixed(2)}</span>
+                        <span className="font-mono text-[#00D4DA]">{val.toFixed(spec.step >= 1 ? 0 : 2)}{spec.unit ? ` ${spec.unit}` : ''}</span>
                         <button
                           type="button"
                           title={t.inspector.keyframeTip}

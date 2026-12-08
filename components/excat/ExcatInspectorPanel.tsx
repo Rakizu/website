@@ -87,6 +87,26 @@ export function ExcatInspectorPanel({ sequence, selectedClip, playhead, dispatch
           <InspectorTextTab clip={clip} dispatcher={dispatcher} locale={locale} t={t} />
         )}
 
+        {clip.kind === 'effect' && (
+          <>
+            <label className="block p-2.5 rounded-lg bg-[#202026] border border-white/10 space-y-1 text-[11px]">
+              <span className="text-[#A1A1AA]">{locale === 'en' ? 'Target Object Lock' : 'Kunci Target Klip'}</span>
+              <select
+                value={clip.targetClipId ?? ''}
+                onChange={(e) => dispatcher.dispatch({ op: 'clipSetMeta', clipId: clip.id, targetClipId: e.target.value || null })}
+                className="w-full h-7 px-2 rounded border border-white/12 bg-[#0E0E11] text-white cursor-pointer"
+              >
+                <option value="">{locale === 'en' ? 'Global (All Layers Below)' : 'Global (Semua Layer Bawah)'}</option>
+                {Object.values(sequence.clips)
+                  .filter((c) => c.id !== clip.id && (c.kind === 'media' || c.kind === 'shape' || c.kind === 'title'))
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>{c.title?.text || c.mediaId || c.id}</option>
+                  ))}
+              </select>
+            </label>
+            <InspectorEffectParams clip={clip} dispatcher={dispatcher} clipProgress={clipProgress} t={t} filterCategory={['stylize', 'body', 'particle', 'color', 'lut']} />
+          </>
+        )}
         {tab === 'video' && (
           <>
             <InspectorVideoTab

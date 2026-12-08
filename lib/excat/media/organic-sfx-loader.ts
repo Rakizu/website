@@ -52,13 +52,17 @@ export async function loadOrganicAudioManifest(): Promise<Map<string, OrganicAud
   return map;
 }
 
-async function fetchSfxBytes(id: string): Promise<{ readonly bytes: Uint8Array; readonly mime: string } | null> {
+export type SfxLoadableItem = Pick<SfxPresetItem, 'id' | 'nameId' | 'nameEn' | 'durationSec' | 'file' | 'license' | 'source'> & {
+  readonly category: string;
+};
+
+async function fetchSfxBytes(id: string, fallbackFile?: string): Promise<{ readonly bytes: Uint8Array; readonly mime: string } | null> {
   const hit = blobCache.get(id);
   if (hit) return hit;
 
   const manifest = await loadOrganicAudioManifest();
   const item = SFX_CATALOG.find((s) => s.id === id);
-  const url = manifest.get(id)?.file ?? item?.file;
+  const url = manifest.get(id)?.file ?? fallbackFile ?? item?.file;
   if (!url || typeof fetch !== 'function' || typeof window === 'undefined') return null;
 
   try {
@@ -73,9 +77,9 @@ async function fetchSfxBytes(id: string): Promise<{ readonly bytes: Uint8Array; 
   }
 }
 
-export async function loadOrganicSfxFile(item: SfxPresetItem, label: string): Promise<File> {
+export async function loadOrganicSfxFile(item: SfxLoadableItem, label: string): Promise<File> {
   const safeBase = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || item.id;
-  const asset = await fetchSfxBytes(item.id);
+  const asset = await fetchSfxBytes(item.id, item.file);
   if (asset) {
     const ext = asset.mime === 'audio/mp4' ? 'm4a' : asset.mime === 'audio/mpeg' ? 'mp3' : 'wav';
     const copy = new Uint8Array(asset.bytes.byteLength);
@@ -90,8 +94,8 @@ export async function loadOrganicSfxFile(item: SfxPresetItem, label: string): Pr
   return new File([copy], `${safeBase}.wav`, { type: 'audio/wav' });
 }
 
-export async function previewOrganicSfx(item: SfxPresetItem): Promise<void> {
-  const asset = await fetchSfxBytes(item.id);
+export async function previewOrganicSfx(item: SfxLoadableItem): Promise<void> {
+  const asset = await fetchSfxBytes(item.id, item.file);
   if (asset && typeof window !== 'undefined' && typeof AudioContext !== 'undefined') {
     try {
       const ctx = new AudioContext();

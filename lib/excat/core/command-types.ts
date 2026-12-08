@@ -10,6 +10,7 @@ import type {
   LaneKind,
   MediaAsset,
   SpeedSpec,
+  StickerMotionSpec,
   TitleSpec,
   Transform2D,
   WordStyleRange,
@@ -70,8 +71,28 @@ export type ExcatCommand =
       readonly sequenceId?: string;
       readonly clipId: string;
       readonly volume?: number;
+      readonly pan?: number;
+      readonly loop?: boolean;
+      readonly cachedLufsGainDb?: number | null;
       readonly fadeIn?: TickLen;
       readonly fadeOut?: TickLen;
+    }
+  | {
+      readonly op: 'clipSetMeta';
+      readonly sequenceId?: string;
+      readonly clipId: string;
+      readonly targetClipId?: string | null;
+      readonly stickerMotion?: StickerMotionSpec;
+    }
+  | {
+      readonly op: 'clipTransitionRipple';
+      readonly sequenceId?: string;
+      readonly effectLaneId: string;
+      readonly clipAId: string;
+      readonly clipBId: string;
+      readonly effectId: string;
+      readonly requestedDur: TickLen;
+      readonly effectParams?: Readonly<Record<string, number | string | boolean>>;
     }
   | { readonly op: 'keyframeSet'; readonly sequenceId?: string; readonly clipId: string; readonly prop: string; readonly key: Keyframe }
   | { readonly op: 'keyframeClear'; readonly sequenceId?: string; readonly clipId: string; readonly prop: string; readonly at?: number }

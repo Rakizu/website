@@ -30,8 +30,19 @@ export function evalEase(ease: Ease, u: number): number {
   if (ease === 'linear') return t;
   if (ease === 'ease-in') return t * t;
   if (ease === 'ease-out') return 1 - (1 - t) * (1 - t);
-  if (ease === 'ease-in-out') {
-    return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  if (ease === 'ease-in-out') return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  if (ease === 'ease-in-out-sine') return -(Math.cos(Math.PI * t) - 1) / 2;
+  if (ease === 'ease-in-out-quad') return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  if (ease === 'ease-out-quart') return 1 - Math.pow(1 - t, 4);
+  if (ease === 'ease-in-out-expo') {
+    if (t === 0 || t === 1) return t;
+    return t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;
+  }
+  if (ease === 'ease-in-out-back') {
+    const c2 = 1.70158 * 1.525;
+    return t < 0.5
+      ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2
+      : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2;
   }
   const [x1, y1, x2, y2] = ease.bezier;
   return solveBezier(clamp01(x1), y1, clamp01(x2), y2, t);

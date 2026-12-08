@@ -6,7 +6,7 @@ import { Mic, Play, Plus, Square, Wand2 } from 'lucide-react';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { startMicVoiceoverRecording, type MicRecordingSession } from '@/lib/excat/media/mic-recorder';
 import { loadOrganicSfxFile, previewOrganicSfx } from '@/lib/excat/media/organic-sfx-loader';
-import { SFX_CATALOG, type SfxCategory, type SfxPresetItem } from '@/lib/excat/media/sfx-library';
+import { SFX_PRO_CATALOG, type ExtendedSfxCategory, type SfxProCatalogItem } from '@/lib/excat/media/sfx/sfx-catalog-loader';
 import { ExcatTtsSubPanel } from './ExcatTtsSubPanel';
 
 interface ExcatAudioTabProps {
@@ -19,13 +19,20 @@ interface ExcatAudioTabProps {
   readonly onRunWhisperCaptions: () => void;
 }
 
-const CATS: readonly { id: 'all' | SfxCategory; idLabel: string; enLabel: string }[] = [
+const CATS: readonly { id: 'all' | ExtendedSfxCategory; idLabel: string; enLabel: string }[] = [
   { id: 'all', idLabel: 'Semua', enLabel: 'All' },
-  { id: 'transition', idLabel: 'Transisi', enLabel: 'Whoosh' },
-  { id: 'ui', idLabel: 'UI', enLabel: 'UI' },
-  { id: 'impact', idLabel: 'Benturan', enLabel: 'Impact' },
+  { id: 'transition', idLabel: 'Transisi', enLabel: 'Transition' },
+  { id: 'cinematic', idLabel: 'Sinema', enLabel: 'Cinema' },
+  { id: 'comedy', idLabel: 'Komedi', enLabel: 'Comedy' },
   { id: 'musical', idLabel: 'Musik', enLabel: 'Musical' },
-  { id: 'ambience', idLabel: 'Atmosfer', enLabel: 'Ambience' },
+  { id: 'action', idLabel: 'Aksi', enLabel: 'Action' },
+  { id: 'horror', idLabel: 'Horor', enLabel: 'Horror' },
+  { id: 'foley', idLabel: 'Foley', enLabel: 'Foley' },
+  { id: 'ambience', idLabel: 'Suasana', enLabel: 'Ambience' },
+  { id: 'animal', idLabel: 'Hewan', enLabel: 'Animal' },
+  { id: 'scifi', idLabel: 'Sci-Fi', enLabel: 'Sci-Fi' },
+  { id: 'traffic', idLabel: 'Lalu Lintas', enLabel: 'Traffic' },
+  { id: 'ui', idLabel: 'UI', enLabel: 'UI' },
 ];
 
 export function ExcatAudioTab({
@@ -37,7 +44,7 @@ export function ExcatAudioTab({
   onRunBeatMarkers,
   onRunWhisperCaptions,
 }: ExcatAudioTabProps) {
-  const [cat, setCat] = useState<'all' | SfxCategory>('all');
+  const [cat, setCat] = useState<'all' | ExtendedSfxCategory>('all');
   const [micSession, setMicSession] = useState<MicRecordingSession | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
@@ -64,12 +71,12 @@ export function ExcatAudioTab({
     }
   };
 
-  const insertSfx = async (item: SfxPresetItem, name: string) => {
+  const insertSfx = async (item: SfxProCatalogItem, name: string) => {
     const file = await loadOrganicSfxFile(item, name);
     onInsertAudioFile(file);
   };
 
-  const items = SFX_CATALOG.filter((s) => cat === 'all' || s.category === cat);
+  const items = SFX_PRO_CATALOG.filter((s) => cat === 'all' || s.category === cat);
 
   return (
     <div className="space-y-2.5">
@@ -105,7 +112,7 @@ export function ExcatAudioTab({
       <ExcatTtsSubPanel locale={locale} onInsertAudioFile={onInsertAudioFile} />
 
       <div className="pt-1 border-t border-white/10 space-y-1.5">
-        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? `Built-in Sound Effects (${SFX_CATALOG.length})` : `Efek Suara Bawaan (${SFX_CATALOG.length})`}</div>
+        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? `Sound Effects (${SFX_PRO_CATALOG.length})` : `Efek Suara (${SFX_PRO_CATALOG.length})`}</div>
         <div className="flex flex-wrap gap-1">
           {CATS.map((c) => (
             <button key={c.id} type="button" onClick={() => setCat(c.id)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${cat === c.id ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'bg-[#202026] text-[#A1A1AA] hover:text-white'}`}>
@@ -119,7 +126,10 @@ export function ExcatAudioTab({
             return (
               <div key={item.id} className="px-2 py-1.5 rounded bg-[#202026] border border-white/8 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-medium text-white truncate">{label}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium text-white truncate">{label}</span>
+                    {item.tier === 'pro' && <span className="px-1 rounded text-[8px] font-bold bg-[#C79A45]/20 text-[#C79A45] border border-[#C79A45]/40 shrink-0">PRO</span>}
+                  </div>
                   <div className="text-[9px] font-mono text-[#A1A1AA]">{item.durationSec.toFixed(2)}s · {item.license ?? 'CC0-1.0'}</div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">

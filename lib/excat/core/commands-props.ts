@@ -48,8 +48,27 @@ export function handleClipSetAudio(doc: ExcatDocument, cmd: PropCmd<'clipSetAudi
       [clip.id]: {
         ...clip,
         volume: cmd.volume ?? clip.volume,
+        pan: cmd.pan !== undefined ? Math.max(-1, Math.min(1, cmd.pan)) : clip.pan,
+        loop: cmd.loop !== undefined ? cmd.loop : clip.loop,
+        cachedLufsGainDb: cmd.cachedLufsGainDb !== undefined ? cmd.cachedLufsGainDb : clip.cachedLufsGainDb,
         fadeIn: cmd.fadeIn ?? clip.fadeIn,
         fadeOut: cmd.fadeOut ?? clip.fadeOut,
+      },
+    },
+  });
+}
+
+export function handleClipSetMeta(doc: ExcatDocument, cmd: PropCmd<'clipSetMeta'>): ExcatDocument {
+  const seq = resolveSequence(doc, cmd.sequenceId);
+  const clip = resolveClip(seq, cmd.clipId);
+  return updateSequence(doc, {
+    ...seq,
+    clips: {
+      ...seq.clips,
+      [clip.id]: {
+        ...clip,
+        targetClipId: cmd.targetClipId !== undefined ? cmd.targetClipId : clip.targetClipId,
+        stickerMotion: cmd.stickerMotion ?? clip.stickerMotion,
       },
     },
   });

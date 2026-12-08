@@ -144,3 +144,31 @@ Exposed globally on `window.__EXCAT_RPC__` when `ExcatWorkspace` mounts (cleaned
 - **Permissive Concat ONNX Model Registry (`lib/excat/ai/concat-model-catalog.ts`):** Strictly `MIT`, `Apache-2.0`, and `BSD-3-Clause` ONNX/GGML weights (`deepfilternet3-enc`, `deepfilternet3-erb`, `beat-this-small0` bundled locally in `public/excat-models/`, plus on-demand `spleeter-2stems-vocals`, `enhance-realesr-x4v3`, `cutout-slimsam-encoder`, `cutout-isnet`, `kokoro-82m-v1`, `whisper-tiny-ggml`) verified via SHA-256 and cached in OPFS (`ExcatAiModelsModal.tsx`). Zero GPL/AGPL code or `rvm-mobilenetv3` weights allowed.
 - **Studio Web Audio Chain (`voice-fx-presets.ts` + `realtime-audio.ts` + `audio-graph.ts`):** All `12` Voice FX presets use `BiquadFilterNode` + cached Room IR `ConvolverNode` + `DynamicsCompressorNode` in real-time and matching RBJ 2nd-order Biquad IIR filters (`applyStudioVoiceChainOffline`) during export.
 - **Local TTS (`local-tts.ts` + `ExcatTtsSubPanel.tsx`):** Native OS `speechSynthesis` preview (`speakWithSystemVoice`), `Kokoro-82M v1.0` OPFS detection (`isKokoroNeuralReady`), and formant-filtered offline WAV generation.
+
+---
+
+## 12. Full CapCut Free & Pro Catalog Specification (Revisi Arsitektur v2)
+
+### Timeline Anchor Commands, Easing & Canonical Schema
+- **Added Commands (`command-types.ts`):** `clipSetMeta` (`targetClipId`, `stickerMotion`), `clipTransitionRipple` (clamped Ripple Overlap with `clampTransitionDuration` / `applyClipTransitionRipple` & automatic equal-power audio crossfade).
+- **Section 5.2 Keyframe Curves (`keyframes.ts`):** `ease-in-out-sine`, `ease-in-out-expo`, `ease-in-out-quad`, `ease-out-quart`, `ease-in-out-back`.
+- **Canonical Section 6 Serializer (`effect-schema-json.ts`):** `toCanonicalEffectSchemaJson` emits `{ effect_id, tier, track_type, supports_keyframe, behavior, parameters }`.
+
+### Extended VFX & Body Effects (`effects/vfx/` — 232 Total Effects)
+- **Opening, Close & Lens:** `vfx:halo-blur`, `vfx:diamond-zoom`, `vfx:oblique-blur`, `vfx:smart-sharpen`, `vfx:anamorphic-flare`, `vfx:rack-focus`, `vfx:edge-glow`, `vfx:ai-dof`
+- **Retro, Glitch & Distortion:** `vfx:1998`, `vfx:retro-dv`, `vfx:super-8`, `vfx:16mm-film`, `vfx:film-burn`, `vfx:dust-scratches`, `vfx:data-mosh`, `vfx:pixel-sort`, `vfx:screen-tear`, `vfx:hologram-scan`, `vfx:turbulent-displace`, `vfx:liquid-warp`, `vfx:glass-ripple`
+- **Light, Motion, Texture, Split & Relight:** `vfx:sunbeam`, `vfx:aura-glow`, `vfx:camera-shake-pro`, `vfx:rebound-swing`, `vfx:party-strobe`, `vfx:comic`, `vfx:manga`, `vfx:oil-painting`, `vfx:frosted-glass`, `vfx:6-screen`, `vfx:9-screen`, `vfx:rec-frame`, `vfx:polaroid`, `vfx:cinema-bars`, `vfx:facial-relight` (`computeRotationAwareAutoZoom` aspect & rotation aware auto-zoom)
+- **Nature & Atmospheric Particles (`particle-renderer.ts`):** `vfx:snow`, `vfx:rain`, `vfx:lightning`, `vfx:fog`, `vfx:fire-sparks`, `vfx:cherry-petals`, `vfx:fireflies`
+- **AI Body Effects (`body-catalog.ts` + `body-fx-renderer.ts` + `TemporalEffectStateStore` seek-reset & pre-roll):** `body:electric-aura`, `body:fire-aura`, `body:glowing-lines`, `body:neon-outline`, `body:rainbow-outline`, `body:white-stroke`, `body:echo-clone`, `body:ghost-trail`, `body:shadow-clone`, `body:dynamic-neon-trail`, `body:censored-mosaic`, `body:pixel-face`, `body:auto-track-mosaic`, `body:dynamic-glitch-mask`, `body:hologram`, `body:xray`, `body:matrix-code`
+
+### Extended Transitions (`effects/transitions/`)
+- **Camera & Optical:** `transition:pull-in`, `transition:pull-out`, `transition:hyperzoom`, `transition:crash-zoom`, `transition:dolly-zoom`, `transition:exposure-flash`, `transition:anamorphic-streak`
+- **Overlay, Glitch, 3D & Mask:** `transition:paper-tear`, `transition:ink-blot`, `transition:glass-shatter`, `transition:smoke-wipe`, `transition:pixel-melt`, `transition:tv-shutoff`, `transition:liquid-warp`, `transition:3d-cube`, `transition:3d-flip`, `transition:page-curl`, `transition:elastic-bounce`, `transition:clock-wipe`, `transition:heart-mask`, `transition:star-mask`
+
+### Extended CC0 SFX Pro (65 Total) & 39 Voice/AI Presets
+- **Added 22 CC0-1.0 SFX (`sfx-catalog-pro.json`):** `sfx_pro_whip_air`, `sfx_action_punch`, `sfx_action_slap`, `sfx_action_gunshot`, `sfx_action_flashbang`, `sfx_horror_creak`, `sfx_horror_jumpscare`, `sfx_horror_drone`, `sfx_foley_crunch`, `sfx_foley_crisp_tear`, `sfx_foley_doorbell`, `sfx_foley_typing`, `sfx_ambience_rain_hd`, `sfx_ambience_wind_real`, `sfx_ambience_crickets`, `sfx_animal_crow`, `sfx_animal_boar`, `sfx_musical_fanfare`, `sfx_comedy_boing_pro`, `sfx_comedy_wow`, `sfx_traffic_siren`, `sfx_traffic_engine`
+- **39 Extended Voice & Studio Mastering Presets (`voice-fx-presets-pro.ts`):** `mic_hog`, `high`, `low`, `tremble`, `distorted`, `elf`, `trickster`, `giant`, `monster`, `bestie`, `jessie`, `santa`, `squirrel`, `deep_narrator`, `anime_voice`, `energetic_host`, `documentary`, `auto_tune`, `electronic`, `harmony`, `chorus`, `reverb`, `hall`, `room`, `rnb`, `hiphop`, `folk`, `jazz`, `edm`, `pop`, `trap`, `lofi_vocal`, `synthwave`, `rock`, `enhance_voice`, `reduce_noise_pro`, `studio_reverb`, `podcast_warmth`, `auto_loudness` (`measureIntegratedLufs`, `computeAudioSpectrumBins`)
+
+### 23 Extended Stickers & Proxy Object Tracking (`text/stickers/` + `object-tracker.ts`)
+- **CTA, Word Art, UI, Mood, Aesthetic & Censor (`BUILTIN_STICKER_SHAPES_ALL`):** `stk:subscribe`, `stk:like-bell`, `stk:countdown-321`, `stk:loading-bar`, `stk:word-new`, `stk:word-sale`, `stk:word-hot`, `stk:word-omg`, `stk:word-breaking`, `stk:rec-dot`, `stk:battery`, `stk:focus-frame`, `stk:audio-spectrum`, `stk:hand-arrow`, `stk:neon-arrow`, `stk:checkmark`, `stk:polaroid-frame`, `stk:torn-paper`, `stk:washi-tape`, `stk:confetti`, `stk:blur-box`, `stk:pixel-bar`, `stk:censor-bar`
+- **Proxy Tracker (`trackObjectAcrossProxyFrames`):** Block-SAD planar proxy motion tracker outputting normalized keyframe coordinates.

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import { findProVoiceProfile } from './voice-fx-presets-pro';
+
 export type VoiceEffectKind =
   | 'none' | 'chipmunk' | 'deep' | 'robot' | 'telephone' | 'echo'
   | 'broadcast' | 'radio' | 'lofi' | 'megaphone' | 'cathedral' | 'vinyl';
@@ -31,22 +33,31 @@ export interface VoiceAudioProfile {
   readonly ringModHz?: number;
   readonly drive?: number;
   readonly compressor?: boolean;
+  readonly pitchSemitones?: number;
+  readonly formantShiftPct?: number;
+  readonly noiseLevelPct?: number;
+  readonly targetLufs?: number;
 }
 
 export const VOICE_AUDIO_PROFILES: Readonly<Record<VoiceEffectKind, VoiceAudioProfile>> = {
   none: {},
-  chipmunk: { highpassHz: 110, compressor: true },
-  deep: { lowpassHz: 4200, peakHz: 140, peakGainDb: 3.5, peakQ: 1.0, compressor: true },
+  chipmunk: { highpassHz: 110, pitchSemitones: 5, formantShiftPct: 30, compressor: true },
+  deep: { lowpassHz: 4200, pitchSemitones: -5, formantShiftPct: -28, peakHz: 140, peakGainDb: 3.5, peakQ: 1.0, compressor: true },
   robot: { highpassHz: 180, lowpassHz: 3800, ringModHz: 48, drive: 1.8 },
-  telephone: { highpassHz: 420, lowpassHz: 2800, peakHz: 1200, peakGainDb: 5.5, peakQ: 1.6, drive: 1.4 },
-  echo: { highpassHz: 90, delaySec: 0.14, delayMix: 0.32, reverbSec: 1.1, reverbMix: 0.28 },
-  broadcast: { highpassHz: 75, lowpassHz: 12000, peakHz: 190, peakGainDb: 3.4, peakQ: 0.9, compressor: true },
-  radio: { highpassHz: 340, lowpassHz: 3000, peakHz: 1350, peakGainDb: 4.5, peakQ: 1.5, drive: 1.5 },
-  lofi: { highpassHz: 220, lowpassHz: 2100, peakHz: 780, peakGainDb: 2.5, peakQ: 1.1, drive: 1.25 },
+  telephone: { highpassHz: 400, lowpassHz: 3200, peakHz: 1200, peakGainDb: 5.5, peakQ: 1.6, drive: 1.4, noiseLevelPct: 8 },
+  echo: { highpassHz: 90, delaySec: 0.14, delayMix: 0.32, reverbSec: 1.4, reverbMix: 0.3 },
+  broadcast: { highpassHz: 75, lowpassHz: 12000, peakHz: 190, peakGainDb: 3.4, peakQ: 0.9, compressor: true, targetLufs: -14 },
+  radio: { highpassHz: 340, lowpassHz: 3000, peakHz: 1350, peakGainDb: 4.5, peakQ: 1.5, drive: 1.5, noiseLevelPct: 12 },
+  lofi: { highpassHz: 220, lowpassHz: 2100, peakHz: 780, peakGainDb: 2.5, peakQ: 1.1, drive: 1.25, noiseLevelPct: 6 },
   megaphone: { highpassHz: 520, lowpassHz: 3400, peakHz: 1650, peakGainDb: 6.5, peakQ: 1.4, drive: 2.2, compressor: true },
-  cathedral: { highpassHz: 75, delaySec: 0.24, delayMix: 0.42, reverbSec: 2.2, reverbMix: 0.48 },
-  vinyl: { highpassHz: 260, lowpassHz: 2600, peakHz: 860, peakGainDb: 2.2, peakQ: 1.2, drive: 1.3 },
+  cathedral: { highpassHz: 75, delaySec: 0.24, delayMix: 0.42, reverbSec: 2.4, reverbMix: 0.48 },
+  vinyl: { highpassHz: 260, lowpassHz: 2600, peakHz: 860, peakGainDb: 2.2, peakQ: 1.2, drive: 1.3, noiseLevelPct: 10 },
 };
+
+export function resolveVoiceProfile(mode: string): VoiceAudioProfile {
+  if (mode in VOICE_AUDIO_PROFILES) return VOICE_AUDIO_PROFILES[mode as VoiceEffectKind];
+  return findProVoiceProfile(mode)?.profile ?? VOICE_AUDIO_PROFILES.none;
+}
 
 export function parseVoiceEffectKind(raw: string): VoiceEffectKind {
   const valid: readonly VoiceEffectKind[] = [
@@ -80,23 +91,55 @@ function applyBiquadIir(buf: Float32Array, sampleRate: number, kind: 'hp' | 'lp'
   }
 }
 
-export function applyStudioVoiceChainOffline(input: Float32Array, sampleRate: number, mode: VoiceEffectKind, cleanup80Hz: boolean): Float32Array {
-  const buf = new Float32Array(input);
-  const prof = VOICE_AUDIO_PROFILES[mode] ?? VOICE_AUDIO_PROFILES.none;
+/** Applies RBJ EQ + 3-band Formant Bank + Delay/Reverb tail (non-clipped) for live/offline parity. */
+export function applyStudioVoiceChainOffline(
+  input: Float32Array,
+  sampleRate: number,
+  mode: string,
+  cleanup80Hz: boolean,
+  paramOverrides?: Partial<VoiceAudioProfile>
+): Float32Array {
+  const base = resolveVoiceProfile(mode);
+  const prof: VoiceAudioProfile = paramOverrides ? { ...base, ...paramOverrides } : base;
+  const tailSamples = prof.reverbSec && prof.reverbMix ? Math.round(Math.min(4, prof.reverbSec * 0.5) * sampleRate) : 0;
+  const buf = new Float32Array(input.length + tailSamples);
+  buf.set(input, 0);
+
   const hpHz = Math.max(cleanup80Hz ? 80 : 0, prof.highpassHz ?? 0);
   if (hpHz > 0) applyBiquadIir(buf, sampleRate, 'hp', hpHz, 0.707);
   if (prof.lowpassHz) applyBiquadIir(buf, sampleRate, 'lp', prof.lowpassHz, 0.707);
   if (prof.peakHz && prof.peakGainDb) applyBiquadIir(buf, sampleRate, 'peak', prof.peakHz, prof.peakQ ?? 1.0, prof.peakGainDb);
+  if (prof.formantShiftPct && Math.abs(prof.formantShiftPct) > 2) {
+    const mul = Math.pow(2, prof.formantShiftPct / 200);
+    for (const fBase of [650, 1550, 2600]) applyBiquadIir(buf, sampleRate, 'peak', fBase * mul, 2.2, prof.formantShiftPct > 0 ? 3.0 : -2.5);
+  }
   if (prof.delaySec && prof.delayMix) {
-    const d1Len = Math.max(1, Math.round(prof.delaySec * sampleRate));
-    const d2Len = Math.max(1, Math.round(d1Len * 1.47));
+    const d1 = Math.max(1, Math.round(prof.delaySec * sampleRate));
+    const d2 = Math.max(1, Math.round(d1 * 1.47));
     const copy = new Float32Array(buf);
     for (let i = 0; i < buf.length; i += 1) {
-      buf[i] += ((i >= d1Len ? copy[i - d1Len] * 0.65 : 0) + (i >= d2Len ? copy[i - d2Len] * 0.35 : 0)) * prof.delayMix;
+      buf[i] += ((i >= d1 ? copy[i - d1] * 0.65 : 0) + (i >= d2 ? copy[i - d2] * 0.35 : 0)) * prof.delayMix;
     }
   }
+  if (prof.reverbSec && prof.reverbMix) {
+    const revTaps = [0.037, 0.071, 0.131, 0.217, 0.313];
+    const fb = Math.min(0.72, 0.45 + prof.reverbSec * 0.08);
+    const wetScale = (prof.reverbMix * 0.5) / revTaps.length;
+    const rev = new Float32Array(buf.length);
+    for (const tapSec of revTaps) {
+      const d = Math.max(1, Math.round(tapSec * sampleRate));
+      const comb = new Float32Array(buf.length);
+      for (let i = 0; i < buf.length; i += 1) {
+        comb[i] = buf[i] * 0.5 + (i >= d ? comb[i - d] * fb : 0);
+        rev[i] += comb[i];
+      }
+    }
+    for (let i = 0; i < buf.length; i += 1) buf[i] += rev[i] * wetScale;
+  }
+  const noiseGain = (prof.noiseLevelPct ?? 0) * 0.0004;
   for (let i = 0; i < buf.length; i += 1) {
     let x = buf[i];
+    if (noiseGain > 0) x += ((((Math.imul(i + 7, 1664525) + 1013904223) >>> 16) & 255) / 127.5 - 1) * noiseGain;
     if (prof.ringModHz) x *= Math.sin((2 * Math.PI * prof.ringModHz * i) / sampleRate);
     if (prof.drive && prof.drive > 1) x = Math.tanh(x * prof.drive) / Math.tanh(prof.drive);
     buf[i] = prof.compressor ? Math.tanh(x * 1.2) : x;
@@ -109,6 +152,5 @@ export function processVoiceEffectSample(stretched: Float32Array, i: number, sam
   const prof = VOICE_AUDIO_PROFILES[voiceEffect];
   if (prof.ringModHz) s *= Math.sin((2 * Math.PI * prof.ringModHz * i) / sampleRate);
   if (prof.drive && prof.drive > 1) s = Math.tanh(s * prof.drive) / Math.tanh(prof.drive);
-  if (voiceEffect === 'vinyl' && i % 97 === 0) s += 0.015 * (((i * 2654435761) & 15) / 15 - 0.5);
   return s;
 }

@@ -3,11 +3,13 @@
 import { isolateVocalPcm } from '../ai/voice-isolation';
 import { ticksToSeconds } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
+import { dbToLinearGain } from './audio-loudness';
 import { timeStretchPcm } from './pitch-stretch';
 import {
   applyStudioVoiceChainOffline,
   computeAutoDuckGain,
   parseVoiceEffectKind,
+  resolveVoiceProfile,
   type SpeechTimeRange,
   type VoiceEffectKind,
 } from './voice-fx-presets';
@@ -21,6 +23,9 @@ export interface AudioClipRenderSpec {
   readonly durationSec: number;
   readonly sourceInSec: number;
   readonly volume: number;
+  readonly pan: number;
+  readonly loop: boolean;
+  readonly cachedLufsGainDb: number;
   readonly fadeInSec: number;
   readonly fadeOutSec: number;
   readonly rate: number;
@@ -28,12 +33,12 @@ export interface AudioClipRenderSpec {
   readonly autoDuck: boolean;
   readonly voiceIsolation?: { readonly vocalGain: number; readonly backgroundGain: number } | null;
   readonly voiceEffect: VoiceEffectKind;
+  readonly voiceEffectRaw: string;
 }
 
 export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): AudioClipRenderSpec[] {
   const seq = doc.sequences[sequenceId ?? doc.activeSequenceId];
   if (!seq) return [];
-
   const specs: AudioClipRenderSpec[] = [];
   for (const clip of Object.values(seq.clips)) {
     const lane = seq.lanes[clip.laneId];
@@ -44,11 +49,11 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
     const rate = clip.speed.kind === 'constant'
       ? clip.speed.rate
       : clip.speed.points.reduce((sum, p) => sum + p.rate, 0) / Math.max(1, clip.speed.points.length);
-
     const cleanupFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-cleanup');
     const isolateFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-isolate');
     const duckFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:auto-duck');
     const voiceFx = clip.effects.find((e) => e.enabled && e.effectId === 'audio:voice-fx');
+    const voiceRaw = String(voiceFx?.params.mode ?? 'none');
 
     specs.push({
       clipId: clip.id,
@@ -57,6 +62,9 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       durationSec: ticksToSeconds(clip.length),
       sourceInSec: ticksToSeconds(clip.sourceIn),
       volume: clip.volume,
+      pan: Math.max(-1, Math.min(1, clip.pan ?? 0)),
+      loop: Boolean(clip.loop),
+      cachedLufsGainDb: clip.cachedLufsGainDb ?? 0,
       fadeInSec: ticksToSeconds(clip.fadeIn),
       fadeOutSec: ticksToSeconds(clip.fadeOut),
       rate,
@@ -65,7 +73,8 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       voiceIsolation: isolateFx
         ? { vocalGain: Number(isolateFx.params.vocalGain ?? 1), backgroundGain: Number(isolateFx.params.backgroundGain ?? 0.08) }
         : null,
-      voiceEffect: parseVoiceEffectKind(String(voiceFx?.params.mode ?? 'none')),
+      voiceEffect: parseVoiceEffectKind(voiceRaw),
+      voiceEffectRaw: voiceRaw,
     });
   }
   return specs.sort((a, b) => a.startSec - b.startSec);
@@ -87,31 +96,36 @@ export function mixAudioBuffersOffline(
   for (const spec of specs) {
     const src = pcmByMediaId[spec.mediaId];
     if (!src || src.length === 0) continue;
-
     const srcStartIdx = Math.max(0, Math.floor(spec.sourceInSec * sampleRate));
     const consumedSamples = Math.max(1, Math.round(spec.durationSec * spec.rate * sampleRate));
     const slice = src.slice(srcStartIdx, Math.min(src.length, srcStartIdx + consumedSamples));
     if (slice.length === 0) continue;
 
-    const pitchMul = spec.voiceEffect === 'chipmunk' ? 1.4 : spec.voiceEffect === 'deep' ? 0.76 : 1;
-    const effRate = spec.rate * pitchMul;
+    const prof = resolveVoiceProfile(spec.voiceEffectRaw);
+    const semiMul = prof.pitchSemitones ? Math.pow(2, prof.pitchSemitones / 12) : 1;
+    const effRate = spec.rate * semiMul;
     let stretched = Math.abs(effRate - 1) > 1e-4 ? timeStretchPcm(slice, effRate, sampleRate) : slice;
     if (spec.voiceIsolation) stretched = isolateVocalPcm(stretched, sampleRate, spec.voiceIsolation);
-    stretched = applyStudioVoiceChainOffline(stretched, sampleRate, spec.voiceEffect, spec.voiceCleanup);
+    stretched = applyStudioVoiceChainOffline(stretched, sampleRate, spec.voiceEffectRaw, spec.voiceCleanup);
 
     const outStartIdx = Math.max(0, Math.floor(spec.startSec * sampleRate));
-    const outSamples = Math.min(stretched.length, Math.round(spec.durationSec * sampleRate), totalSamples - outStartIdx);
+    const drySamples = Math.round(spec.durationSec * sampleRate);
+    const outSamples = Math.min(stretched.length, totalSamples - outStartIdx);
     const fadeInSamples = Math.round(spec.fadeInSec * sampleRate);
     const fadeOutSamples = Math.round(spec.fadeOutSec * sampleRate);
+    const lufsMul = dbToLinearGain(spec.cachedLufsGainDb);
+    const panAngle = ((spec.pan + 1) * 0.25) * Math.PI;
+    const panL = Math.cos(panAngle) * 1.4142;
+    const panR = Math.sin(panAngle) * 1.4142;
 
     for (let i = 0; i < outSamples; i += 1) {
-      let gain = spec.volume;
+      let gain = spec.volume * lufsMul;
       if (fadeInSamples > 0 && i < fadeInSamples) gain *= i / fadeInSamples;
-      if (fadeOutSamples > 0 && outSamples - 1 - i < fadeOutSamples) gain *= (outSamples - 1 - i) / fadeOutSamples;
+      if (fadeOutSamples > 0 && i < drySamples && drySamples - 1 - i < fadeOutSamples) gain *= (drySamples - 1 - i) / fadeOutSamples;
       if (spec.autoDuck && speechRanges.length > 0) gain *= computeAutoDuckGain(spec.startSec + i / sampleRate, speechRanges);
       const s = stretched[i] * gain;
-      left[outStartIdx + i] += s;
-      right[outStartIdx + i] += s;
+      left[outStartIdx + i] += s * panL;
+      right[outStartIdx + i] += s * panR;
     }
   }
 
@@ -119,8 +133,7 @@ export function mixAudioBuffersOffline(
   for (let i = 0; i < totalSamples; i += 1) {
     left[i] = Math.tanh(left[i]);
     right[i] = Math.tanh(right[i]);
-    const pk = Math.max(Math.abs(left[i]), Math.abs(right[i]));
-    if (pk > peakLinear) peakLinear = pk;
+    peakLinear = Math.max(peakLinear, Math.abs(left[i]), Math.abs(right[i]));
   }
   return { left, right, peakLinear, peakDb: 20 * Math.log10(Math.max(1e-6, peakLinear)) };
 }

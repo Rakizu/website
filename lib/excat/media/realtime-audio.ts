@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 import type { ExcatDocument } from '../core/types';
+import { dbToLinearGain } from './audio-loudness';
 import { collectAudioClipSpecs, type AudioClipRenderSpec } from './audio-graph';
+import { resolveVoiceProfile } from './voice-fx-presets';
 import { buildWebAudioVoiceChain } from './web-audio-chain';
 
 export interface StereoLevels {
@@ -18,6 +20,7 @@ export class ExcatRealtimeAudioEngine {
   private activeNodes: AudioNode[] = [];
   private activeOscs: OscillatorNode[] = [];
   private activeSources: AudioBufferSourceNode[] = [];
+  private tailTimers: number[] = [];
   private wasPlaying = false;
   private lastSignature = '';
   private lastPlayheadSec = 0;
@@ -49,6 +52,7 @@ export class ExcatRealtimeAudioEngine {
   }
 
   stopAll(): void {
+    for (const tid of this.tailTimers) clearTimeout(tid);
     for (const s of this.activeSources) {
       try { s.stop(); } catch { /* ignore */ }
       try { s.disconnect(); } catch { /* ignore */ }
@@ -60,6 +64,7 @@ export class ExcatRealtimeAudioEngine {
     for (const n of this.activeNodes) {
       try { n.disconnect(); } catch { /* ignore */ }
     }
+    this.tailTimers = [];
     this.activeSources = [];
     this.activeOscs = [];
     this.activeNodes = [];
@@ -76,12 +81,14 @@ export class ExcatRealtimeAudioEngine {
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    const voiceMul = spec.voiceEffect === 'chipmunk' ? 1.4 : spec.voiceEffect === 'deep' ? 0.76 : 1;
-    src.playbackRate.value = Math.max(0.25, Math.min(4, spec.rate * shuttleAbs * voiceMul));
+    src.loop = spec.loop;
+    const prof = resolveVoiceProfile(spec.voiceEffectRaw);
+    const semiMul = prof.pitchSemitones ? Math.pow(2, prof.pitchSemitones / 12) : 1;
+    src.playbackRate.value = Math.max(0.25, Math.min(4, spec.rate * shuttleAbs * semiMul));
 
     const gainNode = ctx.createGain();
-    gainNode.gain.value = Math.max(0, Math.min(2, spec.volume));
-    const chain = buildWebAudioVoiceChain(ctx, src, spec.voiceEffect, spec.voiceCleanup, this.irCache);
+    gainNode.gain.value = Math.max(0, Math.min(3, spec.volume * dbToLinearGain(spec.cachedLufsGainDb)));
+    const chain = buildWebAudioVoiceChain(ctx, src, spec.voiceEffectRaw, spec.voiceCleanup, this.irCache, spec.pan);
     chain.tail.connect(gainNode);
     gainNode.connect(ctx.destination);
     if (this.analyserL && this.analyserR) {
@@ -89,10 +96,17 @@ export class ExcatRealtimeAudioEngine {
       gainNode.connect(this.analyserR);
     }
 
-    src.start(ctx.currentTime + whenOffset, offsetSec, Math.min(remSec, buf.duration - offsetSec));
+    const playDur = Math.min(remSec, buf.duration - offsetSec);
+    src.start(ctx.currentTime + whenOffset, offsetSec, spec.loop ? remSec : playDur);
     this.activeSources.push(src);
     this.activeOscs.push(...chain.oscs);
     this.activeNodes.push(...chain.nodes, gainNode);
+    if (chain.tailExtendSec > 0 && typeof window !== 'undefined') {
+      const cleanupDelayMs = Math.round((whenOffset + playDur + chain.tailExtendSec) * 1000);
+      this.tailTimers.push(window.setTimeout(() => {
+        for (const n of chain.nodes) { try { n.disconnect(); } catch { /* ignore */ } }
+      }, cleanupDelayMs));
+    }
   }
 
   sync(doc: ExcatDocument, playheadSec: number, playing: boolean, shuttleRate: number, pcmMap: Map<string, Float32Array>): void {

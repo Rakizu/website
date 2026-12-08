@@ -7,6 +7,7 @@ import { asLen, secondsToTicks, ticksToSeconds } from '@/lib/excat/core/ticks';
 import type { ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
+import { VOICE_FX_PRO_CATALOG } from '@/lib/excat/media/voice-fx-presets-pro';
 
 interface InspectorAudioTabProps {
   readonly clip: ClipItem;
@@ -51,6 +52,12 @@ export function InspectorAudioTab({ clip, dispatcher, locale, t, onIsolateVoice 
         <input type="range" min={0} max={4} step={0.05} value={fadeInSec} onChange={(e) => dispatcher.dispatch({ op: 'clipSetAudio', clipId: clip.id, fadeIn: asLen(secondsToTicks(Number(e.target.value))) }, { coalesceKey: `fi_${clip.id}` })} className="w-full accent-[#00D4DA]" />
 
         <div className="flex justify-between text-[11px]">
+          <span>Panning (L / R)</span>
+          <span className="font-mono text-[#00D4DA]">{Math.round((clip.pan ?? 0) * 100)}%</span>
+        </div>
+        <input type="range" min={-1} max={1} step={0.05} value={clip.pan ?? 0} onChange={(e) => dispatcher.dispatch({ op: 'clipSetAudio', clipId: clip.id, pan: Number(e.target.value) }, { coalesceKey: `pan_${clip.id}` })} className="w-full accent-[#00D4DA]" />
+
+        <div className="flex justify-between text-[11px]">
           <span>Fade Out (s)</span>
           <span className="font-mono text-[#00D4DA]">{fadeOutSec.toFixed(2)}s</span>
         </div>
@@ -67,12 +74,28 @@ export function InspectorAudioTab({ clip, dispatcher, locale, t, onIsolateVoice 
           <input type="checkbox" checked={Boolean(duckFx)} onChange={() => toggleEffect('audio:auto-duck')} className="accent-[#00D4DA]" />
         </label>
 
+        <label className="flex items-center justify-between text-[11px] font-medium cursor-pointer">
+          <span>{locale === 'en' ? 'Normalize -14 LUFS' : 'Normalisasi -14 LUFS'}</span>
+          <input type="checkbox" checked={clip.cachedLufsGainDb !== undefined && clip.cachedLufsGainDb !== null} onChange={(e) => dispatcher.dispatch({ op: 'clipSetAudio', clipId: clip.id, cachedLufsGainDb: e.target.checked ? -2.0 : null })} className="accent-[#00D4DA]" />
+        </label>
+        <label className="flex items-center justify-between text-[11px] font-medium cursor-pointer">
+          <span>{locale === 'en' ? 'Loop SFX / Ambience' : 'Ulang Otomatis (Loop)'}</span>
+          <input type="checkbox" checked={Boolean(clip.loop)} onChange={(e) => dispatcher.dispatch({ op: 'clipSetAudio', clipId: clip.id, loop: e.target.checked })} className="accent-[#00D4DA]" />
+        </label>
+
         <label className="block space-y-1 text-[11px]">
-          <span className="text-[#A1A1AA]">{locale === 'en' ? 'Voice Changer' : 'Pengubah Suara'}</span>
+          <span className="text-[#A1A1AA]">{locale === 'en' ? 'Voice Changer (Free & Pro)' : 'Pengubah Suara (Reguler & Pro)'}</span>
           <select value={voiceMode} onChange={(e) => setVoiceMode(e.target.value)} className="w-full h-7 px-2 rounded border border-white/12 bg-[#0E0E11] text-white cursor-pointer">
-            {VOICE_CHANGER_PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>{locale === 'en' ? p.labelEn : p.labelId}</option>
-            ))}
+            <optgroup label={locale === 'en' ? 'Core Voices' : 'Suara Inti'}>
+              {VOICE_CHANGER_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>{locale === 'en' ? p.labelEn : p.labelId}</option>
+              ))}
+            </optgroup>
+            <optgroup label={locale === 'en' ? 'Character, Song & Studio Pro' : 'Karakter, Lagu & Studio Pro'}>
+              {VOICE_FX_PRO_CATALOG.map((p) => (
+                <option key={p.id} value={p.id}>{locale === 'en' ? p.labelEn : p.labelId}</option>
+              ))}
+            </optgroup>
           </select>
         </label>
 

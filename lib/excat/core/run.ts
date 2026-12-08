@@ -3,6 +3,7 @@
 import type { ExcatDocument } from './types';
 import type { ExcatCommand } from './command-types';
 import { RefusedError } from './command-utils';
+import { applyClipTransitionRipple } from './transition-clamp';
 import {
   handleClipAdd,
   handleClipMove,
@@ -16,6 +17,7 @@ import {
 import {
   handleClipSetAudio,
   handleClipSetCrop,
+  handleClipSetMeta,
   handleClipSetSpeed,
   handleClipSetTransform,
   handleEffectAdd,
@@ -72,6 +74,9 @@ const HANDLERS: Record<ExcatCommand['op'], AnyHandler> = {
   clipSetCrop: handleClipSetCrop as AnyHandler,
   clipSetSpeed: handleClipSetSpeed as AnyHandler,
   clipSetAudio: handleClipSetAudio as AnyHandler,
+  clipSetMeta: handleClipSetMeta as AnyHandler,
+  clipTransitionRipple: ((doc: ExcatDocument, cmd: Extract<ExcatCommand, { op: 'clipTransitionRipple' }>) =>
+    applyClipTransitionRipple(doc, cmd)) as AnyHandler,
   keyframeSet: handleKeyframeSet as AnyHandler,
   keyframeClear: handleKeyframeClear as AnyHandler,
   effectAdd: handleEffectAdd as AnyHandler,

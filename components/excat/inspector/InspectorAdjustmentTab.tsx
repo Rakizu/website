@@ -57,7 +57,7 @@ export function InspectorAdjustmentTab({ clip, dispatcher, clipProgress, locale,
 
       <input ref={cubeInputRef} type="file" accept=".cube" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleCubeUpload(f); e.target.value = ''; }} />
 
-      <InspectorEffectParams clip={clip} dispatcher={dispatcher} clipProgress={clipProgress} t={t} filterCategory={['color', 'lut', 'stylize']} />
+      <InspectorEffectParams clip={clip} dispatcher={dispatcher} clipProgress={clipProgress} t={t} filterCategory={['color', 'lut', 'stylize', 'body', 'particle']} />
     </div>
   );
 }

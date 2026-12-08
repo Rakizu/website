@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT
 
-import { VOICE_AUDIO_PROFILES, type VoiceEffectKind } from './voice-fx-presets';
+import { resolveVoiceProfile, type VoiceAudioProfile } from './voice-fx-presets';
 
 export interface ChainHandle {
   readonly tail: AudioNode;
   readonly nodes: readonly AudioNode[];
   readonly oscs: readonly OscillatorNode[];
+  readonly tailExtendSec: number;
 }
 
 function getRoomImpulse(ctx: AudioContext, cache: Map<string, AudioBuffer>, decaySec: number): AudioBuffer {
   const key = decaySec.toFixed(2);
   const hit = cache.get(key);
   if (hit) return hit;
-  const len = Math.max(512, Math.round(ctx.sampleRate * decaySec));
+  const len = Math.max(512, Math.round(ctx.sampleRate * Math.min(8, decaySec)));
   const ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch += 1) {
     const data = ir.getChannelData(ch);
@@ -29,11 +30,14 @@ function getRoomImpulse(ctx: AudioContext, cache: Map<string, AudioBuffer>, deca
 export function buildWebAudioVoiceChain(
   ctx: AudioContext,
   src: AudioNode,
-  mode: VoiceEffectKind,
+  mode: string,
   cleanup: boolean,
   irCache: Map<string, AudioBuffer>,
+  pan = 0,
+  overrides?: Partial<VoiceAudioProfile>
 ): ChainHandle {
-  const prof = VOICE_AUDIO_PROFILES[mode];
+  const base = resolveVoiceProfile(mode);
+  const prof: VoiceAudioProfile = overrides ? { ...base, ...overrides } : base;
   const nodes: AudioNode[] = [];
   const oscs: OscillatorNode[] = [];
   let head: AudioNode = src;
@@ -53,6 +57,10 @@ export function buildWebAudioVoiceChain(
   if (hpHz > 0) pushBiquad('highpass', hpHz, 0.707);
   if (prof.lowpassHz) pushBiquad('lowpass', prof.lowpassHz, 0.707);
   if (prof.peakHz && prof.peakGainDb) pushBiquad('peaking', prof.peakHz, prof.peakQ ?? 1.0, prof.peakGainDb);
+  if (prof.formantShiftPct && Math.abs(prof.formantShiftPct) > 2) {
+    const mul = Math.pow(2, prof.formantShiftPct / 200);
+    for (const fBase of [650, 1550, 2600]) pushBiquad('peaking', fBase * mul, 2.2, prof.formantShiftPct > 0 ? 3.0 : -2.5);
+  }
 
   if (prof.ringModHz) {
     const ringGain = ctx.createGain();
@@ -67,6 +75,7 @@ export function buildWebAudioVoiceChain(
     head = ringGain;
   }
 
+  let tailExtendSec = 0;
   if (prof.reverbSec && prof.reverbMix && typeof ctx.createConvolver === 'function') {
     const bus = ctx.createGain();
     const wet = ctx.createGain();
@@ -79,6 +88,7 @@ export function buildWebAudioVoiceChain(
     wet.connect(bus);
     nodes.push(conv, wet, bus);
     head = bus;
+    tailExtendSec = Math.min(4, prof.reverbSec * 0.5);
   }
 
   if (prof.compressor && typeof ctx.createDynamicsCompressor === 'function') {
@@ -89,5 +99,13 @@ export function buildWebAudioVoiceChain(
     nodes.push(comp);
     head = comp;
   }
-  return { tail: head, nodes, oscs };
+
+  if (Math.abs(pan) > 0.01 && typeof ctx.createStereoPanner === 'function') {
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    head.connect(panner);
+    nodes.push(panner);
+    head = panner;
+  }
+  return { tail: head, nodes, oscs, tailExtendSec };
 }

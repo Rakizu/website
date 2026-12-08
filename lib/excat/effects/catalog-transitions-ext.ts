@@ -91,7 +91,35 @@ export function evalExtendedTransition(fx: ResolvedEffect, tProgress: number): P
     case 'transition:glitch-cut':
     case 'transition:mosaic':
     case 'transition:shake-cut':
-      return { dx: Math.sin(inv * 26) * 0.045 * inv, opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.8) };
+    case 'transition:pixel-melt':
+    case 'transition:tv-shutoff':
+      return { dx: Math.sin(inv * 26) * 0.045 * inv, scaleMul: fx.effectId === 'transition:tv-shutoff' ? Math.max(0.05, smooth) : 1, opacityMul: edge === 'out' ? 1 : Math.min(1, tProgress * 1.8) };
+    case 'transition:pull-in':
+    case 'transition:hyperzoom':
+    case 'transition:crash-zoom':
+    case 'transition:dolly-zoom': {
+      const zf = Number(fx.params.zoom_factor ?? 2.2);
+      return { scaleMul: 1 + invSmooth * (zf - 1) * 0.45, opacityMul: edge === 'out' ? 1 : smooth };
+    }
+    case 'transition:pull-out':
+    case 'transition:liquid-warp':
+    case 'transition:elastic-bounce':
+      return { scaleMul: 0.72 + 0.28 * smooth, opacityMul: edge === 'out' ? 1 : smooth };
+    case 'transition:exposure-flash':
+    case 'transition:anamorphic-streak':
+      return { dipColor: '#FFFFFF', dipAmount: inv * Math.min(1, Number(fx.params.exposure_peak ?? 85) / 100) };
+    case 'transition:paper-tear':
+    case 'transition:ink-blot':
+    case 'transition:glass-shatter':
+    case 'transition:smoke-wipe':
+    case 'transition:clock-wipe':
+    case 'transition:heart-mask':
+    case 'transition:star-mask':
+      return edge === 'out' ? {} : { wipeLeft: invSmooth };
+    case 'transition:3d-cube':
+    case 'transition:3d-flip':
+    case 'transition:page-curl':
+      return { rotationDelta: invSmooth * (edge === 'out' ? -25 : 25), scaleMul: 0.65 + 0.35 * smooth, opacityMul: edge === 'out' ? 1 : smooth };
     default:
       return null;
   }

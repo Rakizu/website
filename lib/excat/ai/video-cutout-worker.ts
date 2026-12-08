@@ -47,8 +47,8 @@ export async function runVideoCutoutScan(params: {
   const durSec = Math.max(0.2, ticksToSeconds(clip.length));
   const startSec = ticksToSeconds(clip.sourceIn);
   const totalSamples = Math.max(1, Math.min(300, Math.ceil(durSec * MASK_SAMPLES_PER_SECOND)));
-  const maskW = 160;
-  const maskH = 90;
+  const maskW = 288;
+  const maskH = 162;
 
   let canvas: HTMLCanvasElement | OffscreenCanvas | null = null;
   if (typeof OffscreenCanvas !== 'undefined') canvas = new OffscreenCanvas(maskW, maskH);
@@ -61,6 +61,7 @@ export async function runVideoCutoutScan(params: {
   if (!ctx) return 0;
 
   let saved = 0;
+  let prevAlpha: Float32Array | null = null;
   for (let s = 0; s < totalSamples; s += 1) {
     const t = startSec + s / MASK_SAMPLES_PER_SECOND;
     const img = await framePool.getFrame(asset.id, t, 'proxy');
@@ -68,8 +69,17 @@ export async function runVideoCutoutScan(params: {
       ctx.clearRect(0, 0, maskW, maskH);
       ctx.drawImage(img, 0, 0, maskW, maskH);
       const data = ctx.getImageData(0, 0, maskW, maskH).data;
-      const mask = computeBorderSaliencyMask(data, maskW, maskH);
-      await store.saveMask(projectId, asset.fingerprint, t, mask);
+      const rawMask = computeBorderSaliencyMask(data, maskW, maskH);
+      const ema = new Uint8Array(rawMask.alpha.length);
+      if (!prevAlpha || prevAlpha.length !== rawMask.alpha.length) {
+        prevAlpha = Float32Array.from(rawMask.alpha);
+      } else {
+        for (let i = 0; i < rawMask.alpha.length; i += 1) {
+          prevAlpha[i] = 0.7 * rawMask.alpha[i] + 0.3 * prevAlpha[i];
+        }
+      }
+      for (let i = 0; i < ema.length; i += 1) ema[i] = Math.round(prevAlpha[i]);
+      await store.saveMask(projectId, asset.fingerprint, t, { width: maskW, height: maskH, alpha: ema });
       saved += 1;
     }
     onProgress?.(Math.min(100, Math.round(((s + 1) / totalSamples) * 100)));

@@ -21,10 +21,11 @@ interface ExcatEffectCardGridProps {
 const FILTER_GROUPS: readonly ('All' | FilterGroupName)[] = ['All', 'Everyday', 'Portrait', 'Cinematic', 'Film', 'Scenery', 'Vibe'];
 
 function previewTone(desc: EffectDescriptor): string {
-  if (desc.category === 'transition') return 'from-[#1B45B4] to-[#00D4DA]';
-  if (desc.category === 'animation') return 'from-[#6D28D9] to-[#EC4899]';
-  if (desc.category === 'color' || desc.category === 'lut') return 'from-[#C79A45] to-[#0B1E4D]';
-  return 'from-[#0F172A] to-[#00D4DA]/60';
+  if (desc.category === 'transition') return 'bg-[#19202B]';
+  if (desc.category === 'animation') return 'bg-[#1E1C28]';
+  if (desc.category === 'color' || desc.category === 'lut') return 'bg-[#211E18]';
+  if (desc.category === 'body') return 'bg-[#152224]';
+  return 'bg-[#18191F]';
 }
 
 export function ExcatEffectCardGrid({
@@ -38,11 +39,14 @@ export function ExcatEffectCardGrid({
 }: ExcatEffectCardGridProps) {
   const [query, setQuery] = useState('');
   const [filterGroup, setFilterGroup] = useState<'All' | FilterGroupName>('All');
+  const [tierFilter, setTierFilter] = useState<'all' | 'free' | 'pro'>('all');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const showFilterGroups = descriptors.some((d) => FILTER_GROUP_MAP.has(d.id));
   const q = query.trim().toLowerCase();
 
   const filtered = descriptors.filter((d) => {
+    const t = d.tier ?? 'free';
+    if (tierFilter !== 'all' && t !== tierFilter) return false;
     if (showFilterGroups && filterGroup !== 'All' && FILTER_GROUP_MAP.get(d.id) !== filterGroup) return false;
     if (!q) return true;
     return d.name.toLowerCase().includes(q) || d.description.toLowerCase().includes(q);
@@ -50,15 +54,22 @@ export function ExcatEffectCardGrid({
 
   return (
     <div className="space-y-2">
-      <div className="relative">
-        <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-2 top-2" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={locale === 'en' ? `Search (${descriptors.length})...` : `Cari efek (${descriptors.length})...`}
-          className="w-full h-7 pl-7 pr-2 rounded border border-white/12 bg-[#0E0E11] text-[11px] text-white placeholder:text-[#71717A]"
-        />
+      <div className="flex gap-1">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-2 top-2" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={locale === 'en' ? `Search (${descriptors.length})...` : `Cari efek (${descriptors.length})...`}
+            className="w-full h-7 pl-7 pr-2 rounded border border-white/12 bg-[#0E0E11] text-[11px] text-white placeholder:text-[#71717A]"
+          />
+        </div>
+        {(['all', 'free', 'pro'] as const).map((tier) => (
+          <button key={tier} type="button" onClick={() => setTierFilter(tier)} className={`px-1.5 h-7 rounded text-[9px] font-bold uppercase cursor-pointer ${tierFilter === tier ? 'bg-[#00D4DA]/20 text-[#00D4DA] border border-[#00D4DA]/40' : 'bg-[#202026] text-[#A1A1AA] border border-white/10'}`}>
+            {tier}
+          </button>
+        ))}
       </div>
 
       {showFilterGroups && (
@@ -85,8 +96,9 @@ export function ExcatEffectCardGrid({
               onMouseLeave={() => setHoveredId((prev) => (prev === desc.id ? null : prev))}
               className="group relative p-1.5 rounded-lg border border-white/10 bg-[#202026] hover:border-[#00D4DA]/50 space-y-1 transition-colors"
             >
-              <div className={`relative h-12 rounded bg-gradient-to-br ${previewTone(desc)} overflow-hidden flex items-center justify-center text-[9px] font-mono text-white/85 uppercase tracking-wider`}>
+              <div className={`relative h-12 rounded ${previewTone(desc)} border border-white/8 overflow-hidden flex items-center justify-center text-[9px] font-mono text-white/80 uppercase tracking-wider`}>
                 <span>{desc.category}</span>
+                {desc.tier === 'pro' && <span className="absolute top-1 right-1 px-1 rounded bg-[#C79A45]/90 text-[#09090B] text-[8px] font-bold">PRO</span>}
                 <ExcatEffectHoverCanvas descriptor={desc} active={isHover} />
               </div>
               <div className="font-semibold text-[11px] text-white truncate pr-10">{desc.name}</div>

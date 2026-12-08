@@ -7,7 +7,9 @@ export type EffectCategory =
   | 'transition'
   | 'animation'
   | 'mask'
-  | 'lut';
+  | 'lut'
+  | 'body'
+  | 'particle';
 
 export type EffectParamSpec =
   | {
@@ -18,23 +20,36 @@ export type EffectParamSpec =
       readonly max: number;
       readonly step: number;
       readonly defaultValue: number;
+      readonly unit?: string;
     }
-  | { readonly kind: 'toggle'; readonly key: string; readonly label: string; readonly defaultValue: boolean }
-  | { readonly kind: 'color'; readonly key: string; readonly label: string; readonly defaultValue: string }
+  | { readonly kind: 'toggle'; readonly key: string; readonly label: string; readonly defaultValue: boolean; readonly unit?: string }
+  | { readonly kind: 'color'; readonly key: string; readonly label: string; readonly defaultValue: string; readonly unit?: string }
   | {
       readonly kind: 'select';
       readonly key: string;
       readonly label: string;
       readonly options: readonly { readonly value: string; readonly label: string }[];
       readonly defaultValue: string;
+      readonly unit?: string;
     }
-  | { readonly kind: 'text'; readonly key: string; readonly label: string; readonly defaultValue: string };
+  | { readonly kind: 'text'; readonly key: string; readonly label: string; readonly defaultValue: string; readonly unit?: string };
+
+export interface EffectBehaviorMeta {
+  readonly mode: string;
+  readonly easing?: string;
+  readonly autoCropCompensation?: boolean;
+  readonly temporalHistoryFrames?: number;
+}
 
 export interface EffectDescriptor {
   readonly id: string;
   readonly name: string;
   readonly category: EffectCategory;
   readonly description: string;
+  readonly tier?: 'free' | 'pro';
+  readonly trackType?: 'video_effect' | 'body_effect' | 'sticker' | 'transition' | 'audio_fx';
+  readonly supportsKeyframe?: boolean;
+  readonly behavior?: EffectBehaviorMeta;
   readonly params: readonly EffectParamSpec[];
 }
 

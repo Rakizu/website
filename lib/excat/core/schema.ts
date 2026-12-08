@@ -22,9 +22,21 @@ const mediaSchema = z.object({
 });
 
 const easeSchema = z.union([
-  z.enum(['hold', 'linear', 'ease-in', 'ease-out', 'ease-in-out']),
+  z.enum([
+    'hold', 'linear', 'ease-in', 'ease-out', 'ease-in-out',
+    'ease-in-out-sine', 'ease-in-out-expo', 'ease-in-out-quad', 'ease-out-quart', 'ease-in-out-back',
+  ]),
   z.object({ bezier: z.tuple([z.number(), z.number(), z.number(), z.number()]) }),
 ]);
+
+const stickerMotionSchema = z.object({
+  animInSec: z.number().nonnegative(),
+  animOutSec: z.number().nonnegative(),
+  loopSpeed: z.number().positive(),
+  trackTargetId: z.string().nullable(),
+  followScale: z.boolean(),
+  followRotation: z.boolean(),
+});
 
 const speedSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('constant'), rate: z.number().positive() }),
@@ -75,14 +87,14 @@ const clipSchema = z.object({
   crop: z.object({ left: z.number(), top: z.number(), right: z.number(), bottom: z.number() }),
   blend: z.enum(['normal', 'screen', 'multiply', 'overlay', 'add', 'soft-light']),
   volume: z.number().nonnegative(),
+  pan: z.number().min(-1).max(1).optional(),
+  loop: z.boolean().optional(),
+  cachedLufsGainDb: z.number().nullable().optional(),
+  targetClipId: z.string().nullable().optional(),
+  stickerMotion: stickerMotionSchema.optional(),
   fadeIn: lenSchema,
   fadeOut: lenSchema,
-  effects: z.array(z.object({
-    id: z.string().min(1),
-    effectId: z.string().min(1),
-    enabled: z.boolean(),
-    params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])),
-  })),
+  effects: z.array(z.object({ id: z.string().min(1), effectId: z.string().min(1), enabled: z.boolean(), params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])) })),
   keyframes: z.record(z.string(), z.array(z.object({ at: z.number(), value: z.number(), ease: easeSchema }))),
   title: titleSchema.nullable(),
   linkGroup: z.string().nullable(),
@@ -100,21 +112,11 @@ const laneSchema = z.object({
 const sequenceSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
-  frame: z.object({
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
-    rate: rateSchema,
-    background: z.string(),
-  }),
+  frame: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), rate: rateSchema, background: z.string() }),
   laneOrder: z.array(z.string().min(1)),
   lanes: z.record(z.string(), laneSchema),
   clips: z.record(z.string(), clipSchema),
-  markers: z.array(z.object({
-    id: z.string().min(1),
-    at: tickSchema,
-    label: z.string(),
-    kind: z.enum(['note', 'beat']),
-  })),
+  markers: z.array(z.object({ id: z.string().min(1), at: tickSchema, label: z.string(), kind: z.enum(['note', 'beat']) })),
   magnetic: z.boolean(),
   linkedAudio: z.boolean(),
 });
@@ -128,14 +130,7 @@ const docSchema = z.object({
   media: z.record(z.string(), mediaSchema),
 });
 
-const KNOWN_TOP_KEYS = new Set([
-  'schemaVersion',
-  'nextId',
-  'activeSequenceId',
-  'sequenceOrder',
-  'sequences',
-  'media',
-]);
+const KNOWN_TOP_KEYS = new Set(['schemaVersion', 'nextId', 'activeSequenceId', 'sequenceOrder', 'sequences', 'media']);
 
 export function parseExcatProjectJson(
   text: string

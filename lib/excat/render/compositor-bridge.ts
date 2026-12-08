@@ -8,6 +8,8 @@ import {
 } from './canvas2d-compositor';
 import type { FramePlan } from './frame-planner';
 import { buildGpuLayerUniforms } from './gpu-layer-params';
+import { renderBodyEffectsOverlay, type RenderLayerExtras } from './layer-fx-overlay';
+import { renderNatureParticlesCanvas2D } from './particle-renderer';
 import { ExcatWebGpuCompositor } from './webgpu-compositor';
 
 export type CompositorBackendKind = 'webgpu' | 'canvas2d';
@@ -34,10 +36,11 @@ export class ExcatCompositorBridge {
   render(
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     plan: FramePlan,
-    resolveSource: SourceFrameResolver
+    resolveSource: SourceFrameResolver,
+    extras?: RenderLayerExtras
   ): void {
     if (!this.gpu || !this.gpuSurface) {
-      renderFramePlanCanvas2D(ctx, plan, resolveSource);
+      renderFramePlanCanvas2D(ctx, plan, resolveSource, extras);
       return;
     }
 
@@ -62,13 +65,23 @@ export class ExcatCompositorBridge {
             ctx.globalCompositeOperation = COMPOSITE_MAP[layer.blend] ?? 'source-over';
             ctx.drawImage(this.gpuSurface, 0, 0, plan.width, plan.height);
             ctx.restore();
+            if (layer.bodyEffects.length > 0) renderBodyEffectsOverlay(ctx, plan.width, plan.height, layer, src, extras);
+            for (const pFx of layer.particleEffects) {
+              renderNatureParticlesCanvas2D(ctx, plan.width, plan.height, Number(layer.tInClip) / 705_600_000, {
+                effectId: pFx.effectId,
+                density: Number(pFx.params.density ?? 40),
+                speed: Number(pFx.params.speed ?? 50),
+                particleSize: Number(pFx.params.particle_size ?? 35),
+                windAngleDeg: Number(pFx.params.wind_angle ?? 10),
+              });
+            }
             continue;
           } catch {
             // Fallback gracefully to single-layer Canvas2D if GPU upload throws.
           }
         }
       }
-      renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource);
+      renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource, extras);
     }
     ctx.restore();
   }

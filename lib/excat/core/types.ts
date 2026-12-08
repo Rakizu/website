@@ -59,7 +59,21 @@ export type Ease =
   | 'ease-in'
   | 'ease-out'
   | 'ease-in-out'
+  | 'ease-in-out-sine'
+  | 'ease-in-out-expo'
+  | 'ease-in-out-quad'
+  | 'ease-out-quart'
+  | 'ease-in-out-back'
   | { readonly bezier: readonly [number, number, number, number] };
+
+export interface StickerMotionSpec {
+  readonly animInSec: number;
+  readonly animOutSec: number;
+  readonly loopSpeed: number;
+  readonly trackTargetId: string | null;
+  readonly followScale: boolean;
+  readonly followRotation: boolean;
+}
 
 export interface Keyframe {
   readonly at: number;
@@ -78,13 +92,7 @@ export interface EffectInstance {
   readonly params: Readonly<Record<string, number | string | boolean>>;
 }
 
-export interface WordStyleRange {
-  readonly from: number;
-  readonly to: number;
-  readonly color?: string;
-  readonly weight?: number;
-  readonly scale?: number;
-}
+export interface WordStyleRange { readonly from: number; readonly to: number; readonly color?: string; readonly weight?: number; readonly scale?: number; }
 
 export interface TitleSpec {
   readonly text: string;
@@ -123,6 +131,11 @@ export interface ClipItem {
   readonly crop: CropRect;
   readonly blend: BlendMode;
   readonly volume: number;
+  readonly pan?: number;
+  readonly loop?: boolean;
+  readonly cachedLufsGainDb?: number | null;
+  readonly targetClipId?: string | null;
+  readonly stickerMotion?: StickerMotionSpec;
   readonly fadeIn: TickLen;
   readonly fadeOut: TickLen;
   readonly effects: readonly EffectInstance[];
@@ -131,12 +144,7 @@ export interface ClipItem {
   readonly linkGroup: string | null;
 }
 
-export interface Marker {
-  readonly id: string;
-  readonly at: Tick;
-  readonly label: string;
-  readonly kind: 'note' | 'beat';
-}
+export interface Marker { readonly id: string; readonly at: Tick; readonly label: string; readonly kind: 'note' | 'beat'; }
 
 export interface Sequence {
   readonly id: string;
@@ -159,14 +167,6 @@ export interface ExcatDocument {
   readonly media: Readonly<Record<string, MediaAsset>>;
 }
 
-export const DEFAULT_TRANSFORM: Transform2D = {
-  x: 0,
-  y: 0,
-  scale: 1,
-  rotation: 0,
-  opacity: 1,
-  flipX: false,
-  flipY: false,
-};
+export const DEFAULT_TRANSFORM: Transform2D = { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false };
 
 export const DEFAULT_CROP: CropRect = { left: 0, top: 0, right: 1, bottom: 1 };

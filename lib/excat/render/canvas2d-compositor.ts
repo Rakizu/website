@@ -3,9 +3,10 @@
 import { ticksToSeconds } from '../core/ticks';
 import type { BlendMode } from '../core/types';
 import { applyColorEffectsToRgba, applyMasksToRgba, applyStylizeEffectsToRgba } from '../effects/index';
-import { BUILTIN_STICKER_SHAPES, renderShapeCanvas2D } from '../text/shape-renderer';
 import { renderStyledTitleCanvas2D } from '../text/title-layout';
 import type { FramePlan, PlannedLayer } from './frame-planner';
+import { renderBodyEffectsOverlay, renderStickerShapeWithExtras, type RenderLayerExtras } from './layer-fx-overlay';
+import { renderNatureParticlesCanvas2D } from './particle-renderer';
 import { acquirePooledSurface } from './surface-pool';
 
 export type SourceFrameResolver = (layer: PlannedLayer) => CanvasImageSource | null;
@@ -66,7 +67,8 @@ export function renderSingleLayerCanvas2D(
   planW: number,
   planH: number,
   layer: PlannedLayer,
-  resolveSource: SourceFrameResolver
+  resolveSource: SourceFrameResolver,
+  extras?: RenderLayerExtras
 ): void {
   if (layer.transform.opacity <= 0.001) return;
   ctx.save();
@@ -88,8 +90,7 @@ export function renderSingleLayerCanvas2D(
     renderStyledTitleCanvas2D(ctx, layer.title, planW, planH, layer.kind === 'caption', layer.typewriterProgress ?? 1);
   } else if (layer.kind === 'shape') {
     const shapeId = layer.colorEffects[0]?.params.name ?? layer.mediaId;
-    const entry = BUILTIN_STICKER_SHAPES.find((s) => s.id === shapeId) ?? BUILTIN_STICKER_SHAPES[0];
-    renderShapeCanvas2D(ctx, entry.spec, planW, planH);
+    renderStickerShapeWithExtras(ctx, String(shapeId ?? ''), planW, planH, layer, extras);
   } else {
     const rawSrc = resolveSource(layer);
     if (rawSrc) {
@@ -101,6 +102,12 @@ export function renderSingleLayerCanvas2D(
       const sh = Math.max(1, Math.round((layer.crop.bottom - layer.crop.top) * dims.height));
       const fit = Math.min(planW / sw, planH / sh);
       ctx.drawImage(processed, sx, sy, sw, sh, -(sw * fit) * 0.5, -(sh * fit) * 0.5, sw * fit, sh * fit);
+      if (layer.bodyEffects.length > 0) {
+        ctx.save();
+        ctx.translate(-(sw * fit) * 0.5, -(sh * fit) * 0.5);
+        renderBodyEffectsOverlay(ctx, sw * fit, sh * fit, layer, rawSrc, extras);
+        ctx.restore();
+      }
     }
   }
 
@@ -112,18 +119,28 @@ export function renderSingleLayerCanvas2D(
     ctx.fillRect(0, 0, planW, planH);
   }
   ctx.restore();
+  for (const pFx of layer.particleEffects) {
+    renderNatureParticlesCanvas2D(ctx, planW, planH, ticksToSeconds(layer.tInClip), {
+      effectId: pFx.effectId,
+      density: Number(pFx.params.density ?? 40),
+      speed: Number(pFx.params.speed ?? 50),
+      particleSize: Number(pFx.params.particle_size ?? 35),
+      windAngleDeg: Number(pFx.params.wind_angle ?? 10),
+    });
+  }
 }
 
 export function renderFramePlanCanvas2D(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   plan: FramePlan,
-  resolveSource: SourceFrameResolver
+  resolveSource: SourceFrameResolver,
+  extras?: RenderLayerExtras
 ): void {
   ctx.save();
   ctx.fillStyle = plan.background || '#000000';
   ctx.fillRect(0, 0, plan.width, plan.height);
   for (const layer of plan.layers) {
-    renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource);
+    renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource, extras);
   }
   ctx.restore();
 }

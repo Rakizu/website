@@ -93,7 +93,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     if (tab === 'transitions') return d.category === 'transition' || d.category === 'animation';
     if (tab === 'filters') return d.id === 'color:cinematic' || d.id === 'color:mono' || d.id === 'lut:cube17' || d.id.startsWith('filter:');
     if (tab === 'adjust') return d.category === 'color' && !d.id.startsWith('filter:');
-    return d.category === 'stylize' || d.category === 'key' || d.category === 'mask';
+    return d.category === 'stylize' || d.category === 'key' || d.category === 'mask' || d.category === 'body' || d.category === 'particle';
   });
 
   return (
