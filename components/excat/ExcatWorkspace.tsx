@@ -50,11 +50,11 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
 
   useExcatKeymap({
     fps: seq.frame.rate, onTogglePlay: transport.toggle, onShuttle: transport.shuttle, onStepFrame: transport.stepFrame,
-    onSplitSelected: () => { if (session.selectedClipId) session.dispatcher.dispatch({ op: 'clipSplit', clipIds: [session.selectedClipId], at: transport.playhead }); },
-    onTrimLeftRipple: () => { if (session.selectedClipId) session.dispatcher.dispatch({ op: 'clipTrimRippleEdge', clipId: session.selectedClipId, edge: 'left', at: transport.playhead, ripple: true }); },
-    onTrimRightRipple: () => { if (session.selectedClipId) session.dispatcher.dispatch({ op: 'clipTrimRippleEdge', clipId: session.selectedClipId, edge: 'right', at: transport.playhead, ripple: true }); },
+    onSplitSelected: () => { if (session.selectedClipId) session.dispatcher.dispatch({ op: 'clipSplit', clipIds: [session.selectedClipId], at: transport.getPlayhead() }); },
+    onTrimLeftRipple: () => { if (session.selectedClipId) session.dispatcher.dispatch({ op: 'clipTrimRippleEdge', clipId: session.selectedClipId, edge: 'left', at: transport.getPlayhead(), ripple: true }); },
+    onTrimRightRipple: () => { if (session.selectedClipId) session.dispatcher.dispatch({ op: 'clipTrimRippleEdge', clipId: session.selectedClipId, edge: 'right', at: transport.getPlayhead(), ripple: true }); },
     onRemoveSelected: () => { if (session.selectedClipId) { session.dispatcher.dispatch({ op: 'clipRemove', clipIds: [session.selectedClipId] }); session.setSelectedClipId(null); } },
-    onAddMarker: () => session.dispatcher.dispatch({ op: 'markerSet', at: transport.playhead, label: 'Marker', kind: 'note' }),
+    onAddMarker: () => session.dispatcher.dispatch({ op: 'markerSet', at: transport.getPlayhead(), label: 'Marker', kind: 'note' }),
     onUndo: () => session.dispatcher.undo(), onRedo: () => session.dispatcher.redo(), onSave: () => { void session.saveCurrentProject(); },
     onSelectToolMode: setToolMode, onToggleSnap: () => setSnapEnabled((v) => !v), onZoomFit: () => zoomFitRef.current?.(),
     onToggleMagnet: () => session.dispatcher.dispatch({ op: 'sequenceSetLinkage', magnetic: !seq.magnetic }),
@@ -62,7 +62,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
   });
 
   const handleCaptureStill = async () => {
-    const blob = await captureFrameStill(session.doc, session.framePool, transport.playhead, 'image/png');
+    const blob = await captureFrameStill(session.doc, session.framePool, transport.getPlayhead(), 'image/png');
     if (blob) triggerBlobDownload(blob, `${session.projectName.replace(/\s+/g, '-').toLowerCase()}-frame.png`);
   };
 
@@ -80,11 +80,11 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <div className={`${mobilePane === 'assets' ? 'flex' : 'hidden'} lg:flex min-h-0`}>
-          <ExcatLeftDock doc={session.doc} dispatcher={session.dispatcher} selectedClipId={session.selectedClipId} playhead={transport.playhead} locale={locale} t={t} externalLuts={externalLuts} onImportMedia={(files) => { void session.importMediaFiles(files, transport.playhead); }} onImportSrt={(file) => { void session.importSrtFile(file); }} onImportCapCut={(file) => { void session.importCapCutFile(file); }} onRunBeatMarkers={aiTasks.runBeatMarkers} onRunWhisperCaptions={() => { void aiTasks.runWhisperCaptions(); }} onApplyTemplateDoc={session.applyTemplateDoc} onNotify={session.setNotice} />
+          <ExcatLeftDock doc={session.doc} dispatcher={session.dispatcher} selectedClipId={session.selectedClipId} playhead={transport.playhead} getPlayhead={transport.getPlayhead} locale={locale} t={t} externalLuts={externalLuts} onImportMedia={(files) => { void session.importMediaFiles(files, transport.getPlayhead()); }} onImportSrt={(file) => { void session.importSrtFile(file); }} onImportCapCut={(file) => { void session.importCapCutFile(file); }} onRunBeatMarkers={aiTasks.runBeatMarkers} onRunWhisperCaptions={() => { void aiTasks.runWhisperCaptions(); }} onApplyTemplateDoc={session.applyTemplateDoc} onNotify={session.setNotice} />
         </div>
 
         <div className={`${mobilePane === 'monitor' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0`}>
-          <ExcatPreviewMonitor canvasRef={canvasRef} fps={seq.frame.rate} width={seq.frame.width} height={seq.frame.height} playhead={transport.playhead} durationTicks={transport.durationTicks} playing={transport.playing} resting={transport.resting} shuttleRate={transport.shuttleRate} stereoLevels={transport.stereoLevels} previewQuality={transport.previewQuality} gpuBackend={transport.gpuBackend} selectedVisualClip={selectedVisualClip} dispatcher={session.dispatcher} notice={session.notice} locale={locale} t={t} maskBrushOpen={maskBrushOpen} onCommitMaskStroke={(stroke) => { if (selectedVisualClip) void aiTasks.paintMaskStroke(selectedVisualClip, ticksToSeconds(asLen(Math.max(0, transport.playhead - selectedVisualClip.start))), stroke); }} onCloseMaskBrush={() => setMaskBrushOpen(false)} onChangeQuality={transport.setPreviewQuality} onDismissNotice={() => session.setNotice(null)} onTogglePlay={transport.toggle} onSeek={transport.seek} onStepFrame={transport.stepFrame} onCaptureStill={() => { void handleCaptureStill(); }} />
+          <ExcatPreviewMonitor canvasRef={canvasRef} fps={seq.frame.rate} width={seq.frame.width} height={seq.frame.height} playhead={transport.playhead} subscribePlayhead={transport.subscribePlayhead} durationTicks={transport.durationTicks} playing={transport.playing} resting={transport.resting} shuttleRate={transport.shuttleRate} stereoLevels={transport.stereoLevels} previewQuality={transport.previewQuality} gpuBackend={transport.gpuBackend} selectedVisualClip={selectedVisualClip} dispatcher={session.dispatcher} notice={session.notice} locale={locale} t={t} maskBrushOpen={maskBrushOpen} onCommitMaskStroke={(stroke) => { if (selectedVisualClip) void aiTasks.paintMaskStroke(selectedVisualClip, ticksToSeconds(asLen(Math.max(0, transport.getPlayhead() - selectedVisualClip.start))), stroke); }} onCloseMaskBrush={() => setMaskBrushOpen(false)} onChangeQuality={transport.setPreviewQuality} onDismissNotice={() => session.setNotice(null)} onTogglePlay={transport.toggle} onSeek={transport.seek} onStepFrame={transport.stepFrame} onCaptureStill={() => { void handleCaptureStill(); }} />
         </div>
 
         <div className={`${mobilePane === 'inspector' ? 'flex' : 'hidden'} lg:flex min-h-0`}>
@@ -92,9 +92,9 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
         </div>
       </div>
 
-      <ExcatTimelineDock doc={session.doc} dispatcher={session.dispatcher} playhead={transport.playhead} durationTicks={transport.durationTicks} selectedClipId={session.selectedClipId} toolMode={toolMode} snapEnabled={snapEnabled} zoomFitRef={zoomFitRef} locale={locale} t={t} visualCache={session.visualCache} onSetToolMode={setToolMode} onToggleSnap={() => setSnapEnabled((v) => !v)} onSelectClip={session.setSelectedClipId} onSeek={transport.seek} />
+      <ExcatTimelineDock doc={session.doc} dispatcher={session.dispatcher} playhead={transport.playhead} getPlayhead={transport.getPlayhead} subscribePlayhead={transport.subscribePlayhead} durationTicks={transport.durationTicks} selectedClipId={session.selectedClipId} toolMode={toolMode} snapEnabled={snapEnabled} zoomFitRef={zoomFitRef} locale={locale} t={t} visualCache={session.visualCache} onSetToolMode={setToolMode} onToggleSnap={() => setSnapEnabled((v) => !v)} onSelectClip={session.setSelectedClipId} onSeek={transport.seek} />
 
-      <ExcatWorkspaceModals session={session} playhead={transport.playhead} locale={locale} t={t} projectsOpen={modal === 'projects'} exportOpen={modal === 'export'} guideOpen={modal === 'guide'} aiModelsOpen={modal === 'ai'} onCloseProjects={() => setModal('none')} onCloseExport={() => setModal('none')} onCloseGuide={() => setModal('none')} onCloseAiModels={() => setModal('none')} onReplayTour={triggerExcatTourReplay} />
+      <ExcatWorkspaceModals session={session} playhead={transport.getPlayhead()} locale={locale} t={t} projectsOpen={modal === 'projects'} exportOpen={modal === 'export'} guideOpen={modal === 'guide'} aiModelsOpen={modal === 'ai'} onCloseProjects={() => setModal('none')} onCloseExport={() => setModal('none')} onCloseGuide={() => setModal('none')} onCloseAiModels={() => setModal('none')} onReplayTour={triggerExcatTourReplay} />
 
       <ExcatOnboardingTour locale={locale} t={t} />
     </div>

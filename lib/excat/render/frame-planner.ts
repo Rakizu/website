@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { MAX_SUBCOMP_DEPTH, SUBCOMP_PREFIX } from '../core/sequence-dag';
 import { asLen, ticksToSeconds, type Tick, type TickLen } from '../core/ticks';
 import type { BlendMode, ClipItem, ClipKind, CropRect, ExcatDocument, TitleSpec, Transform2D } from '../core/types';
 import type { ResolvedEffect } from '../effects/index';
@@ -35,9 +36,14 @@ export interface FramePlan {
   readonly height: number;
   readonly background: string;
   readonly layers: readonly PlannedLayer[];
+  readonly subPlans?: Readonly<Record<string, FramePlan>>;
 }
 
-export function planFrame(doc: ExcatDocument, at: Tick, opts?: { readonly sequenceId?: string }): FramePlan {
+export function planFrame(
+  doc: ExcatDocument,
+  at: Tick,
+  opts?: { readonly sequenceId?: string; readonly _depth?: number; readonly _seen?: ReadonlySet<string> }
+): FramePlan {
   const seq = doc.sequences[opts?.sequenceId ?? doc.activeSequenceId];
   if (!seq) throw new Error(`Sequence not found: ${opts?.sequenceId ?? doc.activeSequenceId}`);
 
@@ -106,5 +112,21 @@ export function planFrame(doc: ExcatDocument, at: Tick, opts?: { readonly sequen
       layers.push(planSingleClip(clip, asLen(at - clip.start), extras));
     }
   }
-  return { sequenceId: seq.id, at, width: seq.frame.width, height: seq.frame.height, background: seq.frame.background, layers };
+  const depth = opts?._depth ?? 0;
+  let subPlans: Record<string, FramePlan> | undefined;
+  if (depth < MAX_SUBCOMP_DEPTH) {
+    for (const l of layers) {
+      if (l.mediaId?.startsWith(SUBCOMP_PREFIX)) {
+        const childId = l.mediaId.slice(SUBCOMP_PREFIX.length);
+        const key = `${childId}@${l.sourceTime}`;
+        if (doc.sequences[childId] && !opts?._seen?.has(childId) && !subPlans?.[key]) {
+          const seen = new Set(opts?._seen ?? [seq.id]);
+          seen.add(childId);
+          subPlans ??= {};
+          subPlans[key] = planFrame(doc, l.sourceTime, { sequenceId: childId, _depth: depth + 1, _seen: seen });
+        }
+      }
+    }
+  }
+  return { sequenceId: seq.id, at, width: seq.frame.width, height: seq.frame.height, background: seq.frame.background, layers, ...(subPlans ? { subPlans } : {}) };
 }

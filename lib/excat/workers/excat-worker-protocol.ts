@@ -2,6 +2,7 @@
 
 import type { ClipItem, ExcatDocument, MediaAsset } from '../core/types';
 import type { ExportVideoSpec } from '../export/export-capabilities';
+import type { ExportEncoderMode, ExportSinkMode, FileSystemFileHandleLike } from '../export/stream-target';
 import type { ExportProgressEvent } from '../export/video-exporter';
 
 export interface WorkerMediaItem {
@@ -20,6 +21,8 @@ export type ExcatWorkerRequest =
       readonly projectId: string;
       readonly mediaItems: readonly WorkerMediaItem[];
       readonly pcmByMediaId: Readonly<Record<string, Float32Array>>;
+      readonly fileHandle?: FileSystemFileHandleLike | null;
+      readonly useOpfsStream?: boolean;
     }
   | {
       readonly type: 'proxy-transcode';
@@ -38,7 +41,7 @@ export type ExcatWorkerRequest =
 
 export type ExcatWorkerResponse =
   | { readonly type: 'progress'; readonly percent: number; readonly stage: string; readonly exportEvent?: ExportProgressEvent }
-  | { readonly type: 'export-done'; readonly blob: Blob; readonly mimeType: string; readonly width: number; readonly height: number; readonly totalFrames: number }
+  | { readonly type: 'export-done'; readonly blob: Blob; readonly mimeType: string; readonly width: number; readonly height: number; readonly totalFrames: number; readonly sinkMode?: ExportSinkMode; readonly encoderMode?: ExportEncoderMode }
   | { readonly type: 'proxy-done'; readonly cachePath: string; readonly cached: boolean }
   | { readonly type: 'cutout-done'; readonly savedFrames: number }
   | { readonly type: 'error'; readonly message: string };

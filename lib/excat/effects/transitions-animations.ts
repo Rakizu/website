@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 
+import { evalCameraWiggle1D } from '../core/noise-and-curves';
 import { evalExtendedAnimation } from './catalog-animations-ext';
 import { evalExtendedTransition } from './catalog-transitions-ext';
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
+import { computeRotationAwareAutoZoom } from './vfx/motion-math';
 
 function transDesc(id: string, name: string, description: string): EffectDescriptor {
   return {
@@ -127,6 +129,14 @@ export function evaluateClipMotion(
     } else if (fx.effectId === 'anim:float-loop') {
       dy += Math.sin(tInClipSec * 2.5) * 0.035 * intensity;
       rotationDelta += Math.cos(tInClipSec * 2.5) * 1.5 * intensity;
+    } else if (fx.effectId === 'vfx:camera-shake-pro' || fx.effectId === 'vfx:rebound-swing') {
+      const ampPct = Number(fx.params.range_amplitude ?? 15);
+      const freq = Math.max(0.4, Number(fx.params.speed_hz ?? 25) * 0.14);
+      dx += evalCameraWiggle1D(tInClipSec, (ampPct / 100) * 0.06, freq, 17);
+      dy += evalCameraWiggle1D(tInClipSec, (ampPct / 100) * 0.045, freq, 53);
+      const rotDeg = evalCameraWiggle1D(tInClipSec, (ampPct / 100) * 6, freq * 0.75, 97);
+      rotationDelta += rotDeg;
+      scaleMul *= Math.max(Number(fx.params.auto_zoom ?? 1.02), computeRotationAwareAutoZoom(ampPct, (rotDeg * Math.PI) / 180, 16, 9));
     } else {
       const ext = evalExtendedTransition(fx, tProgress) ?? evalExtendedAnimation(fx, tInClipSec, inU, intensity);
       if (ext) {

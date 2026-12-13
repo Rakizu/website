@@ -57,11 +57,9 @@ export const STYLIZE_EFFECT_DESCRIPTORS: readonly EffectDescriptor[] = [
 ];
 
 function parseHexRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  if (clean.length === 6) {
-    const r = Number.parseInt(clean.slice(0, 2), 16);
-    const g = Number.parseInt(clean.slice(2, 4), 16);
-    const b = Number.parseInt(clean.slice(4, 6), 16);
+  const c = hex.replace('#', '');
+  if (c.length === 6) {
+    const [r, g, b] = [Number.parseInt(c.slice(0, 2), 16), Number.parseInt(c.slice(2, 4), 16), Number.parseInt(c.slice(4, 6), 16)];
     if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return [r, g, b];
   }
   return [0, 255, 0];
@@ -135,16 +133,20 @@ export function applyStylizeEffectsToRgba(
         }
       }
     } else if (fx.effectId === 'stylize:chromatic') {
-      const shift = Math.max(0, Math.round(Number(fx.params.shift ?? 2)));
+      const shift = Math.max(0, Number(fx.params.shift ?? 2));
       if (shift > 0) {
         const copy = new Uint8ClampedArray(rgba);
         for (let y = 0; y < height; y += 1) {
+          const ny = y / Math.max(1, height - 1) - 0.5;
           for (let x = 0; x < width; x += 1) {
+            const nx = x / Math.max(1, width - 1) - 0.5;
+            const scale = Math.max(0.15, (nx * nx + ny * ny) * 3.2) * shift * 2;
+            const ox = Math.round(nx * scale), oy = Math.round(ny * scale);
             const dst = (y * width + x) * 4;
-            const xr = Math.max(0, x - shift);
-            const xb = Math.min(width - 1, x + shift);
-            rgba[dst] = copy[(y * width + xr) * 4];
-            rgba[dst + 2] = copy[(y * width + xb) * 4 + 2];
+            const xr = Math.max(0, Math.min(width - 1, x + ox)), yr = Math.max(0, Math.min(height - 1, y + oy));
+            const xb = Math.max(0, Math.min(width - 1, x - ox)), yb = Math.max(0, Math.min(height - 1, y - oy));
+            rgba[dst] = copy[(yr * width + xr) * 4];
+            rgba[dst + 2] = copy[(yb * width + xb) * 4 + 2];
           }
         }
       }

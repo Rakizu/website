@@ -4,6 +4,7 @@ import { ExcatMaskStore } from '../ai/mask-store';
 import { runVideoCutoutScan } from '../ai/video-cutout-worker';
 import type { ClipItem, ExcatDocument, MediaAsset } from '../core/types';
 import type { ExportVideoSpec } from '../export/export-capabilities';
+import type { FileSystemFileHandleLike } from '../export/stream-target';
 import { exportTimelineVideo, type ExportProgressEvent } from '../export/video-exporter';
 import { ensureVideoProxy } from '../host/proxy-cache';
 import type { ExcatStorageAdapter } from '../host/storage';
@@ -51,6 +52,8 @@ export async function runExportInWorker(params: {
   readonly storage: ExcatStorageAdapter;
   readonly projectId: string;
   readonly pcmByMediaId: Readonly<Record<string, Float32Array>>;
+  readonly fileHandle?: FileSystemFileHandleLike | null;
+  readonly useOpfsStream?: boolean;
   readonly signal?: AbortSignal;
   readonly onProgress?: (ev: ExportProgressEvent) => void;
 }) {
@@ -63,13 +66,15 @@ export async function runExportInWorker(params: {
         projectId: params.projectId,
         mediaItems: params.framePool.exportMediaSnapshot(),
         pcmByMediaId: params.pcmByMediaId,
+        fileHandle: params.fileHandle,
+        useOpfsStream: params.useOpfsStream,
       },
       {
         signal: params.signal,
         onProgress: (p) => { if (p.exportEvent) params.onProgress?.(p.exportEvent); },
       }
     );
-    return { blob: res.blob, mimeType: res.mimeType, width: res.width, height: res.height, totalFrames: res.totalFrames };
+    return { blob: res.blob, mimeType: res.mimeType, width: res.width, height: res.height, totalFrames: res.totalFrames, sinkMode: res.sinkMode, encoderMode: res.encoderMode };
   }
   return exportTimelineVideo(params);
 }

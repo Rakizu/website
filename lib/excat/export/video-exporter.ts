@@ -1,33 +1,27 @@
 // SPDX-License-Identifier: MIT
 
-import {
-  AudioSample,
-  AudioSampleSource,
-  BufferTarget,
-  CanvasSource,
-  MovOutputFormat,
-  Mp4OutputFormat,
-  Output,
-  WebMOutputFormat,
-} from 'mediabunny';
+import { AudioSample, CanvasSource, Output } from 'mediabunny';
 import { asLen, frameToTicks, ticksPerFrame, ticksToSeconds, type TickLen } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
 import { TemporalEffectStateStore } from '../ai/temporal-state';
 import { clearExportCheckpoint, writeExportCheckpoint } from '../host/export-checkpoint';
 import type { ExcatStorageAdapter } from '../host/storage';
-import { collectAudioClipSpecs, mixAudioBuffersOffline } from '../media/audio-graph';
-import { computeAudioSpectrumBins, type AudioSpectrumCache } from '../media/audio-spectrum-cache';
 import type { MediaFramePool } from '../media/frame-decoder';
 import { ExcatCompositorBridge } from '../render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '../render/frame-planner';
-import { sequenceNeedsAudioSpectrum } from '../render/layer-fx-overlay';
 import { estimateVideoBitrateBps, type ExportVideoSpec } from './export-capabilities';
+import { createExportCanvas, createOutputFormat, setupOfflineExportAudio } from './export-surface';
+import { createExportTarget, probeBestEncoderMode, type ExportEncoderMode, type ExportSinkMode, type FileSystemFileHandleLike } from './stream-target';
 
 export interface ExportProgressEvent {
   readonly frame: number;
   readonly totalFrames: number;
   readonly percent: number;
   readonly stage: 'video' | 'audio' | 'mux';
+  readonly fps?: number;
+  readonly etaSec?: number;
+  readonly encoderMode?: ExportEncoderMode;
+  readonly sinkMode?: ExportSinkMode;
 }
 
 export function computeSequenceDuration(doc: ExcatDocument, sequenceId?: string): TickLen {
@@ -41,23 +35,6 @@ export function computeSequenceDuration(doc: ExcatDocument, sequenceId?: string)
   return asLen(Math.max(ticksPerFrame(seq.frame.rate), maxEnd));
 }
 
-function createExportCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
-  if (typeof document !== 'undefined') {
-    const el = document.createElement('canvas');
-    el.width = width;
-    el.height = height;
-    return el;
-  }
-  throw new Error('No Canvas surface available for video export in this environment');
-}
-
-function createOutputFormat(container: ExportVideoSpec['container']) {
-  if (container === 'mov') return new MovOutputFormat();
-  if (container === 'webm') return new WebMOutputFormat();
-  return new Mp4OutputFormat();
-}
-
 export async function exportTimelineVideo(params: {
   readonly doc: ExcatDocument;
   readonly framePool: MediaFramePool;
@@ -66,15 +43,21 @@ export async function exportTimelineVideo(params: {
   readonly storage?: ExcatStorageAdapter;
   readonly projectId?: string;
   readonly pcmByMediaId?: Readonly<Record<string, Float32Array>>;
+  readonly fileHandle?: FileSystemFileHandleLike | null;
+  readonly useOpfsStream?: boolean;
+  readonly startFrame?: number;
+  readonly preRollFrames?: number;
   readonly signal?: AbortSignal;
   readonly onProgress?: (ev: ExportProgressEvent) => void;
-}): Promise<{ readonly blob: Blob; readonly mimeType: string; readonly width: number; readonly height: number; readonly totalFrames: number }> {
+}): Promise<{ readonly blob: Blob; readonly mimeType: string; readonly width: number; readonly height: number; readonly totalFrames: number; readonly sinkMode: ExportSinkMode; readonly encoderMode: ExportEncoderMode }> {
   const { doc, framePool, spec, sequenceId, storage, projectId, pcmByMediaId, signal, onProgress } = params;
   const durTicks = computeSequenceDuration(doc, sequenceId);
   const fpsVal = spec.fps.num / spec.fps.den;
   const durSec = Math.max(1 / fpsVal, ticksToSeconds(durTicks));
   const totalFrames = Math.max(1, Math.round(durSec * fpsVal));
   const frameDurSec = 1 / fpsVal;
+  const startF = Math.max(0, Math.min(totalFrames - 1, params.startFrame ?? 0));
+  const preRoll = Math.max(0, Math.min(startF, params.preRollFrames ?? 3));
 
   const canvas = createExportCanvas(spec.width, spec.height);
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
@@ -82,64 +65,59 @@ export async function exportTimelineVideo(params: {
   const compositor = new ExcatCompositorBridge();
   await compositor.ensureInitialized();
 
-  const target = new BufferTarget();
-  const output = new Output({ format: createOutputFormat(spec.container), target });
+  const probe = await probeBestEncoderMode(spec.width, spec.height, fpsVal, spec.codec, spec.container);
+  const targetHandle = await createExportTarget({ fileHandle: params.fileHandle, useOpfsStream: params.useOpfsStream });
+  const output = new Output({ format: createOutputFormat(spec.container), target: targetHandle.target });
   const hdrTag = spec.colorDepth === '10bit' && spec.hdrTransfer && spec.hdrTransfer !== 'sdr' ? spec.hdrTransfer : undefined;
   const videoSource = new CanvasSource(canvas, {
-    codec: spec.codec,
+    codec: probe.codec,
     bitrate: estimateVideoBitrateBps(spec),
     keyFrameInterval: 2,
     ...(hdrTag ? { colorSpace: { transfer: hdrTag === 'pq' ? 'pq' : 'hlg', primaries: 'bt2020' } } : {}),
   } as ConstructorParameters<typeof CanvasSource>[1]);
   output.addVideoTrack(videoSource, { frameRate: fpsVal });
 
-  let audioSource: AudioSampleSource | null = null;
-  let audioPlanar: Float32Array | null = null;
-  let spectrumCache: AudioSpectrumCache | undefined;
   const temporalStore = new TemporalEffectStateStore();
-  if ((spec.includeAudio || sequenceNeedsAudioSpectrum(doc, sequenceId)) && pcmByMediaId) {
-    const audioSpecs = collectAudioClipSpecs(doc, sequenceId);
-    if (audioSpecs.length > 0) {
-      const mixed = mixAudioBuffersOffline(audioSpecs, pcmByMediaId, durSec, 48_000);
-      if (sequenceNeedsAudioSpectrum(doc, sequenceId)) {
-        spectrumCache = computeAudioSpectrumBins(mixed.left, mixed.right, 48_000, fpsVal, 24);
-      }
-      if (spec.includeAudio && typeof AudioData !== 'undefined') {
-        audioPlanar = new Float32Array(mixed.left.length * 2);
-        audioPlanar.set(mixed.left, 0);
-        audioPlanar.set(mixed.right, mixed.left.length);
-        audioSource = new AudioSampleSource({ codec: spec.container === 'webm' ? 'opus' : 'aac', bitrate: 192_000 });
-        output.addAudioTrack(audioSource);
-      }
-    }
-  }
+  const { audioSource, audioPlanar, spectrumCache } = setupOfflineExportAudio({ output, doc, sequenceId, spec, pcmByMediaId, durSec, fpsVal });
 
   await output.start();
   let lastPct = 0;
-  try {
-    for (let f = 0; f < totalFrames; f += 1) {
-      if (signal?.aborted) throw new Error('Export cancelled');
-      const at = frameToTicks(f, spec.fps);
-      const plan = { ...planFrame(doc, at, { sequenceId }), width: spec.width, height: spec.height };
-      const frameMap = new Map<string, CanvasImageSource>();
-      for (const layer of plan.layers) {
-        if (layer.kind === 'media' && layer.mediaId) {
-          const clip = doc.sequences[sequenceId ?? doc.activeSequenceId]?.clips[layer.clipId];
-          const tSec = ticksToSeconds(layer.sourceTime);
-          const img = await framePool.getFrame(layer.mediaId, tSec, 'original', { reversed: Boolean(clip?.reversed) });
-          if (img) frameMap.set(layer.clipId, img);
-          framePool.prefetchAhead(layer.mediaId, [tSec + frameDurSec], 'original');
-        }
+  const startWallMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const renderExportAt = async (fIdx: number) => {
+    const at = frameToTicks(fIdx, spec.fps);
+    const plan = { ...planFrame(doc, at, { sequenceId }), width: spec.width, height: spec.height };
+    const frameMap = new Map<string, CanvasImageSource>();
+    for (const layer of plan.layers) {
+      if (layer.kind === 'media' && layer.mediaId) {
+        const clip = doc.sequences[sequenceId ?? doc.activeSequenceId]?.clips[layer.clipId];
+        const tSec = ticksToSeconds(layer.sourceTime);
+        const img = await framePool.getFrame(layer.mediaId, tSec, 'original', { reversed: Boolean(clip?.reversed) });
+        if (img) frameMap.set(layer.clipId, img);
+        framePool.prefetchAhead(layer.mediaId, [tSec + frameDurSec], 'original');
       }
-      compositor.render(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null, { temporalStore, frameIndex: f, spectrumCache });
-      await videoSource.add(f * frameDurSec, frameDurSec);
+    }
+    compositor.render(ctx, plan, (layer: PlannedLayer) => frameMap.get(layer.clipId) ?? null, { temporalStore, frameIndex: fIdx, spectrumCache });
+  };
 
-      const pct = Math.max(lastPct, Math.min(92, Math.round(((f + 1) / totalFrames) * 92)));
+  try {
+    for (let pf = startF - preRoll; pf < startF; pf += 1) {
+      if (signal?.aborted) throw new Error('Export cancelled');
+      await renderExportAt(pf);
+    }
+    for (let f = startF; f < totalFrames; f += 1) {
+      if (signal?.aborted) throw new Error('Export cancelled');
+      await renderExportAt(f);
+      await videoSource.add((f - startF) * frameDurSec, frameDurSec);
+
+      const elapsedSec = Math.max(0.05, ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startWallMs) / 1000);
+      const done = f - startF + 1;
+      const exportFps = done / elapsedSec;
+      const pct = Math.max(lastPct, Math.min(92, Math.round((done / Math.max(1, totalFrames - startF)) * 92)));
       lastPct = pct;
-      if (storage && projectId && ((f + 1) % 15 === 0 || f + 1 === totalFrames)) {
+      if (storage && projectId && (done % 15 === 0 || f + 1 === totalFrames)) {
         void writeExportCheckpoint(storage, { projectId, specKey: `${spec.container}_${spec.width}x${spec.height}`, completedFrames: f + 1, totalFrames, updatedAt: new Date().toISOString() });
       }
-      onProgress?.({ frame: f + 1, totalFrames, percent: pct, stage: 'video' });
+      onProgress?.({ frame: f + 1, totalFrames, percent: pct, stage: 'video', fps: exportFps, etaSec: (totalFrames - f - 1) / Math.max(0.1, exportFps), encoderMode: probe.mode, sinkMode: targetHandle.sinkMode });
     }
 
     if (audioSource && audioPlanar) {
@@ -156,11 +134,12 @@ export async function exportTimelineVideo(params: {
   } catch (err) {
     compositor.dispose();
     await output.cancel().catch(() => undefined);
+    await targetHandle.abort();
     throw err;
   }
 
-  if (!target.buffer) throw new Error('Exporter finalized with empty output buffer');
   const mimeType = await output.getMimeType().catch(() => `video/${spec.container}`);
-  onProgress?.({ frame: totalFrames, totalFrames, percent: 100, stage: 'mux' });
-  return { blob: new Blob([target.buffer], { type: mimeType }), mimeType, width: spec.width, height: spec.height, totalFrames };
+  const blob = await targetHandle.finalizeToBlob(mimeType);
+  onProgress?.({ frame: totalFrames, totalFrames, percent: 100, stage: 'mux', encoderMode: probe.mode, sinkMode: targetHandle.sinkMode });
+  return { blob, mimeType, width: spec.width, height: spec.height, totalFrames, sinkMode: targetHandle.sinkMode, encoderMode: probe.mode };
 }

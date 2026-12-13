@@ -51,7 +51,7 @@ export interface CropRect {
   readonly bottom: number;
 }
 
-export type BlendMode = 'normal' | 'screen' | 'multiply' | 'overlay' | 'add' | 'soft-light';
+export type BlendMode = 'normal' | 'screen' | 'multiply' | 'overlay' | 'add' | 'soft-light' | 'difference';
 
 export type Ease =
   | 'hold'

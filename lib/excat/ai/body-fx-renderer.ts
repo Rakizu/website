@@ -1,6 +1,32 @@
 // SPDX-License-Identifier: MIT
 
+import { evalFbm3D } from '../core/noise-and-curves';
 import type { ProxyFrameSample } from './temporal-state';
+
+/** 2-pass Chamfer Euclidean-approx Signed Distance Field (positive outside mask, 0 inside). */
+export function computeMaskSdf2D(alpha: Uint8Array, w: number, h: number): Float32Array {
+  const inf = w + h;
+  const dist = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i += 1) dist[i] = alpha[i] > 128 ? 0 : inf;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = y * w + x;
+      if (dist[i] === 0) continue;
+      if (x > 0) dist[i] = Math.min(dist[i], dist[i - 1] + 1);
+      if (y > 0) dist[i] = Math.min(dist[i], dist[i - w] + 1);
+      if (x > 0 && y > 0) dist[i] = Math.min(dist[i], dist[i - w - 1] + 1.414);
+    }
+  }
+  for (let y = h - 1; y >= 0; y -= 1) {
+    for (let x = w - 1; x >= 0; x -= 1) {
+      const i = y * w + x;
+      if (x + 1 < w) dist[i] = Math.min(dist[i], dist[i + 1] + 1);
+      if (y + 1 < h) dist[i] = Math.min(dist[i], dist[i + w] + 1);
+      if (x + 1 < w && y + 1 < h) dist[i] = Math.min(dist[i], dist[i + w + 1] + 1.414);
+    }
+  }
+  return dist;
+}
 
 export interface BodyFxOptions {
   readonly effectId: string;
@@ -89,27 +115,34 @@ export function renderBodyEffectLayer(
     return;
   }
 
-  // Aura / Neon Outline / Sticker Stroke via morphological boundary detection on proxy mask
-  const rad = Math.max(1, Math.min(4, Math.round((opts.strokeSize / 50) * 3) + 1));
-  const color = opts.effectId === 'body:fire-aura'
-    ? 'rgba(255, 110, 28, 0.88)'
-    : opts.effectId === 'body:white-stroke'
-      ? 'rgba(255, 255, 255, 0.96)'
-      : opts.effectId === 'body:rainbow-outline'
-        ? `hsl(${(opts.timeSec * 140) % 360}, 95%, 62%)`
-        : 'rgba(0, 232, 240, 0.9)';
+  // Saber SDF Outline via Chamfer SDF + Inverse-Power Decay E(u) = k / (|d + beta*fBm| + eps)^gamma
+  const sdf = computeMaskSdf2D(smoothedAlpha, proxyW, proxyH);
+  const kEnergy = Math.max(0.4, (opts.strokeSize / 18) * 1.4);
+  const glowScale = Math.max(0.25, opts.glow / 100);
+  const isFire = opts.effectId === 'body:fire-aura';
+  const isRainbow = opts.effectId === 'body:rainbow-outline';
+  const isWhite = opts.effectId === 'body:white-stroke';
+  const coreRgb: readonly [number, number, number] = isFire ? [255, 220, 140] : isWhite ? [255, 255, 255] : [220, 252, 255];
+  const glowRgb: readonly [number, number, number] = isFire ? [255, 85, 20] : isWhite ? [210, 225, 255] : [0, 212, 240];
 
   ctx.save();
-  ctx.globalAlpha = Math.max(0.25, opts.glow / 100);
-  ctx.fillStyle = color;
-  for (let y = rad; y < proxyH - rad; y += 1) {
-    for (let x = rad; x < proxyW - rad; x += 1) {
-      if (smoothedAlpha[y * proxyW + x] > 128) continue;
-      const touches = smoothedAlpha[(y - rad) * proxyW + x] > 128
-        || smoothedAlpha[(y + rad) * proxyW + x] > 128
-        || smoothedAlpha[y * proxyW + (x - rad)] > 128
-        || smoothedAlpha[y * proxyW + (x + rad)] > 128;
-      if (touches) ctx.fillRect(x * scaleX, y * scaleY, Math.max(2, scaleX * 1.4), Math.max(2, scaleY * 1.4));
+  for (let y = 0; y < proxyH; y += 1) {
+    for (let x = 0; x < proxyW; x += 1) {
+      const d = sdf[y * proxyW + x];
+      if (d <= 0 || d > Math.max(4, opts.strokeSize * 0.55)) continue;
+      const jitter = opts.effectId === 'body:electric-aura' || isFire ? evalFbm3D((x / proxyW) * 8, (y / proxyH) * 8, opts.timeSec * 3) * 1.3 : 0;
+      const e = Math.min(1, kEnergy / Math.pow(Math.abs(d + jitter) + 0.65, 1.35));
+      const eHalf = Math.sqrt(e);
+      if (e * glowScale < 0.06) continue;
+      if (isRainbow) {
+        ctx.fillStyle = `hsla(${(opts.timeSec * 140 + d * 18) % 360}, 95%, 62%, ${Math.min(1, e * glowScale)})`;
+      } else {
+        const r = Math.min(255, Math.round(coreRgb[0] * e * 0.55 + glowRgb[0] * eHalf * 0.65));
+        const g = Math.min(255, Math.round(coreRgb[1] * e * 0.55 + glowRgb[1] * eHalf * 0.65));
+        const b = Math.min(255, Math.round(coreRgb[2] * e * 0.55 + glowRgb[2] * eHalf * 0.65));
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, eHalf * glowScale)})`;
+      }
+      ctx.fillRect(x * scaleX, y * scaleY, Math.max(1.5, scaleX * 1.15), Math.max(1.5, scaleY * 1.15));
     }
   }
   ctx.restore();

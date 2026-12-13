@@ -31,6 +31,33 @@ fn sampleLut17Fx(rgb: vec3<f32>) -> vec3<f32> {
   return mix(textureSampleLevel(lutTex, srcSamp, vec2<f32>(u0, v), 0.0).rgb, textureSampleLevel(lutTex, srcSamp, vec2<f32>(u1, v), 0.0).rgb, fb);
 }
 
+fn mirrorUvFx(uv: vec2<f32>) -> vec2<f32> {
+  let mx = uv.x - 2.0 * floor(uv.x * 0.5);
+  let my = uv.y - 2.0 * floor(uv.y * 0.5);
+  return vec2<f32>(1.0 - abs(mx - 1.0), 1.0 - abs(my - 1.0));
+}
+
+fn hashFbm2(p: vec2<f32>) -> f32 {
+  return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453123);
+}
+
+fn valueNoiseFbm3D(uv: vec2<f32>, t: f32) -> f32 {
+  var acc = 0.0;
+  var amp = 0.5;
+  var freq = 4.0;
+  for (var o: u32 = 0u; o < 3u; o = o + 1u) {
+    let p = uv * freq + vec2<f32>(t * 0.7, -t * 0.5);
+    let i = floor(p);
+    let f = fract(p);
+    let u2 = f * f * (3.0 - 2.0 * f);
+    let n = mix(mix(hashFbm2(i), hashFbm2(i + vec2<f32>(1.0, 0.0)), u2.x), mix(hashFbm2(i + vec2<f32>(0.0, 1.0)), hashFbm2(i + vec2<f32>(1.0, 1.0)), u2.x), u2.y);
+    acc = acc + (n * 2.0 - 1.0) * amp;
+    amp = amp * 0.5;
+    freq = freq * 2.0;
+  }
+  return acc;
+}
+
 fn transformUvFx(uv: vec2<f32>) -> vec2<f32> {
   let centered = (uv - vec2<f32>(0.5 + u.tx, 0.5 + u.ty)) * u.invScale;
   let rx = centered.x * u.rotCos + centered.y * u.rotSin;
@@ -69,23 +96,33 @@ fn remapEffectUv(uv: vec2<f32>, mode: i32, k: f32, t: f32) -> vec2<f32> {
   if (mode == 11) {
     return fract(uv * 2.0);
   }
+  if (mode == 12) {
+    let amp = clamp(k, 0.0, 1.5) * 0.04;
+    let dx = valueNoiseFbm3D(uv, t) * amp;
+    let dy = valueNoiseFbm3D(uv + vec2<f32>(0.37, 0.71), t) * amp;
+    return vec2<f32>(uv.x + dx, uv.y + dy);
+  }
   return uv;
 }
 
 @fragment
 fn fs_fx_main(in: VertexOut) -> @location(0) vec4<f32> {
   let rawTuv = transformUvFx(in.uv);
-  let inBounds = rawTuv.x >= 0.0 && rawTuv.x <= 1.0 && rawTuv.y >= 0.0 && rawTuv.y <= 1.0;
   let mode = i32(round(u.fxMode));
-  let tuv = clamp(remapEffectUv(rawTuv, mode, u.fxIntensity, u.timeSec), vec2<f32>(0.0), vec2<f32>(1.0));
-  var base = textureSampleLevel(srcTex, srcSamp, tuv, 0.0);
+  let usesMirror = (u.invScale > 1.005 || mode == 2 || mode == 3 || mode == 4 || mode == 7 || mode == 12);
+  let inBounds = usesMirror || (rawTuv.x >= 0.0 && rawTuv.x <= 1.0 && rawTuv.y >= 0.0 && rawTuv.y <= 1.0);
   if (!inBounds) { return vec4<f32>(0.0); }
+  let remapped = remapEffectUv(rawTuv, mode, u.fxIntensity, u.timeSec);
+  let tuv = select(clamp(remapped, vec2<f32>(0.0), vec2<f32>(1.0)), mirrorUvFx(remapped), usesMirror);
+  var base = textureSampleLevel(srcTex, srcSamp, tuv, 0.0);
 
-  let chrShift = select(u.chromatic, max(u.chromatic, 0.012 * u.fxIntensity), mode == 1 || mode == 7);
+  let chrShift = select(u.chromatic, max(u.chromatic, 0.014 * u.fxIntensity), mode == 1 || mode == 7);
   if (chrShift > 0.0005) {
-    let s = vec2<f32>(chrShift, 0.0);
-    let rC = textureSampleLevel(srcTex, srcSamp, clamp(tuv + s, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
-    let bC = textureSampleLevel(srcTex, srcSamp, clamp(tuv - s, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).b;
+    let dir = tuv - vec2<f32>(0.5);
+    let r2 = dot(dir, dir);
+    let offset = dir * max(0.08, r2 * 3.2) * chrShift * 2.0;
+    let rC = textureSampleLevel(srcTex, srcSamp, mirrorUvFx(tuv + offset), 0.0).r;
+    let bC = textureSampleLevel(srcTex, srcSamp, mirrorUvFx(tuv - offset), 0.0).b;
     base = vec4<f32>(rC, base.g, bC, base.a);
   }
 

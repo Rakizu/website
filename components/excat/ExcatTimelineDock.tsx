@@ -8,10 +8,12 @@ import { secondsToTicks, ticksToSeconds, type Tick, type TickLen } from '@/lib/e
 import type { ClipItem, ExcatDocument } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { getTimelineToolLabels } from '@/lib/excat/i18n/tools-labels';
+import type { TransientPlayheadListener } from '@/lib/excat/media/transient-store';
 import type { MediaVisualCache } from '@/hooks/excat/media-visual-cache';
 import { useTimelinePointer, type TimelineToolMode } from '@/hooks/excat/useTimelinePointer';
 import { ExcatClipContextMenu } from './timeline/ExcatClipContextMenu';
 import { ExcatSequenceTabs } from './timeline/ExcatSequenceTabs';
+import { ExcatTimelineCanvas } from './timeline/ExcatTimelineCanvas';
 import { ExcatTimelineClipCard } from './timeline/ExcatTimelineClipCard';
 import { ExcatTimelineToolbar } from './timeline/ExcatTimelineToolbar';
 
@@ -19,6 +21,8 @@ interface ExcatTimelineDockProps {
   readonly doc: ExcatDocument;
   readonly dispatcher: ExcatDispatcher;
   readonly playhead: Tick;
+  readonly getPlayhead?: () => Tick;
+  readonly subscribePlayhead?: (fn: TransientPlayheadListener) => () => void;
   readonly durationTicks: TickLen;
   readonly selectedClipId: string | null;
   readonly toolMode: TimelineToolMode;
@@ -37,14 +41,24 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
   const [pxPerSec, setPxPerSec] = useState(64);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; clip: ClipItem } | null>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
 
   const sequence = p.doc.sequences[p.doc.activeSequenceId];
   const labels = getTimelineToolLabels(p.locale);
   const selectedClip = p.selectedClipId ? sequence.clips[p.selectedClipId] ?? null : null;
   const totalSec = Math.max(12, ticksToSeconds(p.durationTicks) + 4);
   const timelineWidthPx = Math.round(totalSec * pxPerSec);
-  const playheadPx = Math.round(ticksToSeconds(p.playhead) * pxPerSec);
+  const playheadPx = Math.round(ticksToSeconds(p.getPlayhead?.() ?? p.playhead) * pxPerSec);
   const visualLanes = [...sequence.laneOrder].reverse().map((id) => sequence.lanes[id]).filter(Boolean);
+
+  const subscribePlayhead = p.subscribePlayhead;
+  useEffect(() => {
+    if (cursorRef.current) cursorRef.current.style.transform = `translate3d(${playheadPx}px, 0, 0)`;
+    if (!subscribePlayhead) return;
+    return subscribePlayhead((t) => {
+      if (cursorRef.current) cursorRef.current.style.transform = `translate3d(${Math.round(ticksToSeconds(t) * pxPerSec)}px, 0, 0)`;
+    });
+  }, [subscribePlayhead, playheadPx, pxPerSec]);
 
   const { startClipGesture, clientXToTick, snapGuidePx } = useTimelinePointer({
     sequence, dispatcher: p.dispatcher, playhead: p.playhead, pxPerSec,
@@ -127,41 +141,27 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
               ))}
             </div>
 
-            {visualLanes.map((lane) => {
-              const clips = Object.values(sequence.clips).filter((c) => c.laneId === lane.id);
-              return (
-                <div key={lane.id} className="h-12 border-b border-white/6 relative">
-                  {clips.map((clip) => (
-                    <ExcatTimelineClipCard
-                      key={clip.id}
-                      clip={clip}
-                      laneKind={lane.kind}
-                      assetName={clip.mediaId ? p.doc.media[clip.mediaId]?.name : undefined}
-                      leftPx={Math.round(ticksToSeconds(clip.start) * pxPerSec)}
-                      widthPx={Math.max(24, Math.round(ticksToSeconds(clip.length) * pxPerSec))}
-                      selected={clip.id === p.selectedClipId}
-                      toolMode={p.toolMode}
-                      filmstripUrls={clip.mediaId ? p.visualCache?.filmstrips.get(clip.mediaId) : undefined}
-                      waveformPeaks={clip.mediaId ? p.visualCache?.waveforms.get(clip.mediaId) : undefined}
-                      labels={labels}
-                      onStartGesture={startClipGesture}
-                      onContextMenu={(e, c) => { e.preventDefault(); p.onSelectClip(c.id); setCtxMenu({ x: e.clientX, y: e.clientY, clip: c }); }}
-                      onNudge={nudgeClip}
-                    />
-                  ))}
-                </div>
-              );
-            })}
+            <div className="relative">
+              <ExcatTimelineCanvas doc={p.doc} visualLanes={visualLanes} selectedClipId={p.selectedClipId} pxPerSec={pxPerSec} widthPx={timelineWidthPx} toolMode={p.toolMode} visualCache={p.visualCache} onSelectClip={p.onSelectClip} onBladeSplit={(clipId, at) => p.dispatcher.dispatch({ op: 'clipSplit', clipIds: [clipId], at })} onOpenContextMenu={(x, y, clip) => setCtxMenu({ x, y, clip })} />
+              {selectedClip && (() => {
+                const laneIdx = visualLanes.findIndex((l) => l.id === selectedClip.laneId);
+                const lane = visualLanes[laneIdx];
+                if (laneIdx < 0 || !lane) return null;
+                return (
+                  <div style={{ top: laneIdx * 48, height: 48 }} className="absolute left-0 right-0 pointer-events-none"><div className="pointer-events-auto relative h-full">
+                    <ExcatTimelineClipCard clip={selectedClip} laneKind={lane.kind} assetName={selectedClip.mediaId ? p.doc.media[selectedClip.mediaId]?.name : undefined} leftPx={Math.round(ticksToSeconds(selectedClip.start) * pxPerSec)} widthPx={Math.max(24, Math.round(ticksToSeconds(selectedClip.length) * pxPerSec))} selected toolMode={p.toolMode} filmstripUrls={selectedClip.mediaId ? p.visualCache?.filmstrips.get(selectedClip.mediaId) : undefined} waveformPeaks={selectedClip.mediaId ? p.visualCache?.waveforms.get(selectedClip.mediaId) : undefined} labels={labels} onStartGesture={startClipGesture} onContextMenu={(e, c) => { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, clip: c }); }} onNudge={nudgeClip} />
+                  </div></div>
+                );
+              })()}
+            </div>
 
             {snapGuidePx !== null && <div style={{ left: snapGuidePx }} className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#00D4DA]/80 z-[8]" />}
-            <div style={{ left: playheadPx }} className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#00D4DA] z-10" />
+            <div ref={cursorRef} style={{ transform: `translate3d(${playheadPx}px, 0, 0)` }} className="pointer-events-none absolute top-0 left-0 bottom-0 w-0.5 bg-[#00D4DA] z-10 will-change-transform" />
           </div>
         </div>
       </div>
 
-      {ctxMenu && (
-        <ExcatClipContextMenu x={ctxMenu.x} y={ctxMenu.y} clip={ctxMenu.clip} playhead={p.playhead} dispatcher={p.dispatcher} t={p.t} labels={labels} onClose={() => setCtxMenu(null)} onClearSelection={() => p.onSelectClip(null)} />
-      )}
+      {ctxMenu && <ExcatClipContextMenu x={ctxMenu.x} y={ctxMenu.y} clip={ctxMenu.clip} playhead={p.getPlayhead?.() ?? p.playhead} dispatcher={p.dispatcher} t={p.t} labels={labels} onClose={() => setCtxMenu(null)} onClearSelection={() => p.onSelectClip(null)} />}
     </section>
   );
 }

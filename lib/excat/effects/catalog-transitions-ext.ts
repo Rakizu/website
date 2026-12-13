@@ -2,6 +2,7 @@
 
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 import type { MotionModifier } from './transitions-animations';
+import { evalGaussianFlashEnvelope, evalSeamlessZoomScale } from './transitions/transitions-physics';
 
 const EXT_TRANSITIONS: readonly [string, string, string][] = [
   ['transition:luma-wipe', 'Luma Wipe', 'Crisp gradient sweep transition'],
@@ -77,9 +78,9 @@ export function evalExtendedTransition(fx: ResolvedEffect, tProgress: number): P
     case 'transition:flash-glare':
     case 'transition:light-sweep':
     case 'transition:burn':
-      return { dipColor: '#FFFFFF', dipAmount: inv * (fx.effectId === 'transition:flash-glare' ? 0.95 : 0.8) };
+      return { dipColor: '#FFFFFF', dipAmount: evalGaussianFlashEnvelope(tProgress, fx.effectId === 'transition:flash-glare' ? 0.95 : 0.8, 0.22) };
     case 'transition:flash-black':
-      return { dipColor: '#000000', dipAmount: inv * 0.9 };
+      return { dipColor: '#000000', dipAmount: evalGaussianFlashEnvelope(tProgress, 0.9, 0.22) };
     case 'transition:blur-dissolve':
       return { scaleMul: 1 + invSmooth * 0.12, opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:zoom-out':
@@ -98,16 +99,16 @@ export function evalExtendedTransition(fx: ResolvedEffect, tProgress: number): P
     case 'transition:hyperzoom':
     case 'transition:crash-zoom':
     case 'transition:dolly-zoom': {
-      const zf = Number(fx.params.zoom_factor ?? 2.2);
-      return { scaleMul: 1 + invSmooth * (zf - 1) * 0.45, opacityMul: edge === 'out' ? 1 : smooth };
+      const zf = Math.max(0.4, Math.log(Math.max(1.2, Number(fx.params.zoom_factor ?? 2.5))));
+      return { scaleMul: evalSeamlessZoomScale(smooth, zf, edge === 'out' ? 'out' : 'in'), opacityMul: edge === 'out' ? 1 : smooth };
     }
     case 'transition:pull-out':
     case 'transition:liquid-warp':
     case 'transition:elastic-bounce':
-      return { scaleMul: 0.72 + 0.28 * smooth, opacityMul: edge === 'out' ? 1 : smooth };
+      return { scaleMul: evalSeamlessZoomScale(smooth, 0.85, edge === 'out' ? 'in' : 'out'), opacityMul: edge === 'out' ? 1 : smooth };
     case 'transition:exposure-flash':
     case 'transition:anamorphic-streak':
-      return { dipColor: '#FFFFFF', dipAmount: inv * Math.min(1, Number(fx.params.exposure_peak ?? 85) / 100) };
+      return { dipColor: '#FFFFFF', dipAmount: evalGaussianFlashEnvelope(tProgress, Math.min(1, Number(fx.params.exposure_peak ?? 85) / 100), 0.18) };
     case 'transition:paper-tear':
     case 'transition:ink-blot':
     case 'transition:glass-shatter':

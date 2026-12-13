@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { GpuTexturePool } from './gpu-texture-pool';
 import { EXCAT_FX_LAYER_WGSL } from './wgsl-fx-shader';
 
 interface GpuQueueLike {
@@ -26,6 +27,7 @@ interface GpuDeviceLike {
     };
     finish(): unknown;
   };
+  destroyed?: Promise<{ reason?: string }>;
   destroy?: () => void;
 }
 
@@ -36,8 +38,11 @@ interface GpuCanvasContextLike {
 
 export class ExcatWebGpuCompositor {
   private sourceTex: { createView(): unknown; destroy?: () => void } | null = null;
+  private curveTex: { createView(): unknown; destroy?: () => void } | null = null;
   private sourceSize: [number, number] = [0, 0];
   private lastLutKey = '';
+  private lost = false;
+  readonly texPool: GpuTexturePool;
 
   private constructor(
     private readonly device: GpuDeviceLike,
@@ -45,8 +50,19 @@ export class ExcatWebGpuCompositor {
     private readonly pipeline: { getBindGroupLayout(idx: number): unknown },
     private readonly sampler: unknown,
     private readonly uniformBuffer: unknown,
-    private readonly lutTexture: { createView(): unknown; destroy?: () => void }
-  ) {}
+    private readonly lutTexture: { createView(): unknown; destroy?: () => void },
+    supportsRgba16Float = false
+  ) {
+    this.texPool = new GpuTexturePool(supportsRgba16Float);
+    void this.device.destroyed?.then?.(() => {
+      this.lost = true;
+      this.texPool.destroyAll();
+    });
+  }
+
+  get isDeviceLost(): boolean {
+    return this.lost;
+  }
 
   static isAvailable(): boolean {
     return typeof navigator !== 'undefined' && 'gpu' in navigator;
@@ -55,9 +71,10 @@ export class ExcatWebGpuCompositor {
   static async create(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<ExcatWebGpuCompositor | null> {
     if (!ExcatWebGpuCompositor.isAvailable()) return null;
     try {
-      const navGpu = (navigator as unknown as { gpu: { requestAdapter(): Promise<{ requestDevice(): Promise<GpuDeviceLike> } | null>; getPreferredCanvasFormat(): string } }).gpu;
+      const navGpu = (navigator as unknown as { gpu: { requestAdapter(): Promise<{ requestDevice(): Promise<GpuDeviceLike>; features?: Set<string> } | null>; getPreferredCanvasFormat(): string } }).gpu;
       const adapter = await navGpu.requestAdapter();
       if (!adapter) return null;
+      const supportsF16 = Boolean(adapter.features?.has?.('shader-f16'));
       const device = await adapter.requestDevice();
       const context = canvas.getContext('webgpu') as unknown as GpuCanvasContextLike | null;
       if (!context) return null;
@@ -74,14 +91,25 @@ export class ExcatWebGpuCompositor {
       });
 
       const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-      // 24 float32 values = 96 bytes matching FxUniforms.
       const uniformBuffer = device.createBuffer({ size: 96, usage: 0x0040 | 0x0008 });
       const lutTexture = device.createTexture({ size: [289, 17], format: 'rgba8unorm', usage: 0x0004 | 0x0002 });
 
-      return new ExcatWebGpuCompositor(device, context, pipeline, sampler, uniformBuffer, lutTexture);
+      return new ExcatWebGpuCompositor(device, context, pipeline, sampler, uniformBuffer, lutTexture, supportsF16);
     } catch {
       return null;
     }
+  }
+
+  uploadCurveLut1D(curve256: Uint8Array): void {
+    if (this.lost || curve256.byteLength !== 256) return;
+    if (!this.curveTex) {
+      this.curveTex = this.device.createTexture({ size: [256, 1], format: 'rgba8unorm', usage: 0x0004 | 0x0002 });
+    }
+    const rgba = new Uint8Array(256 * 4);
+    for (let i = 0; i < 256; i += 1) {
+      rgba[i * 4] = curve256[i]; rgba[i * 4 + 1] = curve256[i]; rgba[i * 4 + 2] = curve256[i]; rgba[i * 4 + 3] = 255;
+    }
+    this.device.queue.writeTexture({ texture: this.curveTex }, rgba as unknown as BufferSource, { bytesPerRow: 256 * 4, rowsPerImage: 1 }, [256, 1]);
   }
 
   uploadLut17(key: string, rgbaAtlas: Uint8Array): void {
@@ -131,7 +159,9 @@ export class ExcatWebGpuCompositor {
   }
 
   dispose(): void {
+    this.texPool.destroyAll();
     this.sourceTex?.destroy?.();
+    this.curveTex?.destroy?.();
     this.lutTexture.destroy?.();
     this.device.destroy?.();
   }

@@ -20,6 +20,7 @@ const GPU_FX_MODE_MAP: Readonly<Record<string, number>> = {
   'fx:invert': 9,
   'fx:flash': 10, 'fx:strobe': 10, 'fx:flicker': 10, 'fx:beat-pulse': 10,
   'fx:split-screen-4': 11,
+  'vfx:turbulent-displace': 12, 'vfx:liquid-warp': 12, 'vfx:glass-ripple': 12,
 };
 
 const GPU_COLOR_IDS = new Set(['color:adjust', 'color:vignette', 'color:mono', 'color:cinematic', 'lut:cube17']);

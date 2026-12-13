@@ -50,6 +50,8 @@ scope.addEventListener('message', (ev: MessageEvent<ExcatWorkerRequest>) => {
           storage,
           projectId: req.projectId,
           pcmByMediaId: req.pcmByMediaId,
+          fileHandle: req.fileHandle,
+          useOpfsStream: req.useOpfsStream,
           signal: ctrl.signal,
           onProgress: (exportEvent) => postMsg({ type: 'progress', percent: exportEvent.percent, stage: exportEvent.stage, exportEvent }),
         });

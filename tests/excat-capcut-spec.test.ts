@@ -5,19 +5,37 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { CONCAT_PERMISSIVE_MODELS } from '@/lib/excat/ai/concat-model-catalog';
+import { DepthAndObjectWipeEngine } from '@/lib/excat/ai/depth-map-renderer';
 import { trackObjectAcrossProxyFrames, trackedSamplesToKeyframes, type ProxyGrayFrame } from '@/lib/excat/ai/object-tracker';
 import { TemporalEffectStateStore } from '@/lib/excat/ai/temporal-state';
+import { computeMaskSdf2D } from '@/lib/excat/ai/body-fx-renderer';
+import { detectAudioBeats } from '@/lib/excat/ai/beat-detector';
 import { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import { probeBrowserCapabilities } from '@/lib/excat/core/browser-capabilities';
 import { createEmptyDocument } from '@/lib/excat/core/factory';
-import { evaluateKeyframes } from '@/lib/excat/core/keyframes';
+import { evalEase, evaluateKeyframes } from '@/lib/excat/core/keyframes';
+import { buildMonotoneCurveLut256, computeDepthParallaxUv, computeThinLensCoC, evalCameraWiggle1D, mirrorUv01 } from '@/lib/excat/core/noise-and-curves';
+import { assertAcyclicSequenceDag, collectSequenceDagOrder } from '@/lib/excat/core/sequence-dag';
 import { asLen, asTick, FPS_PRESETS, secondsToTicks } from '@/lib/excat/core/ticks';
 import { clampTransitionDuration } from '@/lib/excat/core/transition-clamp';
+import { validateDocument } from '@/lib/excat/core/validator';
 import { toCanonicalEffectSchemaJson } from '@/lib/excat/effects/effect-schema-json';
 import { listEffects } from '@/lib/excat/effects/index';
+import { evaluateClipMotion } from '@/lib/excat/effects/transitions-animations';
+import { evalBrownConradyFisheye, evalGaussianFlashEnvelope, evalLumaMatteAlpha, evalSeamlessZoomScale, evalShutterRollV } from '@/lib/excat/effects/transitions/transitions-physics';
 import { computeRotationAwareAutoZoom } from '@/lib/excat/effects/vfx/motion-math';
+import { applyDeepGlowToRgba, applyDirectionalBlurToRgba, applyHalationToRgba, applyTurbulentDisplaceToRgba, estimateLucasKanadeFlow } from '@/lib/excat/effects/vfx/optics-physics';
+import { createExportTarget, probeBestEncoderMode } from '@/lib/excat/export/stream-target';
+import { exportShareablePresetJson, importShareablePresetJson } from '@/lib/excat/host/effect-preset-json';
+import { SmartRenderCacheManager, isHeavyRenderClip } from '@/lib/excat/host/smart-render-cache';
+import { MemoryStorageAdapter } from '@/lib/excat/host/storage';
 import { mixAudioBuffersOffline, collectAudioClipSpecs } from '@/lib/excat/media/audio-graph';
 import { computeLufsMakeupGainDb, measureIntegratedLufs } from '@/lib/excat/media/audio-loudness';
+import { computeBandEnergyEnvelope, computeSidechainDuckEnvelope } from '@/lib/excat/media/audio-reactive';
 import { computeAudioSpectrumBins, sampleSpectrumAtTime } from '@/lib/excat/media/audio-spectrum-cache';
+import { ExcatPlaybackClock } from '@/lib/excat/media/playback-clock';
+import { ExcatTransientStore } from '@/lib/excat/media/transient-store';
 import { SFX_PRO_CATALOG } from '@/lib/excat/media/sfx/sfx-catalog-loader';
 import { VOICE_FX_PRO_CATALOG } from '@/lib/excat/media/voice-fx-presets-pro';
 import { planFrame } from '@/lib/excat/render/frame-planner';
@@ -182,4 +200,162 @@ test('Audio DSP Parity (-14 LUFS Normalization, Equal-Power Pan, Reverb Tail, Sp
   const tracked = trackObjectAcrossProxyFrames([f0, f1], { cxNorm: 0, cyNorm: 0 });
   assert.ok(tracked[1].dx > 0, 'Block-SAD tracker must detect rightward +x object displacement');
   assert.equal(trackedSamplesToKeyframes(tracked).xKeys.length, 2);
+});
+
+test('Fase 1 Security, Determinism, Physics Shaders, Transient Store & Clock Sync', () => {
+  const caps = probeBrowserCapabilities();
+  assert.equal(typeof caps.webgpu, 'boolean');
+
+  // Security guards on Shareable Preset JSON
+  const goodPreset = exportShareablePresetJson({
+    version: 1,
+    name: 'CapCut Velocity Glow',
+    nodes: [{ id: 'n1', type: 'deep_glow', enabled: true, blendMode: 'difference', params: { intensity: 0.8 }, audioLink: { targetParam: 'intensity', minHz: 20, maxHz: 120, gain: 0.5 } }],
+  });
+  assert.equal(importShareablePresetJson(goodPreset).ok, true);
+  assert.equal(importShareablePresetJson('{"version":1,"name":"x","__proto__":{"polluted":true},"nodes":[{"id":"1","type":"a","enabled":true,"blendMode":"normal","params":{}}]}').ok, false);
+  assert.equal(importShareablePresetJson('x'.repeat(260 * 1024)).ok, false);
+
+  // Transient Store zero-rerender + Scrub coalescing + Audio Clock Sync
+  const ts = new ExcatTransientStore();
+  ts.enqueueScrub(asTick(100));
+  ts.enqueueScrub(asTick(250));
+  assert.equal(ts.consumePendingScrub(), 250);
+  assert.equal(ts.consumePendingScrub(), null);
+
+  let fakeNow = 1000;
+  let audioTime = 2.0;
+  let reactEmits = 0;
+  const clk = new ExcatPlaybackClock({ now: () => fakeNow, audioTimeSecProvider: () => audioTime, frameBudgetMs: 16.6 });
+  clk.subscribe(() => { reactEmits += 1; });
+  clk.play();
+  assert.equal(reactEmits, 1);
+  fakeNow = 1016; audioTime = 2.5;
+  clk.advance(asLen(secondsToTicks(10)), false);
+  assert.equal(reactEmits, 1, '60Hz advance(emitReact=false) must emit 0 React updates');
+  assert.equal(Math.round(clk.getPlayheadNow() / 705_600_000 * 10) / 10, 0.5);
+
+  // Bezier Newton-Raphson extremes + Mirror UV + Wiggle + Deep Glow + Halation + LK + SDF
+  assert.ok(evalEase({ bezier: [0.34, 1.56, 0.64, 1] }, 0.5) > 1.0);
+  assert.equal(evalEase({ bezier: [0, 0, 1, 1] }, 0.5), 0.5);
+  assert.equal(mirrorUv01(1.25), 0.75);
+  assert.ok(Math.abs(evalCameraWiggle1D(1.002, 10, 2, 17) - evalCameraWiggle1D(1.0, 10, 2, 17)) < 0.25);
+  const motion = evaluateClipMotion(0.5, 2.0, [{ instanceId: 'fx1', effectId: 'vfx:camera-shake-pro', category: 'stylize', params: { range_amplitude: 40, speed_hz: 30, auto_zoom: 1.05 } }]);
+  assert.ok(motion.scaleMul > 1.04);
+
+  const img = new Uint8ClampedArray(16 * 16 * 4).fill(20);
+  const mid = (8 * 16 + 8) * 4;
+  img[mid] = 250; img[mid + 1] = 245; img[mid + 2] = 240; img[mid + 3] = 255;
+  const gBuf = new Uint8ClampedArray(img); applyDeepGlowToRgba(gBuf, 16, 16, 0.4, 1.2, 0.7);
+  assert.ok(gBuf[(8 * 16 + 9) * 4] > 25);
+  const hBuf = new Uint8ClampedArray(img); applyHalationToRgba(hBuf, 16, 16, 0.4, 0.9);
+  assert.ok(hBuf[(8 * 16 + 9) * 4] > hBuf[(8 * 16 + 9) * 4 + 2]);
+  applyDirectionalBlurToRgba(new Uint8ClampedArray(img), 16, 16, 4, 0, 5);
+  applyTurbulentDisplaceToRgba(new Uint8ClampedArray(img), 16, 16, 0.05, 4, 0.5);
+
+  const curve = buildMonotoneCurveLut256([{ x: 0, y: 0 }, { x: 0.5, y: 0.7 }, { x: 1, y: 1 }]);
+  assert.equal(curve[0], 0); assert.ok(curve[128] > 165); assert.equal(curve[255], 255);
+  assert.ok(Number.isFinite(estimateLucasKanadeFlow(new Uint8Array(64), new Uint8Array(64), 8, 8).vx));
+
+  const mask = new Uint8Array(256); mask[8 * 16 + 8] = 255;
+  assert.equal(computeMaskSdf2D(mask, 16, 16)[8 * 16 + 8], 0);
+  assert.ok(computeThinLensCoC(4, 1.5, 2) > 0);
+  assert.ok(computeDepthParallaxUv(0.5, 0.5, 0.8, 0.5, 0.1, 0).u > 0.5);
+  assert.ok(evalSeamlessZoomScale(0.5, 1.6, 'in') < 1 && evalSeamlessZoomScale(0.5, 1.6, 'out') > 1);
+  assert.ok(evalGaussianFlashEnvelope(0.5, 0.9, 0.16) > evalGaussianFlashEnvelope(0.1, 0.9, 0.16));
+  assert.equal(evalShutterRollV(0.98, 0, 1).blackout, true);
+  assert.ok(evalBrownConradyFisheye(0.8, 0.8, 0.5).u <= 1);
+  assert.ok(evalLumaMatteAlpha(0.7, 0.5, 0.1) > 0.9);
+
+  // Silence guard + Spectral Flux + Sidechain Ducking + Diamond DAG order
+  assert.equal(detectAudioBeats(new Float32Array(16_000), 16_000).length, 0);
+  const pulsePcm = new Float32Array(16_000 * 2);
+  for (const t of [0.25, 0.75, 1.25, 1.75]) {
+    const start = Math.round(t * 16_000);
+    for (let i = 0; i < 400; i += 1) pulsePcm[start + i] = Math.sin((2 * Math.PI * 120 * i) / 16_000) * 0.9;
+  }
+  assert.ok(detectAudioBeats(pulsePcm, 16_000, { minGapSec: 0.25 }).length >= 3);
+  assert.ok(computeBandEnergyEnvelope(pulsePcm, 16_000, 20, 60, 180, 0.3).length >= 30);
+  assert.ok(computeSidechainDuckEnvelope(pulsePcm, 16_000, -20, 4, 10, 250)[Math.round(0.26 * 16_000)] < 0.7);
+
+  const doc = createEmptyDocument({ width: 1920, height: 1080, rate: FPS_PRESETS[4], background: '#000000' });
+  assert.deepEqual(assertAcyclicSequenceDag(doc), []);
+  assert.deepEqual(collectSequenceDagOrder(doc), [doc.activeSequenceId]);
+});
+
+test('Fase 3 & 4: Z-Depth, Object Wipe Seek-Reset, Smart Cache, Diamond Sub-Comp DAG & Stream Export Target', async () => {
+  const depthModel = CONCAT_PERMISSIVE_MODELS.find((m) => m.id === 'depth-anything-v2-small');
+  assert.ok(depthModel && depthModel.license === 'Apache-2.0' && depthModel.sha256.length === 64);
+
+  const wipeEngine = new DepthAndObjectWipeEngine();
+  const rgba = new Uint8ClampedArray(16 * 16 * 4).fill(180);
+  const depth = wipeEngine.estimateProxyDepthMap(rgba, 16, 16);
+  assert.equal(depth.length, 256);
+  wipeEngine.applyDepthDofAndParallax(rgba, depth, 16, 16, 0.7, 1.5, 0.05, 0);
+  const f1 = wipeEngine.accumulateObjectWipeMask('c1', 0, new Uint8Array([200, 0, 0, 0]), 2, 2);
+  assert.equal(f1.didReset, true);
+  const f2 = wipeEngine.accumulateObjectWipeMask('c1', 1, new Uint8Array([0, 220, 0, 0]), 2, 2);
+  assert.equal(f2.didReset, false);
+  assert.equal(f2.wipeMask[0], 200);
+  assert.equal(f2.wipeMask[1], 220);
+  const fJump = wipeEngine.accumulateObjectWipeMask('c1', 5, new Uint8Array([0, 0, 240, 0]), 2, 2);
+  assert.equal(fJump.didReset, true);
+  assert.equal(fJump.wipeMask[0], 0);
+
+  // Smart Cache idle pause & invalidation
+  const smart = new SmartRenderCacheManager();
+  const storage = new MemoryStorageAdapter();
+  const heavyClip = {
+    id: 'clip_heavy', laneId: 'lane_v', kind: 'media' as const, mediaId: 'm1', start: asTick(0), length: asLen(secondsToTicks(2)),
+    sourceIn: asTick(0), speed: { kind: 'constant' as const, rate: 1 }, volume: 1, muted: false, reversed: false, blend: 'normal' as const,
+    fadeIn: asLen(0), fadeOut: asLen(0), title: null, linkGroup: null,
+    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false }, crop: { left: 0, top: 0, right: 1, bottom: 1 },
+    keyframes: {}, effects: [{ id: 'fx_h', effectId: 'body:electric-aura', enabled: true, params: {} }], disabled: false,
+  };
+  assert.equal(isHeavyRenderClip(heavyClip), true);
+  smart.markUserInteraction(1000);
+  assert.equal(smart.isIdle(1100, 350), false);
+  await smart.cacheSegmentFrame(storage, 'p_smart', heavyClip, 0, new Uint8Array([1, 2, 3, 4]));
+  assert.equal(smart.getStatus(heavyClip), 'cached');
+  smart.invalidateClip('clip_heavy');
+  assert.equal(smart.getStatus(heavyClip), 'uncached');
+
+  // Recursive Diamond Sub-Comp DAG (Main -> [SubB, SubC] -> SubD) + Cycle Rejection
+  const base = createEmptyDocument({ width: 1280, height: 720, rate: FPS_PRESETS[4], background: '#000000' });
+  const mainId = base.activeSequenceId;
+  const vLane = base.sequences[mainId].laneOrder[1];
+  const makeSub = (id: string, clips: typeof base.sequences[string]['clips']) => ({
+    ...base.sequences[mainId], id, name: id, clips,
+  });
+  const baseClip = (id: string, mediaId: string, startSec: number) => ({
+    ...heavyClip, id, laneId: vLane, mediaId, start: asTick(secondsToTicks(startSec)), length: asLen(secondsToTicks(2)), effects: [],
+  });
+  const diamondDoc = {
+    ...base,
+    sequenceOrder: [mainId, 'sub_b', 'sub_c', 'sub_d'],
+    sequences: {
+      [mainId]: { ...base.sequences[mainId], clips: { cb: baseClip('cb', 'seq:sub_b', 0), cc: baseClip('cc', 'seq:sub_c', 2) } },
+      sub_b: makeSub('sub_b', { cd1: baseClip('cd1', 'seq:sub_d', 0) }),
+      sub_c: makeSub('sub_c', { cd2: baseClip('cd2', 'seq:sub_d', 0) }),
+      sub_d: makeSub('sub_d', {}),
+    },
+  };
+  assert.deepEqual(validateDocument(diamondDoc), []);
+  const order = collectSequenceDagOrder(diamondDoc);
+  assert.equal(order.filter((id) => id === 'sub_d').length, 1);
+  const frame = planFrame(diamondDoc, asTick(0));
+  assert.ok(frame.subPlans?.['sub_b@0']?.subPlans?.['sub_d@0']);
+
+  const cyclicDoc = {
+    ...diamondDoc,
+    sequences: { ...diamondDoc.sequences, sub_d: makeSub('sub_d', { cyc: baseClip('cyc', `seq:${mainId}`, 0) }) },
+  };
+  assert.ok(validateDocument(cyclicDoc).some((e) => e.includes('Circular nested sequence')));
+
+  // Streaming Target & Encoder Probe Fallback
+  const encProbe = await probeBestEncoderMode(1280, 720, 30, 'avc', 'mp4');
+  assert.ok(['hardware', 'software'].includes(encProbe.mode));
+  const memTarget = await createExportTarget({ useOpfsStream: false });
+  assert.equal(memTarget.sinkMode, 'memory-buffer');
+  await memTarget.abort();
 });

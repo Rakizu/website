@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Crop, Maximize, Pause, Play, SkipBack, StepBack, StepForward, X } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { FractionalStroke } from '@/lib/excat/ai/mask-store';
@@ -9,6 +9,7 @@ import { asTick, formatTimecode, type FrameRate, type Tick, type TickLen } from 
 import type { ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import type { StereoLevels } from '@/lib/excat/media/realtime-audio';
+import type { TransientPlayheadListener } from '@/lib/excat/media/transient-store';
 import type { CompositorBackendKind } from '@/lib/excat/render/compositor-bridge';
 import type { PreviewQualityMode } from '@/hooks/excat/useExcatTransport';
 import { ExcatMaskBrushOverlay } from './monitor/ExcatMaskBrushOverlay';
@@ -35,6 +36,7 @@ interface ExcatPreviewMonitorProps {
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly maskBrushOpen?: boolean;
+  readonly subscribePlayhead?: (fn: TransientPlayheadListener) => () => void;
   readonly onCommitMaskStroke?: (stroke: FractionalStroke) => void;
   readonly onCloseMaskBrush?: () => void;
   readonly onChangeQuality: (q: PreviewQualityMode) => void;
@@ -64,6 +66,7 @@ export function ExcatPreviewMonitor({
   locale,
   t,
   maskBrushOpen,
+  subscribePlayhead,
   onCommitMaskStroke,
   onCloseMaskBrush,
   onChangeQuality,
@@ -74,7 +77,15 @@ export function ExcatPreviewMonitor({
   onCaptureStill,
 }: ExcatPreviewMonitorProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const timecodeRef = useRef<HTMLSpanElement>(null);
   const [cropMode, setCropMode] = useState(false);
+
+  useEffect(() => {
+    if (!subscribePlayhead) return;
+    return subscribePlayhead((t) => {
+      if (timecodeRef.current) timecodeRef.current.textContent = formatTimecode(t, fps);
+    });
+  }, [subscribePlayhead, fps]);
 
   const toggleFullscreen = () => {
     const el = stageRef.current;
@@ -115,7 +126,7 @@ export function ExcatPreviewMonitor({
 
       <div className="h-9 px-2.5 bg-[#161619] border-t border-white/10 flex items-center justify-between gap-2 text-xs shrink-0">
         <div className="font-mono text-[11px] font-bold tabular-nums shrink-0">
-          <span className="text-[#00D4DA]">{formatTimecode(playhead, fps)}</span>
+          <span ref={timecodeRef} className="text-[#00D4DA]">{formatTimecode(playhead, fps)}</span>
           <span className="text-[#52525B] mx-1">/</span>
           <span className="text-[#A1A1AA]">{formatTimecode(durationTicks, fps)}</span>
         </div>

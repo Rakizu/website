@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output } from 'mediabunny';
+import { evictOpfsCacheIfNeeded, recordOpfsCacheAccess } from './opfs-quota-lru';
 import { hashStringHex, writeAtomic, type ExcatStorageAdapter } from './storage';
 
 const PROXY_DIVISOR = 4;
@@ -81,6 +82,8 @@ export async function ensureVideoProxy(
 
     if (!target.buffer) throw new Error('Proxy encoder produced an empty buffer');
     await writeAtomic(storage, cachePath, new Uint8Array(target.buffer));
+    await recordOpfsCacheAccess(storage, projectId, cachePath, target.buffer.byteLength);
+    await evictOpfsCacheIfNeeded(storage, projectId);
     opts?.onProgress?.(100);
     return { cachePath, cached: false };
   } finally {

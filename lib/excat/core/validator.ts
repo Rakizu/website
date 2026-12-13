@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { sourceSpan } from './keyframes';
+import { assertAcyclicSequenceDag, SUBCOMP_PREFIX } from './sequence-dag';
 import type { ClipItem, ExcatDocument, Sequence } from './types';
 
 export interface DocumentChanges {
@@ -35,11 +36,16 @@ function validateClip(doc: ExcatDocument, seq: Sequence, clip: ClipItem, errors:
   if (!wantsTitle && clip.title) errors.push(`Clip ${clip.id}: non-title clip cannot hold title payload`);
 
   if (clip.kind === 'media') {
-    const asset = clip.mediaId ? doc.media[clip.mediaId] : undefined;
-    if (!asset) {
-      errors.push(`Clip ${clip.id}: missing media ${clip.mediaId ?? 'null'}`);
-    } else if ((asset.kind === 'video' || asset.kind === 'audio') && clip.sourceIn + sourceSpan(clip) > asset.duration) {
-      errors.push(`Clip ${clip.id}: source range exceeds media duration`);
+    if (clip.mediaId?.startsWith(SUBCOMP_PREFIX)) {
+      const subId = clip.mediaId.slice(SUBCOMP_PREFIX.length);
+      if (!doc.sequences[subId]) errors.push(`Clip ${clip.id}: missing nested sequence ${subId}`);
+    } else {
+      const asset = clip.mediaId ? doc.media[clip.mediaId] : undefined;
+      if (!asset) {
+        errors.push(`Clip ${clip.id}: missing media ${clip.mediaId ?? 'null'}`);
+      } else if ((asset.kind === 'video' || asset.kind === 'audio') && clip.sourceIn + sourceSpan(clip) > asset.duration) {
+        errors.push(`Clip ${clip.id}: source range exceeds media duration`);
+      }
     }
   }
 }
@@ -47,6 +53,7 @@ function validateClip(doc: ExcatDocument, seq: Sequence, clip: ClipItem, errors:
 export function validateDocument(doc: ExcatDocument): string[] {
   const errors: string[] = [];
   if (!doc.sequences[doc.activeSequenceId]) errors.push(`Missing active sequence ${doc.activeSequenceId}`);
+  errors.push(...assertAcyclicSequenceDag(doc));
 
   for (const seqId of doc.sequenceOrder) {
     const seq = doc.sequences[seqId];

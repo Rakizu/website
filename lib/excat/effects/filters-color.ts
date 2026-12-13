@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { applyPresetFilterToRgba } from './catalog-filters-looks';
+import { applyColorCurvesToRgba, COLOR_CURVES_DESCRIPTOR } from './color-curves';
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 import { applyLut17ToRgba, decodeLut17Base64 } from './lut-bridge';
 
@@ -72,6 +73,7 @@ export const COLOR_EFFECT_DESCRIPTORS: readonly EffectDescriptor[] = [
       { kind: 'range', key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.02, defaultValue: 1 },
     ],
   },
+  COLOR_CURVES_DESCRIPTOR,
 ];
 
 function clamp255(v: number): number {
@@ -156,6 +158,8 @@ export function applyColorEffectsToRgba(
     } else if (fx.effectId === 'lut:cube17') {
       const table = decodeLut17Base64(String(fx.params.lutBase64 ?? ''));
       if (table) applyLut17ToRgba(rgba, table, num(fx.params, 'strength', 1));
+    } else if (fx.effectId === 'color:curves') {
+      applyColorCurvesToRgba(rgba, fx.params);
     } else {
       applyPresetFilterToRgba(rgba, fx);
     }

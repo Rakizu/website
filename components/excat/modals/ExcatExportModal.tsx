@@ -21,6 +21,7 @@ import {
   type ExportVideoCodec,
 } from '@/lib/excat/export/export-capabilities';
 import { computeSequenceDuration, type ExportProgressEvent } from '@/lib/excat/export/video-exporter';
+import { pickSaveFileHandle, probeBestEncoderMode, type ExportEncoderMode, type ExportSinkMode, type FileSystemFileHandleLike } from '@/lib/excat/export/stream-target';
 import { runExportInWorker } from '@/lib/excat/workers/worker-client';
 import type { ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
@@ -29,6 +30,7 @@ import { triggerBlobDownload } from '@/hooks/excat/session-helpers';
 import { ExcatCoverPicker } from './ExcatCoverPicker';
 import { ExcatExportApartBar } from './ExcatExportApartBar';
 import { ExcatExportSettingsGrid } from './ExcatExportSettingsGrid';
+import { ExcatExportStreamStatus } from './ExcatExportStreamStatus';
 
 interface ExcatExportModalProps {
   readonly open: boolean;
@@ -59,6 +61,9 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
   const [hdr10Supported, setHdr10Supported] = useState(false);
   const [supported, setSupported] = useState<Record<ExportVideoCodec, boolean> | null>(null);
   const [progress, setProgress] = useState<ExportProgressEvent | null>(null);
+  const [encoderMode, setEncoderMode] = useState<ExportEncoderMode | null>(null);
+  const [streamToDisk, setStreamToDisk] = useState(false);
+  const [lastSinkMode, setLastSinkMode] = useState<ExportSinkMode | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -70,11 +75,15 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
     if (!open) return;
     let active = true;
     const fps = fpsOpt.rate.num / fpsOpt.rate.den;
-    void Promise.all([probeSupportedExportCodecs(dims.width, dims.height, fps), probeHdr10Support(dims.width, dims.height, fps)]).then(([cRes, hRes]) => {
-      if (active) { setSupported(cRes); setHdr10Supported(hRes); }
+    void Promise.all([
+      probeSupportedExportCodecs(dims.width, dims.height, fps),
+      probeHdr10Support(dims.width, dims.height, fps),
+      probeBestEncoderMode(dims.width, dims.height, fps, codec, container),
+    ]).then(([cRes, hRes, encRes]) => {
+      if (active) { setSupported(cRes); setHdr10Supported(hRes); setEncoderMode(encRes.mode); }
     });
     return () => { active = false; };
-  }, [open, dims.width, dims.height, fpsOpt]);
+  }, [open, dims.width, dims.height, fpsOpt, codec, container]);
 
   if (!open) return null;
 
@@ -96,13 +105,18 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
       setErrorMsg(locale === 'en' ? 'Add at least 1 clip before exporting.' : 'Tambahkan minimal 1 klip sebelum ekspor.');
       return;
     }
+    let fileHandle: FileSystemFileHandleLike | null = null;
+    if (streamToDisk) {
+      const picked = await pickSaveFileHandle(`${cleanName}-${dims.width}x${dims.height}`, container);
+      if (picked.status === 'cancelled') return;
+      if (picked.status === 'picked') fileHandle = picked.handle;
+    }
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
-      const res = await runExportInWorker({
-        doc, framePool, spec, storage, projectId, pcmByMediaId: Object.fromEntries(pcmMap.entries()), signal: ctrl.signal, onProgress: setProgress,
-      });
-      triggerBlobDownload(res.blob, `${cleanName}-${dims.width}x${dims.height}.${container}`);
+      const res = await runExportInWorker({ doc, framePool, spec, storage, projectId, pcmByMediaId: Object.fromEntries(pcmMap.entries()), fileHandle, useOpfsStream: !fileHandle, signal: ctrl.signal, onProgress: setProgress });
+      if (res.sinkMode) setLastSinkMode(res.sinkMode);
+      if (res.sinkMode !== 'file-stream') triggerBlobDownload(res.blob, `${cleanName}-${dims.width}x${dims.height}.${container}`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Export failed');
     } finally {
@@ -135,6 +149,8 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
             <span className="text-[#E4E4E7]">Output: {dims.width}x{dims.height} · {fpsOpt.label}</span>
             <span className="font-mono text-[#00D4DA]">~{estMb} MB</span>
           </div>
+
+          <ExcatExportStreamStatus progress={progress} encoderMode={encoderMode} streamToDisk={streamToDisk} lastSinkMode={lastSinkMode} onToggleStreamToDisk={() => setStreamToDisk((v) => !v)} />
 
           {errorMsg && <div role="alert" className="p-2 rounded bg-red-500/15 border border-red-400/40 text-red-300">{errorMsg}</div>}
           {progress && (

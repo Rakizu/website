@@ -49,7 +49,7 @@ export function planSingleClip(
   const particleEffects = resolved.filter((e) => e.category === 'particle');
   const stylizeEffects = resolved.filter((e) => e.category === 'stylize' || e.category === 'key');
   const masks = resolved.filter((e) => e.category === 'mask');
-  const motionEffects = resolved.filter((e) => e.category === 'transition' || e.category === 'animation');
+  const motionEffects = resolved.filter((e) => e.category === 'transition' || e.category === 'animation' || e.effectId === 'vfx:camera-shake-pro' || e.effectId === 'vfx:rebound-swing');
 
   const motionT = motionWindowSec ? motionWindowSec.elapsed : ticksToSeconds(clampedT);
   const motionDur = motionWindowSec ? motionWindowSec.duration : ticksToSeconds(clip.length);

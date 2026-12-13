@@ -85,7 +85,7 @@ const clipSchema = z.object({
     opacity: z.number(), flipX: z.boolean(), flipY: z.boolean(),
   }),
   crop: z.object({ left: z.number(), top: z.number(), right: z.number(), bottom: z.number() }),
-  blend: z.enum(['normal', 'screen', 'multiply', 'overlay', 'add', 'soft-light']),
+  blend: z.enum(['normal', 'screen', 'multiply', 'overlay', 'add', 'soft-light', 'difference']),
   volume: z.number().nonnegative(),
   pan: z.number().min(-1).max(1).optional(),
   loop: z.boolean().optional(),

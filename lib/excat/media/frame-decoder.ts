@@ -32,29 +32,12 @@ export class MediaFramePool {
     this.reverseStorage = { storage, projectId };
   }
 
-  registerMedia(
-    mediaId: string,
-    originalBlob: Blob,
-    kind: 'video' | 'audio' | 'image',
-    proxyBlob?: Blob,
-    fingerprint?: string
-  ): void {
+  registerMedia(mediaId: string, originalBlob: Blob, kind: 'video' | 'audio' | 'image', proxyBlob?: Blob, fingerprint?: string): void {
     this.media.set(mediaId, { kind, original: originalBlob, proxy: proxyBlob, fingerprint });
   }
-
-  attachProxy(mediaId: string, proxyBlob: Blob): void {
-    const entry = this.media.get(mediaId);
-    if (entry) entry.proxy = proxyBlob;
-  }
-
-  aliasMedia(sourceId: string, targetId: string): void {
-    const entry = this.media.get(sourceId);
-    if (entry) this.media.set(targetId, entry);
-  }
-
-  exportMediaSnapshot(): readonly { readonly id: string; readonly kind: 'video' | 'audio' | 'image'; readonly blob: Blob; readonly proxy?: Blob; readonly fingerprint?: string }[] {
-    return [...this.media.entries()].map(([id, m]) => ({ id, kind: m.kind, blob: m.original, proxy: m.proxy, fingerprint: m.fingerprint }));
-  }
+  attachProxy(mediaId: string, proxyBlob: Blob): void { const e = this.media.get(mediaId); if (e) e.proxy = proxyBlob; }
+  aliasMedia(sourceId: string, targetId: string): void { const e = this.media.get(sourceId); if (e) this.media.set(targetId, e); }
+  exportMediaSnapshot() { return [...this.media.entries()].map(([id, m]) => ({ id, kind: m.kind, blob: m.original, proxy: m.proxy, fingerprint: m.fingerprint })); }
 
   private putCachedFrame(key: string, frame: CanvasImageSource): void {
     if (this.frameCache.has(key)) this.frameCache.delete(key);
@@ -89,8 +72,12 @@ export class MediaFramePool {
     if (!entry || entry.kind !== 'video') return Promise.resolve(null);
     const useProxy = mode === 'proxy' && Boolean(entry.proxy);
     const readerKey = `${mediaId}:${useProxy ? 'proxy' : 'original'}`;
-    const existing = this.readers.get(readerKey);
-    if (existing) return existing;
+    const res = this.readers.get(readerKey);
+    if (res) { this.readers.delete(readerKey); this.readers.set(readerKey, res); return res; }
+    if (this.readers.size >= 4) {
+      const oldest = this.readers.keys().next().value;
+      if (oldest) { const p = this.readers.get(oldest); this.readers.delete(oldest); void p?.then((r) => r?.input.dispose()).catch(() => undefined); }
+    }
 
     const blob = useProxy && entry.proxy ? entry.proxy : entry.original;
     const promise = (async () => {
@@ -145,10 +132,14 @@ export class MediaFramePool {
 
     const reader = await this.getReader(mediaId, mode);
     if (!reader) return null;
-    const wrapped = await reader.sink.getCanvas(Math.max(0, sourceTimeSec));
+    const wrapped = await reader.sink.getCanvas(Math.max(0, sourceTimeSec)).catch(() => null);
     if (!wrapped) return null;
-    this.putCachedFrame(cacheKey, wrapped.canvas);
-    return wrapped.canvas;
+    try {
+      this.putCachedFrame(cacheKey, wrapped.canvas);
+      return wrapped.canvas;
+    } catch {
+      return null;
+    }
   }
 
   prefetchAhead(mediaId: string, timesSec: readonly number[], mode: DecodeQualityMode): void {

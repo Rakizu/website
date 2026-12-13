@@ -12,13 +12,28 @@ function cubicBezier(p1: number, p2: number, t: number): number {
   return 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t;
 }
 
+function cubicBezierDeriv(p1: number, p2: number, t: number): number {
+  const mt = 1 - t;
+  return 3 * mt * mt * p1 + 6 * mt * t * (p2 - p1) + 3 * t * t * (1 - p2);
+}
+
+/** Hybrid Newton-Raphson (tol 1e-6) with bisection fallback for exact Graph Editor Bezier curves. */
 function solveBezier(x1: number, y1: number, x2: number, y2: number, x: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  let u = x;
+  for (let i = 0; i < 6; i += 1) {
+    const err = cubicBezier(x1, x2, u) - x;
+    const deriv = cubicBezierDeriv(x1, x2, u);
+    if (Math.abs(err) < 1e-6) return cubicBezier(y1, y2, u);
+    if (Math.abs(deriv) < 1e-6) break;
+    u = clamp01(u - err / deriv);
+  }
   let lo = 0;
   let hi = 1;
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     const mid = (lo + hi) * 0.5;
-    const est = cubicBezier(x1, x2, mid);
-    if (est < x) lo = mid;
+    if (cubicBezier(x1, x2, mid) < x) lo = mid;
     else hi = mid;
   }
   return cubicBezier(y1, y2, (lo + hi) * 0.5);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { SUBCOMP_PREFIX } from '../core/sequence-dag';
 import { ticksToSeconds } from '../core/ticks';
 import type { BlendMode } from '../core/types';
 import { applyColorEffectsToRgba, applyMasksToRgba, applyStylizeEffectsToRgba } from '../effects/index';
@@ -18,6 +19,7 @@ export const COMPOSITE_MAP: Record<BlendMode, GlobalCompositeOperation> = {
   overlay: 'overlay',
   add: 'lighter',
   'soft-light': 'soft-light',
+  difference: 'difference',
 };
 
 function sourceDimensions(src: CanvasImageSource): { width: number; height: number } {
@@ -134,13 +136,33 @@ export function renderFramePlanCanvas2D(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   plan: FramePlan,
   resolveSource: SourceFrameResolver,
-  extras?: RenderLayerExtras
+  extras?: RenderLayerExtras,
+  inheritedSubCache?: Map<string, CanvasImageSource>
 ): void {
   ctx.save();
   ctx.fillStyle = plan.background || '#000000';
   ctx.fillRect(0, 0, plan.width, plan.height);
+  const subCache = inheritedSubCache ?? new Map<string, CanvasImageSource>();
+  const resolveWithSub: SourceFrameResolver = (layer) => {
+    if (layer.mediaId?.startsWith(SUBCOMP_PREFIX) && plan.subPlans) {
+      const k = `${layer.mediaId.slice(SUBCOMP_PREFIX.length)}@${layer.sourceTime}`;
+      const hit = subCache.get(k);
+      if (hit) return hit;
+      const childPlan = plan.subPlans[k];
+      if (childPlan) {
+        const surf = acquirePooledSurface(childPlan.width, childPlan.height, `subcomp_${k}`);
+        const cCtx = surf?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+        if (surf && cCtx) {
+          renderFramePlanCanvas2D(cCtx, childPlan, resolveSource, extras, subCache);
+          subCache.set(k, surf);
+          return surf;
+        }
+      }
+    }
+    return resolveSource(layer);
+  };
   for (const layer of plan.layers) {
-    renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource, extras);
+    renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveWithSub, extras);
   }
   ctx.restore();
 }

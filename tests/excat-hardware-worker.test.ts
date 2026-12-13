@@ -10,11 +10,19 @@ import { asLen, asTick, FPS_PRESETS, secondsToTicks } from '@/lib/excat/core/tic
 import type { MediaAsset } from '@/lib/excat/core/types';
 import { buildIdentityLut17, encodeLut17Base64 } from '@/lib/excat/effects/index';
 import { FILTER_GROUP_MAP } from '@/lib/excat/effects/catalog-filters-looks';
+import { evictOpfsCacheIfNeeded, recordOpfsCacheAccess } from '@/lib/excat/host/opfs-quota-lru';
+import { MemoryStorageAdapter } from '@/lib/excat/host/storage';
 import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
+import { STATIC_DUCK_WORKLET_URL } from '@/lib/excat/media/sidechain-worklet-bridge';
 import { ExcatCompositorBridge } from '@/lib/excat/render/compositor-bridge';
 import { planFrame } from '@/lib/excat/render/frame-planner';
 import { buildGpuLayerUniforms } from '@/lib/excat/render/gpu-layer-params';
+import { EXCAT_OPTICS_PASS_WGSL, OpticalFlowContinuityTracker } from '@/lib/excat/render/gpu-pass-optics';
+import { GpuTexturePool } from '@/lib/excat/render/gpu-texture-pool';
 import { EXCAT_FX_LAYER_WGSL } from '@/lib/excat/render/wgsl-fx-shader';
+import { EXCAT_TRANS_MOTION_WGSL } from '@/lib/excat/render/wgsl-trans-motion';
+import { EXCAT_TRANS_OPTICS_WGSL } from '@/lib/excat/render/wgsl-trans-optics';
+import { ExcatRenderWorkerBridge } from '@/lib/excat/workers/render-worker-bridge';
 
 const ROOT = process.cwd();
 
@@ -95,4 +103,50 @@ test('Worker & Contract Parity: Worker protocol ops, client dispatchers & snapsh
   ]) {
     assert.ok(contract.includes(`\`${token}\``), `Missing hardware/worker token in CONTRACT.md: ${token}`);
   }
+});
+
+test('Fase 2: GpuTexturePool Lifecycle, OpticalFlow Continuity, Multi-Clip Shaders, OPFS LRU & CSP Worklet', async () => {
+  let destroyed = 0;
+  let created = 0;
+  const mockDevice = {
+    createTexture() {
+      created += 1;
+      return { createView: () => ({}), destroy: () => { destroyed += 1; } };
+    },
+  };
+  const pool = new GpuTexturePool(false);
+  assert.equal(pool.format, 'rgba8unorm');
+  assert.equal(pool.resolveRenderScale(false, 5000), 1.0);
+  pool.markInteraction(5000);
+  assert.equal(pool.resolveRenderScale(false, 5030), 0.5);
+
+  const lvls = pool.ensurePyramid(mockDevice, 1920, 1080, 5);
+  assert.equal(lvls.length, 5);
+  assert.equal(lvls[0].width, 960);
+  assert.equal(created, 10);
+  pool.destroyAll();
+  assert.equal(destroyed, 10);
+
+  const tracker = new OpticalFlowContinuityTracker();
+  assert.equal(tracker.shouldReusePrevFrame('c1', 10), false);
+  assert.equal(tracker.shouldReusePrevFrame('c1', 11), true);
+  assert.equal(tracker.shouldReusePrevFrame('c1', 25), false);
+
+  assert.ok(EXCAT_OPTICS_PASS_WGSL.includes('fs_optics_pass'));
+  assert.ok(EXCAT_TRANS_MOTION_WGSL.includes('fs_trans_motion') && EXCAT_TRANS_MOTION_WGSL.includes('clamp'));
+  assert.ok(EXCAT_TRANS_OPTICS_WGSL.includes('fs_trans_optics'));
+  assert.equal(ExcatRenderWorkerBridge.isSupported(null), false);
+
+  const storage = new MemoryStorageAdapter();
+  await storage.writeBytes('projects/p1/cache/proxies/a.mp4', new Uint8Array(400));
+  await storage.writeBytes('projects/p1/cache/proxies/b.mp4', new Uint8Array(400));
+  await recordOpfsCacheAccess(storage, 'p1', 'projects/p1/cache/proxies/a.mp4', 400, 100);
+  await recordOpfsCacheAccess(storage, 'p1', 'projects/p1/cache/proxies/b.mp4', 400, 200);
+  const evicted = await evictOpfsCacheIfNeeded(storage, 'p1', { usage: 950, quota: 1000 });
+  assert.equal(evicted.evictedPaths[0], 'projects/p1/cache/proxies/a.mp4');
+  assert.equal(await storage.exists('projects/p1/cache/proxies/a.mp4'), false);
+
+  const workletPath = path.join(ROOT, 'public', STATIC_DUCK_WORKLET_URL.replace(/^\//, ''));
+  assert.ok(fs.existsSync(workletPath));
+  assert.ok(fs.readFileSync(workletPath, 'utf8').includes("registerProcessor('excat-sidechain-duck'"));
 });

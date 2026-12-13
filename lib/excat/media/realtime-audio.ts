@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 import type { ExcatDocument } from '../core/types';
-import { dbToLinearGain } from './audio-loudness';
 import { collectAudioClipSpecs, type AudioClipRenderSpec } from './audio-graph';
+import { dbToLinearGain } from './audio-loudness';
+import { AudioReactiveEngine } from './audio-reactive';
 import { resolveVoiceProfile } from './voice-fx-presets';
 import { buildWebAudioVoiceChain } from './web-audio-chain';
 
@@ -15,6 +16,7 @@ export class ExcatRealtimeAudioEngine {
   private ctx: AudioContext | null = null;
   private analyserL: AnalyserNode | null = null;
   private analyserR: AnalyserNode | null = null;
+  private reactiveEngine: AudioReactiveEngine | null = null;
   private bufferCache = new WeakMap<Float32Array, AudioBuffer>();
   private irCache = new Map<string, AudioBuffer>();
   private activeNodes: AudioNode[] = [];
@@ -37,6 +39,7 @@ export class ExcatRealtimeAudioEngine {
       splitter.connect(this.analyserL, 0);
       splitter.connect(this.analyserR, 1);
       splitter.connect(this.ctx.destination);
+      this.reactiveEngine = new AudioReactiveEngine(this.ctx, splitter);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
     return this.ctx;
@@ -53,21 +56,10 @@ export class ExcatRealtimeAudioEngine {
 
   stopAll(): void {
     for (const tid of this.tailTimers) clearTimeout(tid);
-    for (const s of this.activeSources) {
-      try { s.stop(); } catch { /* ignore */ }
-      try { s.disconnect(); } catch { /* ignore */ }
-    }
-    for (const o of this.activeOscs) {
-      try { o.stop(); } catch { /* ignore */ }
-      try { o.disconnect(); } catch { /* ignore */ }
-    }
-    for (const n of this.activeNodes) {
-      try { n.disconnect(); } catch { /* ignore */ }
-    }
-    this.tailTimers = [];
-    this.activeSources = [];
-    this.activeOscs = [];
-    this.activeNodes = [];
+    for (const s of this.activeSources) { try { s.stop(); } catch { /* ignore */ } try { s.disconnect(); } catch { /* ignore */ } }
+    for (const o of this.activeOscs) { try { o.stop(); } catch { /* ignore */ } try { o.disconnect(); } catch { /* ignore */ } }
+    for (const n of this.activeNodes) { try { n.disconnect(); } catch { /* ignore */ } }
+    this.tailTimers = []; this.activeSources = []; this.activeOscs = []; this.activeNodes = [];
   }
 
   private scheduleClip(ctx: AudioContext, spec: AudioClipRenderSpec, pcm: Float32Array, playheadSec: number, shuttleAbs: number): void {
@@ -146,6 +138,15 @@ export class ExcatRealtimeAudioEngine {
       return Math.min(1, pk * 1.4);
     };
     return { leftNorm: samplePeak(this.analyserL), rightNorm: samplePeak(this.analyserR) };
+  }
+
+  readBandEnergy(minHz = 20, maxHz = 120): number {
+    return this.reactiveEngine?.getBandEnergy(minHz, maxHz) ?? 0;
+  }
+
+  getOutputTimestampSec(): number | null {
+    if (!this.ctx || !this.wasPlaying) return null;
+    return this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime ?? null;
   }
 
   dispose(): void {

@@ -26,6 +26,7 @@ interface ExcatLeftDockProps {
   readonly dispatcher: ExcatDispatcher;
   readonly selectedClipId: string | null;
   readonly playhead: Tick;
+  readonly getPlayhead?: () => Tick;
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly externalLuts?: readonly ExternalLutPreset[];
@@ -55,7 +56,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
 
   const placeAsset = (asset: MediaAsset) => {
     const laneId = ensureLane(asset.kind === 'audio' ? 'audio' : 'video');
-    if (laneId) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: p.playhead, length: asset.duration });
+    if (laneId) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: p.getPlayhead?.() ?? p.playhead, length: asset.duration });
   };
 
   const applyFx = (effectId: string, params: Record<string, number | string | boolean> = {}) => {
@@ -73,7 +74,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     if (!laneId) return;
     const baseTitle: TitleSpec = { text: label, font: 'Inter', size: 0.055, color: '#FFFFFF', align: 'center', wordStyles: [], ...titlePatch };
     const res = p.dispatcher.dispatch({
-      op: 'clipAdd', laneId, kind, mediaId: null, start: p.playhead, length: asLen(secondsToTicks(3)),
+      op: 'clipAdd', laneId, kind, mediaId: null, start: p.getPlayhead?.() ?? p.playhead, length: asLen(secondsToTicks(3)),
       ...(kind === 'shape' ? {} : { title: baseTitle }),
     });
     if (res.ok && kind === 'shape' && shapeId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: 'lut:cube17', params: { name: shapeId, strength: 0 } });
@@ -84,7 +85,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     const laneId = ensureLane('effect');
     if (!laneId) return;
     const clipKind = desc.category === 'transition' ? 'transition' : 'effect';
-    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: clipKind, mediaId: null, start: p.playhead, length: asLen(secondsToTicks(clipKind === 'transition' ? 1 : 3)) });
+    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: clipKind, mediaId: null, start: p.getPlayhead?.() ?? p.playhead, length: asLen(secondsToTicks(clipKind === 'transition' ? 1 : 3)) });
     if (res.ok) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: desc.id, params: {} });
   };
 

@@ -8,6 +8,7 @@ import type { BlendMode, ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { IconKeyframeDiamond } from '../ui/ExcatIcons';
 import { InspectorEffectParams } from './InspectorEffectParams';
+import { PresetJsonControls } from './PresetJsonControls';
 
 interface InspectorVideoTabProps {
   readonly clip: ClipItem;
@@ -20,7 +21,7 @@ interface InspectorVideoTabProps {
   readonly onOpenMaskBrush?: () => void;
 }
 
-const BLENDS: readonly BlendMode[] = ['normal', 'screen', 'multiply', 'overlay', 'add', 'soft-light'];
+const BLENDS: readonly BlendMode[] = ['normal', 'screen', 'multiply', 'overlay', 'add', 'soft-light', 'difference'];
 
 export function InspectorVideoTab({
   clip,
@@ -101,6 +102,7 @@ export function InspectorVideoTab({
               {BLENDS.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           </label>
+          <PresetJsonControls clip={clip} dispatcher={dispatcher} locale={locale} />
         </>
       )}
 
