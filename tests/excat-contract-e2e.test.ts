@@ -22,7 +22,7 @@ import { instantiateTemplate } from '@/lib/excat/host/template-bundle';
 import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { SFX_CATALOG, VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
 import { applyTypewriterSlice, CAPCUT_CAPTION_PRESETS, CAPCUT_TITLE_PRESETS } from '@/lib/excat/text/caption-presets';
-import { BUILTIN_STICKER_SHAPES } from '@/lib/excat/text/shape-renderer';
+import { FUNCTIONAL_OVERLAY_SHAPES } from '@/lib/excat/text/shape-renderer';
 
 const ROOT = process.cwd();
 
@@ -55,7 +55,7 @@ test('Contract Parity: All live commands, tools, effects, SFX, Voice FX, presets
     ...CAPCUT_SPEED_PRESETS.map((s) => s.id),
     ...CAPCUT_CAPTION_PRESETS.map((c) => c.id),
     ...CAPCUT_TITLE_PRESETS.map((t) => t.id),
-    ...BUILTIN_STICKER_SHAPES.map((s) => s.id),
+    ...FUNCTIONAL_OVERLAY_SHAPES.map((s) => s.id),
     ...STARTER_RECIPE_LIST.map((r) => r.id),
   ];
 

@@ -6,6 +6,8 @@ export interface ExcatStorageAdapter {
   deletePath(path: string): Promise<void>;
   listDir(prefix: string): Promise<string[]>;
   exists(path: string): Promise<boolean>;
+  readFile?(path: string): Promise<File | null>;
+  writeBlob?(path: string, blob: Blob): Promise<void>;
 }
 
 const textEncoder = new TextEncoder();
@@ -83,27 +85,29 @@ export class OpfsStorageAdapter implements ExcatStorageAdapter {
     return { dir, name: parts[parts.length - 1] };
   }
 
-  async readBytes(path: string): Promise<Uint8Array | null> {
+  async readFile(path: string): Promise<File | null> {
     const target = await this.resolveParent(path, false);
     if (!target) return null;
-    try {
-      const handle = await target.dir.getFileHandle(target.name);
-      const file = await handle.getFile();
-      return new Uint8Array(await file.arrayBuffer());
-    } catch {
-      return null;
-    }
+    try { return await (await target.dir.getFileHandle(target.name)).getFile(); } catch { return null; }
+  }
+
+  async readBytes(path: string): Promise<Uint8Array | null> {
+    const file = await this.readFile(path);
+    return file ? new Uint8Array(await file.arrayBuffer()) : null;
+  }
+
+  async writeBlob(path: string, blob: Blob): Promise<void> {
+    const target = await this.resolveParent(path, true);
+    if (!target) throw new Error(`Invalid storage path: ${path}`);
+    const writable = await (await target.dir.getFileHandle(target.name, { create: true })).createWritable();
+    await writable.write(blob);
+    await writable.close();
   }
 
   async writeBytes(path: string, data: Uint8Array): Promise<void> {
-    const target = await this.resolveParent(path, true);
-    if (!target) throw new Error(`Invalid storage path: ${path}`);
-    const handle = await target.dir.getFileHandle(target.name, { create: true });
-    const writable = await handle.createWritable();
     const copy = new Uint8Array(data.byteLength);
     copy.set(data);
-    await writable.write(copy);
-    await writable.close();
+    await this.writeBlob(path, new Blob([copy]));
   }
 
   async deletePath(path: string): Promise<void> {
@@ -145,7 +149,7 @@ export class OpfsStorageAdapter implements ExcatStorageAdapter {
   }
 
   async exists(path: string): Promise<boolean> {
-    return (await this.readBytes(path)) !== null;
+    return (await this.readFile(path)) !== null;
   }
 }
 

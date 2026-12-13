@@ -10,44 +10,29 @@ import { createEmptyDocument } from '@/lib/excat/core/factory';
 import { runBatch } from '@/lib/excat/core/run';
 import { asLen, asTick, secondsToTicks } from '@/lib/excat/core/ticks';
 import type { MediaAsset } from '@/lib/excat/core/types';
+import { findCanonicalAsset } from '@/lib/excat/host/asset-manifest-loader';
+import { validateCanonicalAssetManifest } from '@/lib/excat/host/asset-naming-contract';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '@/lib/excat/media/audio-graph';
-import { SFX_CATALOG, synthesizeSfxById, VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
+import { SFX_CATALOG, VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
 import { applyStudioVoiceChainOffline } from '@/lib/excat/media/voice-fx-presets';
 
 const ROOT = process.cwd();
 
-test('Part 3: All 43 SFX presets resolve to verified CC0-1.0 files on disk + SHA-256 + headless fallback', () => {
+test('Part 3: All 43 SFX presets resolve to verified CC0-1.0 Cloudinary canonical manifest entries', () => {
   assert.ok(SFX_CATALOG.length >= 43);
-  const manifestPath = path.join(ROOT, 'public/excat-audio/manifest.json');
+  const manifestPath = path.join(ROOT, 'public/excat-assets-manifest.json');
   assert.ok(fs.existsSync(manifestPath));
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
-    license: string;
-    sounds: { id: string; file: string; bytes: number; sha256: string; license: string }[];
-  };
-  assert.equal(manifest.license, 'CC0-1.0');
-  const byId = new Map(manifest.sounds.map((s) => [s.id, s]));
+  const parsed = validateCanonicalAssetManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
 
   for (const sfx of SFX_CATALOG) {
     assert.ok(sfx.nameId.length > 0 && sfx.nameEn.length > 0);
-    const entry = byId.get(sfx.id);
-    assert.ok(entry, `Missing CC0 manifest entry for ${sfx.id}`);
+    const entry = findCanonicalAsset(parsed.manifest, sfx.id);
+    assert.ok(entry, `Missing Cloudinary canonical manifest entry for ${sfx.id}`);
     assert.equal(entry.license, 'CC0-1.0');
-    assert.equal(entry.file, sfx.file);
-    const diskPath = path.join(ROOT, 'public', entry.file.replace(/^\//, ''));
-    assert.ok(fs.existsSync(diskPath), `Missing CC0 file: ${diskPath}`);
-    const data = fs.readFileSync(diskPath);
-    assert.equal(data.byteLength, entry.bytes);
-    const sha = crypto.createHash('sha256').update(data).digest('hex');
-    assert.equal(sha, entry.sha256, `SHA-256 mismatch on ${entry.file}`);
-
-    const pcm = synthesizeSfxById(sfx.id, 48_000);
-    assert.ok(pcm.length > 100);
-    let peak = 0;
-    for (let i = 0; i < pcm.length; i += 1) {
-      assert.ok(Number.isFinite(pcm[i]) && pcm[i] >= -1 && pcm[i] <= 1);
-      peak = Math.max(peak, Math.abs(pcm[i]));
-    }
-    assert.ok(peak > 0.01, `SFX ${sfx.id} produced near-silent fallback PCM`);
+    assert.equal(entry.url, sfx.file);
+    assert.ok(entry.bytes > 0 && entry.etag.length >= 8);
   }
 });
 

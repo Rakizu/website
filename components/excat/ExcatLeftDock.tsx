@@ -7,8 +7,10 @@ import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { asLen, secondsToTicks, type Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument, LaneKind, MediaAsset, TitleSpec } from '@/lib/excat/core/types';
 import { listEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
+import type { ExcatCanonicalAsset } from '@/lib/excat/host/asset-naming-contract';
 import type { ExcatDockTabId, ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { ExcatAudioTab } from './dock/ExcatAudioTab';
+import { ExcatCloudAssetBrowser } from './dock/ExcatCloudAssetBrowser';
 import { ExcatDockTabBar } from './dock/ExcatDockTabBar';
 import { ExcatEffectCardGrid } from './dock/ExcatEffectCardGrid';
 import { ExcatMediaGrid } from './dock/ExcatMediaGrid';
@@ -30,7 +32,7 @@ interface ExcatLeftDockProps {
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly externalLuts?: readonly ExternalLutPreset[];
-  readonly onImportMedia: (files: FileList | File[]) => void;
+  readonly onImportMedia: (files: FileList | File[]) => Promise<void> | void;
   readonly onImportSrt: (file: File) => void;
   readonly onImportCapCut: (file: File) => void;
   readonly onRunBeatMarkers: () => void;
@@ -41,6 +43,7 @@ interface ExcatLeftDockProps {
 
 export function ExcatLeftDock(p: ExcatLeftDockProps) {
   const [tab, setTab] = useState<ExcatDockTabId>('media');
+  const [mediaSource, setMediaSource] = useState<'local' | 'overlay' | 'greenscreen' | 'background'>('local');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'video' | 'audio' | 'image'>('all');
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const srtInputRef = useRef<HTMLInputElement>(null);
@@ -61,6 +64,20 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
 
   const applyFx = (effectId: string, params: Record<string, number | string | boolean> = {}) => {
     if (p.selectedClipId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: p.selectedClipId, effectId, params });
+  };
+
+  const insertCloudAsset = async (file: File, asset: ExcatCanonicalAsset) => {
+    const before = new Set(Object.keys(p.dispatcher.projectGet().sequences[p.doc.activeSequenceId]?.clips ?? {}));
+    await p.onImportMedia([file]);
+    const clips = p.dispatcher.projectGet().sequences[p.doc.activeSequenceId]?.clips ?? {};
+    const addedId = Object.keys(clips).find((id) => !before.has(id));
+    if (!addedId) return;
+    if (asset.defaultBlend && asset.defaultBlend !== 'normal') {
+      p.dispatcher.dispatch({ op: 'clipSetTransform', clipId: addedId, patch: {}, blend: asset.defaultBlend });
+    }
+    if (asset.defaultEffect === 'key:chroma') {
+      p.dispatcher.dispatch({ op: 'effectAdd', clipId: addedId, effectId: 'key:chroma', params: {} });
+    }
   };
 
   const addTextOrShape = (
@@ -107,21 +124,34 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
 
         {tab === 'media' && (
           <>
-            <button type="button" onClick={() => mediaInputRef.current?.click()} className="w-full h-8 rounded-md bg-[#202026] hover:bg-[#2B2B33] border border-white/12 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
-              <Upload className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" /><span>{p.t.dock.importMediaBtn}</span>
-            </button>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" onClick={() => srtInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importSrtBtn}</button>
-              <button type="button" onClick={() => ccInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importCapCutBtn}</button>
-            </div>
-            <div className="flex gap-1 border-b border-white/8 pb-1.5">
-              {(['all', 'video', 'audio', 'image'] as const).map((f) => (
-                <button key={f} type="button" onClick={() => setMediaFilter(f)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${mediaFilter === f ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'text-[#A1A1AA] hover:text-white'}`}>
-                  {f === 'all' ? p.t.dock.subAll : f === 'video' ? p.t.dock.subVideo : f === 'audio' ? p.t.dock.subAudio : p.t.dock.subImage}
+            <div className="grid grid-cols-4 gap-1">
+              {(['local', 'overlay', 'greenscreen', 'background'] as const).map((src) => (
+                <button key={src} type="button" onClick={() => setMediaSource(src)} className={`py-1 rounded text-[9px] font-bold uppercase cursor-pointer ${mediaSource === src ? 'bg-[#00D4DA] text-[#071316]' : 'bg-[#202026] text-[#A1A1AA] hover:text-white'}`}>
+                  {src === 'local' ? 'Project' : src === 'greenscreen' ? 'Chroma' : src}
                 </button>
               ))}
             </div>
-            <ExcatMediaGrid assets={mediaAssets} t={p.t} onPlaceAsset={placeAsset} />
+            {mediaSource !== 'local' ? (
+              <ExcatCloudAssetBrowser domain={mediaSource} locale={p.locale} onInsertCloudAsset={insertCloudAsset} />
+            ) : (
+              <>
+                <button type="button" onClick={() => mediaInputRef.current?.click()} className="w-full h-8 rounded-md bg-[#202026] hover:bg-[#2B2B33] border border-white/12 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" /><span>{p.t.dock.importMediaBtn}</span>
+                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button type="button" onClick={() => srtInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importSrtBtn}</button>
+                  <button type="button" onClick={() => ccInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importCapCutBtn}</button>
+                </div>
+                <div className="flex gap-1 border-b border-white/8 pb-1.5">
+                  {(['all', 'video', 'audio', 'image'] as const).map((f) => (
+                    <button key={f} type="button" onClick={() => setMediaFilter(f)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${mediaFilter === f ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'text-[#A1A1AA] hover:text-white'}`}>
+                      {f === 'all' ? p.t.dock.subAll : f === 'video' ? p.t.dock.subVideo : f === 'audio' ? p.t.dock.subAudio : p.t.dock.subImage}
+                    </button>
+                  ))}
+                </div>
+                <ExcatMediaGrid assets={mediaAssets} t={p.t} onPlaceAsset={placeAsset} />
+              </>
+            )}
           </>
         )}
 
@@ -134,10 +164,11 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
               </button>
             ))}
             <ExcatEffectCardGrid descriptors={effectsList} selectedClipId={p.selectedClipId} locale={p.locale} allowOverlayTrack={tab === 'effects' || tab === 'transitions'} selectClipNotice={p.t.dock.selectClipForFx} onApplyToClip={(id) => applyFx(id)} onAddOverlayClip={addOverlayFxClip} />
+            {tab === 'filters' && <ExcatCloudAssetBrowser domain="lut" disabled={!p.selectedClipId} locale={p.locale} onApplyLut={(name, lutBase64) => applyFx('lut:cube17', { name, lutBase64, strength: 0.85 })} />}
           </div>
         )}
 
-        {(tab === 'text' || tab === 'stickers') && <ExcatTextDockTab isTextTab={tab === 'text'} locale={p.locale} t={p.t} onAddTextOrShape={addTextOrShape} />}
+        {(tab === 'text' || tab === 'stickers') && <ExcatTextDockTab isTextTab={tab === 'text'} locale={p.locale} t={p.t} onAddTextOrShape={addTextOrShape} onInsertCloudAsset={insertCloudAsset} />}
         {tab === 'audio' && <ExcatAudioTab locale={p.locale} t={p.t} selectedClipId={p.selectedClipId} onInsertAudioFile={(file) => p.onImportMedia([file])} onApplyVoiceCleanup={() => applyFx('audio:voice-cleanup')} onRunBeatMarkers={p.onRunBeatMarkers} onRunWhisperCaptions={p.onRunWhisperCaptions} />}
         {tab === 'templates' && <ExcatTemplateTab doc={p.doc} locale={p.locale} onApplyTemplateDoc={p.onApplyTemplateDoc} onNotify={p.onNotify} />}
       </div>

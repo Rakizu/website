@@ -5,9 +5,9 @@ import { runBatch } from '@/lib/excat/core/run';
 import { asLen, asTick, secondsToTicks, ticksPerFrame } from '@/lib/excat/core/ticks';
 import type { MediaAsset, TitleSpec } from '@/lib/excat/core/types';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '@/lib/excat/media/audio-graph';
-import { synthesizeBuiltInSfx, timeStretchPcm } from '@/lib/excat/media/pitch-stretch';
+import { timeStretchPcm } from '@/lib/excat/media/pitch-stretch';
 import { ExcatPlaybackClock } from '@/lib/excat/media/playback-clock';
-import { BUILTIN_STICKER_SHAPES, computeShapeBounds } from '@/lib/excat/text/shape-renderer';
+import { computeShapeBounds, FUNCTIONAL_OVERLAY_SHAPES } from '@/lib/excat/text/shape-renderer';
 import { computeTitleLayout, resolveWordStyleRuns } from '@/lib/excat/text/title-layout';
 
 const FRAME = { width: 1920, height: 1080, rate: { num: 30, den: 1 }, background: '#000000' };
@@ -41,9 +41,9 @@ test('computeTitleLayout preserves 720p vs 4K fractional bounds and resolveWordS
   assert.ok(rightAligned.boundsFrac.x > leftAligned.boundsFrac.x);
 });
 
-test('all built-in sticker shapes yield valid positive bounds and overscan', () => {
-  assert.equal(BUILTIN_STICKER_SHAPES.length, 6);
-  for (const item of BUILTIN_STICKER_SHAPES) {
+test('all functional overlay shapes yield valid positive bounds and overscan', () => {
+  assert.equal(FUNCTIONAL_OVERLAY_SHAPES.length, 3);
+  for (const item of FUNCTIONAL_OVERLAY_SHAPES) {
     const b = computeShapeBounds(item.spec, 1920, 1080);
     assert.ok(b.width > 0);
     assert.ok(b.height > 0);
@@ -51,7 +51,7 @@ test('all built-in sticker shapes yield valid positive bounds and overscan', () 
   }
 });
 
-test('timeStretchPcm scales length by 0.5x/2.0x and synthesizeBuiltInSfx produces bounded audio', () => {
+test('timeStretchPcm scales length by 0.5x/2.0x cleanly without clipped audio', () => {
   const sr = 48_000;
   const sine = new Float32Array(sr);
   for (let i = 0; i < sine.length; i += 1) {
@@ -66,14 +66,6 @@ test('timeStretchPcm scales length by 0.5x/2.0x and synthesizeBuiltInSfx produce
   const fastRms = Math.sqrt(fast.reduce((s, v) => s + v * v, 0) / fast.length);
   assert.ok(slowRms > 0.1 && slowRms <= 1);
   assert.ok(fastRms > 0.1 && fastRms <= 1);
-
-  for (const kind of ['whoosh', 'pop', 'impact', 'chime'] as const) {
-    const sfx = synthesizeBuiltInSfx(kind, sr);
-    assert.ok(sfx.length > 0);
-    let maxAbs = 0;
-    for (let i = 0; i < sfx.length; i += 1) maxAbs = Math.max(maxAbs, Math.abs(sfx[i]));
-    assert.ok(maxAbs > 0.05 && maxAbs <= 1);
-  }
 });
 
 test('collectAudioClipSpecs skips muted lanes and mixAudioBuffersOffline ramps fade & soft-limits overlap', () => {

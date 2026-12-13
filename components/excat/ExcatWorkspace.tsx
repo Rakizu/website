@@ -80,7 +80,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <div className={`${mobilePane === 'assets' ? 'flex' : 'hidden'} lg:flex min-h-0`}>
-          <ExcatLeftDock doc={session.doc} dispatcher={session.dispatcher} selectedClipId={session.selectedClipId} playhead={transport.playhead} getPlayhead={transport.getPlayhead} locale={locale} t={t} externalLuts={externalLuts} onImportMedia={(files) => { void session.importMediaFiles(files, transport.getPlayhead()); }} onImportSrt={(file) => { void session.importSrtFile(file); }} onImportCapCut={(file) => { void session.importCapCutFile(file); }} onRunBeatMarkers={aiTasks.runBeatMarkers} onRunWhisperCaptions={() => { void aiTasks.runWhisperCaptions(); }} onApplyTemplateDoc={session.applyTemplateDoc} onNotify={session.setNotice} />
+          <ExcatLeftDock doc={session.doc} dispatcher={session.dispatcher} selectedClipId={session.selectedClipId} playhead={transport.playhead} getPlayhead={transport.getPlayhead} locale={locale} t={t} externalLuts={externalLuts} onImportMedia={(files) => session.importMediaFiles(files, transport.getPlayhead())} onImportSrt={(file) => { void session.importSrtFile(file); }} onImportCapCut={(file) => { void session.importCapCutFile(file); }} onRunBeatMarkers={aiTasks.runBeatMarkers} onRunWhisperCaptions={() => { void aiTasks.runWhisperCaptions(); }} onApplyTemplateDoc={session.applyTemplateDoc} onNotify={session.setNotice} />
         </div>
 
         <div className={`${mobilePane === 'monitor' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0`}>

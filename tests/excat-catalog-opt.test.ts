@@ -12,7 +12,7 @@ import { applyStylizeEffectsToRgba, getEffectDescriptor, listEffects, resolveEff
 import { buildStarterTemplateSpec, STARTER_RECIPE_LIST } from '@/lib/excat/host/starter-templates';
 import { instantiateTemplate } from '@/lib/excat/host/template-bundle';
 import { collectAudioClipSpecs, mixAudioBuffersOffline } from '@/lib/excat/media/audio-graph';
-import { SFX_CATALOG, synthesizeSfxById, VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
+import { SFX_CATALOG, VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
 import { computeAutoDuckGain } from '@/lib/excat/media/voice-fx-presets';
 import { planFrame } from '@/lib/excat/render/frame-planner';
 import { acquirePooledSurface, clearSurfacePool, getSurfacePoolSize } from '@/lib/excat/render/surface-pool';
@@ -70,9 +70,8 @@ test('Catalog & Opt: 40+ SFX, 12 Voice FX, auto-ducking & 8 Speed Ramp presets w
   assert.ok(CAPCUT_CAPTION_PRESETS.length === 5 && CAPCUT_TITLE_PRESETS.length === 4);
   assert.equal(applyTypewriterSlice('EXCAT', 0.4), 'EX');
 
-  for (const sfx of SFX_CATALOG.slice(25)) {
-    const pcm = synthesizeSfxById(sfx.id, 48_000);
-    assert.ok(pcm.length > 100 && Number.isFinite(pcm[50]));
+  for (const sfx of SFX_CATALOG) {
+    assert.ok(sfx.file?.startsWith('https://res.cloudinary.com/'), `Expected Cloudinary URL for ${sfx.id}`);
   }
 
   assert.ok(computeAutoDuckGain(1.0, [{ startSec: 0.5, endSec: 2.0 }]) < 0.35);

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -27,7 +26,17 @@ import { evalBrownConradyFisheye, evalGaussianFlashEnvelope, evalLumaMatteAlpha,
 import { computeRotationAwareAutoZoom } from '@/lib/excat/effects/vfx/motion-math';
 import { applyDeepGlowToRgba, applyDirectionalBlurToRgba, applyHalationToRgba, applyTurbulentDisplaceToRgba, estimateLucasKanadeFlow } from '@/lib/excat/effects/vfx/optics-physics';
 import { createExportTarget, probeBestEncoderMode } from '@/lib/excat/export/stream-target';
+import {
+  clearAssetLoaderCachesForTests,
+  fetchCanonicalAssetFile,
+  findCanonicalAsset,
+  getRamCacheStatsForTests,
+  scanCachedAssetIds,
+} from '@/lib/excat/host/asset-manifest-loader';
+import type { ExcatAssetManifest, ExcatCanonicalAsset } from '@/lib/excat/host/asset-naming-contract';
+import { validateCanonicalAssetManifest } from '@/lib/excat/host/asset-naming-contract';
 import { exportShareablePresetJson, importShareablePresetJson } from '@/lib/excat/host/effect-preset-json';
+import { readVaultAssetFile, type VaultDirHandleLike, type VaultFileHandleLike } from '@/lib/excat/host/shared-asset-vault';
 import { SmartRenderCacheManager, isHeavyRenderClip } from '@/lib/excat/host/smart-render-cache';
 import { MemoryStorageAdapter } from '@/lib/excat/host/storage';
 import { mixAudioBuffersOffline, collectAudioClipSpecs } from '@/lib/excat/media/audio-graph';
@@ -39,12 +48,12 @@ import { ExcatTransientStore } from '@/lib/excat/media/transient-store';
 import { SFX_PRO_CATALOG } from '@/lib/excat/media/sfx/sfx-catalog-loader';
 import { VOICE_FX_PRO_CATALOG } from '@/lib/excat/media/voice-fx-presets-pro';
 import { planFrame } from '@/lib/excat/render/frame-planner';
-import { BUILTIN_STICKER_SHAPES_ALL } from '@/lib/excat/text/shape-renderer';
+import { FUNCTIONAL_OVERLAY_SHAPES } from '@/lib/excat/text/shape-renderer';
 import { computeStickerAnimationState } from '@/lib/excat/text/stickers/sticker-motion';
 
 const ROOT = process.cwd();
 
-test('Canonical Section 6 JSON Schema & 232 Registered Effects + 65 CC0 SFX SHA-256 on Disk', () => {
+test('Canonical Section 6 JSON Schema, 232 Effects, Cloudinary Canonical Manifest & Zero-Synthesis Policy', () => {
   const allFx = listEffects();
   assert.ok(allFx.length >= 230, `Expected >=230 effects, got ${allFx.length}`);
   for (const desc of allFx) {
@@ -56,25 +65,26 @@ test('Canonical Section 6 JSON Schema & 232 Registered Effects + 65 CC0 SFX SHA-
     assert.equal(typeof schema.behavior.mode, 'string');
   }
 
-  const manifestPath = path.join(ROOT, 'public/excat-audio/manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
-    sounds: { id: string; file: string; sha256: string; bytes: number }[];
-  };
-  assert.equal(manifest.sounds.length, 65);
+  const manifestPath = path.join(ROOT, 'public/excat-assets-manifest.json');
+  const parsed = validateCanonicalAssetManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  assert.equal(parsed.ok, true, parsed.ok ? '' : parsed.errors.join('; '));
+  if (!parsed.ok) return;
+
   assert.equal(SFX_PRO_CATALOG.length, 65);
   assert.equal(VOICE_FX_PRO_CATALOG.length, 39);
-  assert.ok(BUILTIN_STICKER_SHAPES_ALL.length >= 29);
+  assert.equal(FUNCTIONAL_OVERLAY_SHAPES.length, 3);
 
-  const byId = new Map(manifest.sounds.map((s) => [s.id, s]));
+  for (const domain of ['sfx', 'lut', 'overlay', 'greenscreen', 'background', 'sticker'] as const) {
+    assert.ok(parsed.manifest.assets.some((a) => a.domain === domain), `Missing canonical domain ${domain}`);
+  }
   for (const sfx of SFX_PRO_CATALOG) {
-    const entry = byId.get(sfx.id);
-    assert.ok(entry, `Missing manifest entry for SFX ${sfx.id}`);
-    const absFile = path.join(ROOT, 'public', entry.file.replace(/^\//, ''));
-    assert.ok(fs.existsSync(absFile), `Missing audio file ${absFile}`);
-    const raw = fs.readFileSync(absFile);
-    assert.equal(raw.byteLength, entry.bytes, `Byte size mismatch for ${sfx.id}`);
-    const hash = crypto.createHash('sha256').update(raw).digest('hex');
-    assert.equal(hash, entry.sha256, `SHA-256 mismatch for ${sfx.id}`);
+    const entry = findCanonicalAsset(parsed.manifest, sfx.id);
+    assert.ok(entry, `Missing Cloudinary canonical entry for SFX ${sfx.id}`);
+    assert.equal(entry.url, sfx.file);
+  }
+  for (const rel of ['lib/excat/media/sfx-library.ts', 'lib/excat/media/pitch-stretch.ts', 'lib/excat/media/organic-sfx-loader.ts']) {
+    const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(/synthesizeSfxById|synthesizeBuiltInSfx/.test(code), false, `Synthesizer found in ${rel}`);
   }
 });
 
@@ -358,4 +368,122 @@ test('Fase 3 & 4: Z-Depth, Object Wipe Seek-Reset, Smart Cache, Diamond Sub-Comp
   const memTarget = await createExportTarget({ useOpfsStream: false });
   assert.equal(memTarget.sinkMode, 'memory-buffer');
   await memTarget.abort();
+});
+
+function createMockVaultRoot(name = 'ExcatVault'): VaultDirHandleLike {
+  const dirs = new Map<string, ReturnType<typeof createMockVaultRoot>>();
+  const files = new Map<string, Uint8Array>();
+  const makeFileHandle = (fn: string): VaultFileHandleLike => ({
+    async getFile() {
+      const data = files.get(fn) ?? new Uint8Array(0);
+      return new File([new Uint8Array(data)], fn, { type: 'application/octet-stream' });
+    },
+    async createWritable() {
+      const chunks: Uint8Array[] = [];
+      return {
+        async write(d) {
+          if (typeof d === 'string') chunks.push(new TextEncoder().encode(d));
+          else if (d instanceof Blob) chunks.push(new Uint8Array(await d.arrayBuffer()));
+          else chunks.push(new Uint8Array(d));
+        },
+        async close() {
+          const total = chunks.reduce((s, c) => s + c.byteLength, 0);
+          const merged = new Uint8Array(total);
+          let off = 0;
+          for (const c of chunks) { merged.set(c, off); off += c.byteLength; }
+          files.set(fn, merged);
+        },
+      };
+    },
+  });
+  return {
+    name,
+    async getDirectoryHandle(sub, opts) {
+      let child = dirs.get(sub);
+      if (!child && opts?.create) { child = createMockVaultRoot(sub); dirs.set(sub, child); }
+      if (!child) throw new Error(`Missing dir ${sub}`);
+      return child;
+    },
+    async getFileHandle(fn, opts) {
+      if (!files.has(fn) && !opts?.create) throw new Error(`Missing file ${fn}`);
+      if (!files.has(fn) && opts?.create) files.set(fn, new Uint8Array(0));
+      return makeFileHandle(fn);
+    },
+  };
+}
+
+test('Hardened Cache & Vault: Exclusive Tiered Write, Cross-Browser 0-Fetch, Integrity Guard & Bounded RAM LRU', async () => {
+  clearAssetLoaderCachesForTests();
+  const vault = createMockVaultRoot('ExcatVault');
+  const opfsA = new MemoryStorageAdapter();
+  const smallAsset: ExcatCanonicalAsset = {
+    id: 'sticker:png:star-a1b2c3d4', domain: 'sticker', subcategory: 'png',
+    folder: 'excat/v1/sticker/png', publicId: 'excat/v1/sticker/png/star-a1b2c3d4',
+    resourceType: 'image', format: 'webp', url: 'https://res.cloudinary.com/u2ocjytm/image/upload/v1/excat/v1/sticker/png/star-a1b2c3d4.webp',
+    label: 'Star', etag: 'etag1111aaaa', bytes: 16, license: 'user-licensed',
+  };
+  const bigVideo: ExcatCanonicalAsset = {
+    id: 'background:loop:big-bg-b1b2c3d4', domain: 'background', subcategory: 'loop',
+    folder: 'excat/v1/background/loop', publicId: 'excat/v1/background/loop/big-bg-b1b2c3d4',
+    resourceType: 'video', format: 'mp4', url: 'https://res.cloudinary.com/u2ocjytm/video/upload/v1/excat/v1/background/loop/big-bg-b1b2c3d4.mp4',
+    label: 'Big Loop', etag: 'etag2222bbbb', bytes: 2_600_000, license: 'user-licensed',
+  };
+  const testManifest: ExcatAssetManifest = {
+    version: 1, baseFolder: 'excat/v1', cloudName: 'u2ocjytm', generatedAt: '2026-12-13T00:00:00Z', assets: [smallAsset, bigVideo],
+  };
+
+  let fetchCalls = 0;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    fetchCalls += 1;
+    const url = String(input);
+    const size = url.includes('big-bg') ? 2_600_000 : 16;
+    return new Response(new Uint8Array(size).fill(7), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    // 1. Exclusive tiered write: Vault active -> writes ONLY to Vault, NEVER double-writes to OPFS
+    const fSmall = await fetchCanonicalAssetFile(smallAsset, { storage: opfsA, vaultHandle: vault });
+    assert.equal(fSmall.size, 16);
+    assert.equal(fetchCalls, 1);
+    assert.equal(await opfsA.exists(`cache/assets/${smallAsset.etag}`), false);
+
+    // 2. Bounded RAM LRU (>2 MB video skips RAM cache)
+    const fBig = await fetchCanonicalAssetFile(bigVideo, { storage: opfsA, vaultHandle: vault });
+    assert.equal(fBig.size, 2_600_000);
+    assert.equal(getRamCacheStatsForTests().count, 1);
+    assert.equal(getRamCacheStatsForTests().totalBytes, 16);
+
+    // 3. Cross-browser hit (RAM cleared, fresh OPFS, same Vault -> 0 fetch calls + 1-pass scan)
+    clearAssetLoaderCachesForTests();
+    const opfsBrowser2 = new MemoryStorageAdapter();
+    const cachedSet = await scanCachedAssetIds(testManifest, { storage: opfsBrowser2, vaultHandle: vault });
+    assert.equal(cachedSet.has(smallAsset.id), true);
+    assert.equal(cachedSet.has(bigVideo.id), true);
+
+    const hitSmall = await fetchCanonicalAssetFile(smallAsset, { storage: opfsBrowser2, vaultHandle: vault });
+    const hitBig = await fetchCanonicalAssetFile(bigVideo, { storage: opfsBrowser2, vaultHandle: vault });
+    assert.equal(hitSmall.size, 16);
+    assert.equal(hitBig.size, 2_600_000);
+    assert.equal(fetchCalls, 2, 'Cross-browser Vault read must trigger 0 new network fetches');
+
+    // 4. Stale etag integrity guard
+    const staleAsset: ExcatCanonicalAsset = { ...smallAsset, etag: 'etag9999stale' };
+    assert.equal(await readVaultAssetFile(vault, staleAsset), null);
+
+    // 5. OPFS fallback when Vault unmounted
+    clearAssetLoaderCachesForTests();
+    const opfsOnly = new MemoryStorageAdapter();
+    await fetchCanonicalAssetFile(smallAsset, { storage: opfsOnly, vaultHandle: null });
+    assert.equal(fetchCalls, 3);
+    assert.equal(await opfsOnly.exists(`cache/assets/${smallAsset.etag}`), true);
+    const opfsScan = await scanCachedAssetIds(testManifest, { storage: opfsOnly, vaultHandle: null });
+    assert.equal(opfsScan.has(smallAsset.id), true);
+    clearAssetLoaderCachesForTests();
+    await fetchCanonicalAssetFile(smallAsset, { storage: opfsOnly, vaultHandle: null });
+    assert.equal(fetchCalls, 3, 'OPFS cache hit must trigger 0 network fetches');
+  } finally {
+    globalThis.fetch = origFetch;
+    clearAssetLoaderCachesForTests();
+  }
 });

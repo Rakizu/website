@@ -3,10 +3,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { Mic, Play, Plus, Square, Wand2 } from 'lucide-react';
+import { filterCanonicalAssets, loadCanonicalAssetManifest } from '@/lib/excat/host/asset-manifest-loader';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { startMicVoiceoverRecording, type MicRecordingSession } from '@/lib/excat/media/mic-recorder';
-import { loadOrganicSfxFile, previewOrganicSfx } from '@/lib/excat/media/organic-sfx-loader';
-import { SFX_PRO_CATALOG, type ExtendedSfxCategory, type SfxProCatalogItem } from '@/lib/excat/media/sfx/sfx-catalog-loader';
+import { loadOrganicSfxFile, previewOrganicSfx, type SfxLoadableItem } from '@/lib/excat/media/organic-sfx-loader';
+import { SFX_PRO_CATALOG, type ExtendedSfxCategory } from '@/lib/excat/media/sfx/sfx-catalog-loader';
 import { ExcatTtsSubPanel } from './ExcatTtsSubPanel';
 
 interface ExcatAudioTabProps {
@@ -19,10 +20,12 @@ interface ExcatAudioTabProps {
   readonly onRunWhisperCaptions: () => void;
 }
 
-const CATS: readonly { id: 'all' | ExtendedSfxCategory; idLabel: string; enLabel: string }[] = [
+type SfxFilterCat = 'all' | 'impact' | ExtendedSfxCategory;
+const CATS: readonly { id: SfxFilterCat; idLabel: string; enLabel: string }[] = [
   { id: 'all', idLabel: 'Semua', enLabel: 'All' },
   { id: 'transition', idLabel: 'Transisi', enLabel: 'Transition' },
   { id: 'cinematic', idLabel: 'Sinema', enLabel: 'Cinema' },
+  { id: 'impact', idLabel: 'Impact', enLabel: 'Impact' },
   { id: 'comedy', idLabel: 'Komedi', enLabel: 'Comedy' },
   { id: 'musical', idLabel: 'Musik', enLabel: 'Musical' },
   { id: 'action', idLabel: 'Aksi', enLabel: 'Action' },
@@ -35,6 +38,8 @@ const CATS: readonly { id: 'all' | ExtendedSfxCategory; idLabel: string; enLabel
   { id: 'ui', idLabel: 'UI', enLabel: 'UI' },
 ];
 
+type UiSfxEntry = SfxLoadableItem & { readonly tier?: 'free' | 'pro' };
+
 export function ExcatAudioTab({
   locale,
   t,
@@ -44,10 +49,27 @@ export function ExcatAudioTab({
   onRunBeatMarkers,
   onRunWhisperCaptions,
 }: ExcatAudioTabProps) {
-  const [cat, setCat] = useState<'all' | ExtendedSfxCategory>('all');
+  const [cat, setCat] = useState<SfxFilterCat>('all');
+  const [cloudSfx, setCloudSfx] = useState<readonly UiSfxEntry[]>(SFX_PRO_CATALOG);
   const [micSession, setMicSession] = useState<MicRecordingSession | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadCanonicalAssetManifest().then((m) => {
+      if (!active) return;
+      const seen = new Set(SFX_PRO_CATALOG.map((s) => s.id));
+      const extra: UiSfxEntry[] = filterCanonicalAssets(m, 'sfx')
+        .filter((a) => !a.legacyId || !seen.has(a.legacyId))
+        .map((a) => ({
+          id: a.id, category: a.subcategory, nameId: a.label, nameEn: a.label,
+          durationSec: a.durationSec ?? 1.0, file: a.url, license: a.license === 'CC0-1.0' ? 'CC0-1.0' : undefined, tier: a.tier,
+        }));
+      setCloudSfx([...SFX_PRO_CATALOG, ...extra]);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!micSession) return;
@@ -71,12 +93,13 @@ export function ExcatAudioTab({
     }
   };
 
-  const insertSfx = async (item: SfxProCatalogItem, name: string) => {
-    const file = await loadOrganicSfxFile(item, name);
-    onInsertAudioFile(file);
+  const insertSfx = async (item: SfxLoadableItem, name: string) => {
+    setMicError(null);
+    try { onInsertAudioFile(await loadOrganicSfxFile(item, name)); }
+    catch (err) { setMicError(err instanceof Error ? err.message : 'SFX load error'); }
   };
 
-  const items = SFX_PRO_CATALOG.filter((s) => cat === 'all' || s.category === cat);
+  const items = cloudSfx.filter((s) => cat === 'all' || s.category === cat);
 
   return (
     <div className="space-y-2.5">
@@ -112,7 +135,7 @@ export function ExcatAudioTab({
       <ExcatTtsSubPanel locale={locale} onInsertAudioFile={onInsertAudioFile} />
 
       <div className="pt-1 border-t border-white/10 space-y-1.5">
-        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? `Sound Effects (${SFX_PRO_CATALOG.length})` : `Efek Suara (${SFX_PRO_CATALOG.length})`}</div>
+        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? `Sound Effects (${cloudSfx.length})` : `Efek Suara (${cloudSfx.length})`}</div>
         <div className="flex flex-wrap gap-1">
           {CATS.map((c) => (
             <button key={c.id} type="button" onClick={() => setCat(c.id)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${cat === c.id ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'bg-[#202026] text-[#A1A1AA] hover:text-white'}`}>
@@ -133,7 +156,7 @@ export function ExcatAudioTab({
                   <div className="text-[9px] font-mono text-[#A1A1AA]">{item.durationSec.toFixed(2)}s · {item.license ?? 'CC0-1.0'}</div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button type="button" onClick={() => { void previewOrganicSfx(item); }} aria-label={`Play ${label}`} className="w-6 h-6 rounded bg-[#0E0E11] hover:bg-[#2B2B33] text-[#E4E4E7] inline-flex items-center justify-center cursor-pointer">
+                  <button type="button" onClick={() => { previewOrganicSfx(item).catch((err) => setMicError(err instanceof Error ? err.message : 'Audio error')); }} aria-label={`Play ${label}`} className="w-6 h-6 rounded bg-[#0E0E11] hover:bg-[#2B2B33] text-[#E4E4E7] inline-flex items-center justify-center cursor-pointer">
                     <Play className="w-3 h-3" aria-hidden="true" />
                   </button>
                   <button type="button" onClick={() => { void insertSfx(item, label); }} aria-label={`Insert ${label}`} className="w-6 h-6 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] inline-flex items-center justify-center cursor-pointer">
