@@ -61,7 +61,7 @@ export function useTimelinePointer(params: {
       if (!g) return;
       const curClip = sequence.clips[g.clip.id] ?? g.clip;
       const dxPx = e.clientX - g.startClientX;
-      const rawDelta = Math.round(secondsToTicks(dxPx / pxPerSec));
+      const rawDelta = (dxPx < 0 ? -1 : 1) * Math.round(secondsToTicks(Math.abs(dxPx) / pxPerSec));
       const tol = Math.round(secondsToTicks(10 / pxPerSec));
       const exclude = new Set([g.clip.id]);
       const targets = snapEnabled ? collectSnapTargets(sequence, exclude, playhead) : [];

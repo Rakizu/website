@@ -11,6 +11,7 @@ import { TemporalEffectStateStore } from '@/lib/excat/ai/temporal-state';
 import { computeMaskSdf2D } from '@/lib/excat/ai/body-fx-renderer';
 import { detectAudioBeats } from '@/lib/excat/ai/beat-detector';
 import { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import { findNonOverlappingStart } from '@/lib/excat/core/commands-clip';
 import { probeBrowserCapabilities } from '@/lib/excat/core/browser-capabilities';
 import { createEmptyDocument } from '@/lib/excat/core/factory';
 import { evalEase, evaluateKeyframes } from '@/lib/excat/core/keyframes';
@@ -486,4 +487,25 @@ test('Hardened Cache & Vault: Exclusive Tiered Write, Cross-Browser 0-Fetch, Int
     globalThis.fetch = origFetch;
     clearAssetLoaderCachesForTests();
   }
+});
+
+test('timeline left-drag signed delta & non-overlapping clipAdd placement', () => {
+  const pxPerSec = 64;
+  const negDxPx = -10;
+  const signedDelta = (negDxPx < 0 ? -1 : 1) * Math.round(secondsToTicks(Math.abs(negDxPx) / pxPerSec));
+  assert.ok(signedDelta < 0);
+  assert.equal(Math.max(0, secondsToTicks(1) + signedDelta) >= 0, true);
+
+  const d = new ExcatDispatcher(createEmptyDocument({ width: 1280, height: 720, rate: { num: 30, den: 1 }, background: '#000000' }, 'OverlapFix'));
+  const seq = d.projectGet().sequences[d.projectGet().activeSequenceId];
+  const laneId = seq.laneOrder[0];
+  const len5s = asLen(secondsToTicks(5));
+  const s1 = findNonOverlappingStart(seq, laneId, asTick(0), len5s);
+  assert.equal(s1, 0);
+  assert.equal(d.dispatch({ op: 'clipAdd', laneId, kind: 'shape', mediaId: null, start: s1, length: len5s }).ok, true);
+
+  const seq2 = d.projectGet().sequences[d.projectGet().activeSequenceId];
+  const s2 = findNonOverlappingStart(seq2, laneId, asTick(0), len5s);
+  assert.equal(s2, len5s);
+  assert.equal(d.dispatch({ op: 'clipAdd', laneId, kind: 'shape', mediaId: null, start: s2, length: len5s }).ok, true);
 });

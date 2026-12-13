@@ -2,7 +2,7 @@
 
 import { mintId } from './ids';
 import { mapTimelineToSource } from './keyframes';
-import { asLen, asTick } from './ticks';
+import { asLen, asTick, type Tick, type TickLen } from './ticks';
 import { DEFAULT_CROP, DEFAULT_TRANSFORM, type ClipItem, type ExcatDocument, type Lane } from './types';
 import type { ExcatCommand } from './command-types';
 import { RefusedError, resolveClip, resolveSequence, splitKeyframesMap, updateSequence } from './command-utils';
@@ -40,6 +40,15 @@ export function handleLaneToggle(doc: ExcatDocument, cmd: ClipCmd<'laneToggle'>)
     ...seq,
     lanes: { ...seq.lanes, [lane.id]: { ...lane, [cmd.field]: cmd.value } },
   });
+}
+
+export function findNonOverlappingStart(seq: ExcatDocument['sequences'][string], laneId: string, desiredStart: Tick, length: TickLen): Tick {
+  const laneClips = Object.values(seq.clips).filter((c) => c.laneId === laneId).sort((a, b) => a.start - b.start);
+  let candidate = Math.max(0, desiredStart);
+  for (const c of laneClips) {
+    if (candidate < c.start + c.length && candidate + length > c.start) candidate = c.start + c.length;
+  }
+  return asTick(candidate);
 }
 
 export function handleClipAdd(doc: ExcatDocument, cmd: ClipCmd<'clipAdd'>): ExcatDocument {

@@ -7,6 +7,7 @@ import { MemoryStorageAdapter, OpfsStorageAdapter, type ExcatStorageAdapter } fr
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { probeMediaBlob } from '@/lib/excat/media/media-probe';
 import { asLen, asTick, type Tick } from '@/lib/excat/core/ticks';
+import { findNonOverlappingStart } from '@/lib/excat/core/commands-clip';
 import type { MediaAsset } from '@/lib/excat/core/types';
 import { populateAssetVisualCache, type MediaVisualCache } from './media-visual-cache';
 
@@ -76,6 +77,8 @@ export async function importSingleMediaFile(params: {
   let targetLane = seq.laneOrder.find((id) => seq.lanes[id]?.kind === wantKind);
   if (!targetLane) targetLane = seq.laneOrder[0];
 
+  const clipLen = asLen(Math.max(1, asset.duration));
+  const startTick = findNonOverlappingStart(seq, targetLane, playhead, clipLen);
   const batchRes = dispatcher.dispatchBatch([
     { op: 'mediaAdd', asset },
     {
@@ -83,8 +86,8 @@ export async function importSingleMediaFile(params: {
       laneId: targetLane,
       kind: 'media',
       mediaId: asset.id,
-      start: playhead,
-      length: asLen(Math.max(1, asset.duration)),
+      start: startTick,
+      length: clipLen,
       sourceIn: asTick(0),
     },
   ]);

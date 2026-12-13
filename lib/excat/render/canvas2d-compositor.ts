@@ -6,6 +6,7 @@ import type { BlendMode } from '../core/types';
 import { applyColorEffectsToRgba, applyMasksToRgba, applyStylizeEffectsToRgba } from '../effects/index';
 import { renderStyledTitleCanvas2D } from '../text/title-layout';
 import type { FramePlan, PlannedLayer } from './frame-planner';
+import { renderDualClipSeamOnCanvas2D } from './dual-clip-transition-cpu';
 import { renderBodyEffectsOverlay, renderStickerShapeWithExtras, type RenderLayerExtras } from './layer-fx-overlay';
 import { renderNatureParticlesCanvas2D } from './particle-renderer';
 import { acquirePooledSurface } from './surface-pool';
@@ -161,7 +162,17 @@ export function renderFramePlanCanvas2D(
     }
     return resolveSource(layer);
   };
+  const seam = plan.activeTransition;
+  let skipBId: string | null = null;
   for (const layer of plan.layers) {
+    if (layer.clipId === skipBId) continue;
+    if (seam && layer.clipId === seam.clipAId) {
+      const layerB = plan.layers.find((x) => x.clipId === seam.clipBId);
+      if (layerB && renderDualClipSeamOnCanvas2D(ctx, plan, seam, layer, layerB, (c, l) => renderSingleLayerCanvas2D(c, plan.width, plan.height, l, resolveWithSub, extras))) {
+        skipBId = layerB.clipId;
+        continue;
+      }
+    }
     renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveWithSub, extras);
   }
   ctx.restore();

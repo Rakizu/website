@@ -53,3 +53,63 @@ export function evalBrownConradyFisheye(
 export function evalLumaMatteAlpha(luma: number, p: number, feather = 0.12): number {
   return smoothstep(p - feather, p + feather, luma);
 }
+
+/** Central finite-difference velocity dE/dp for shutter blur intensity. */
+export function evalVelocityDerivative(easeFn: (t: number) => number, p: number): number {
+  const cp = Math.max(0, Math.min(1, Number.isFinite(p) ? p : 0));
+  const d = 1e-3;
+  const lo = Math.max(0, cp - d);
+  const hi = Math.min(1, cp + d);
+  const raw = (easeFn(hi) - easeFn(lo)) / Math.max(1e-5, hi - lo);
+  return Number.isFinite(raw) ? Math.max(0, Math.min(8, Math.abs(raw))) : 0;
+}
+
+/** AE CC Scale Wipe: 1D directional pixel stretch along cut line s0 = easedP. */
+export function evalScaleWipeUv(
+  u: number,
+  v: number,
+  easedP: number,
+  angleRad = 0,
+  stretchMax = 6.0
+): { readonly u: number; readonly v: number; readonly showB: boolean } {
+  const e = Math.max(0, Math.min(1, easedP));
+  if (e <= 1e-4) return { u, v, showB: false };
+  if (e >= 1 - 1e-4) return { u, v, showB: true };
+  const nx = Math.cos(angleRad), ny = Math.sin(angleRad);
+  const s = (u - 0.5) * nx + (v - 0.5) * ny + 0.5;
+  const s0 = 1 - e;
+  if (s >= s0) return { u, v, showB: true };
+  const stretch = 1 + stretchMax * Math.sin(Math.PI * e);
+  const back = (1 - 1 / Math.max(1, stretch)) * Math.max(0, s0 - s);
+  return {
+    u: mirrorUv01(u - back * nx),
+    v: mirrorUv01(v - back * ny),
+    showB: false,
+  };
+}
+
+/** Premiere Band Slide: alternating even/odd strip slide transition. */
+export function evalBandSlideUv(
+  u: number,
+  v: number,
+  easedP: number,
+  bands = 6
+): { readonly u: number; readonly v: number; readonly showB: boolean } {
+  const e = Math.max(0, Math.min(1, easedP));
+  const bandIdx = Math.floor(Math.max(0, Math.min(0.9999, v)) * Math.max(2, Math.round(bands)));
+  const dir = bandIdx % 2 === 0 ? 1 : -1;
+  const su = u + dir * e;
+  const showB = su < 0 || su > 1;
+  return { u: showB ? mirrorUv01(su - dir) : mirrorUv01(su), v, showB };
+}
+
+/** Deterministic hash row shear & RGB chromatic channel offset for glitch cuts. */
+export function evalGlitchTearOffset(v: number, p: number, amp = 0.08): { readonly dx: number; readonly rgbShift: number } {
+  const cp = Math.max(0, Math.min(1, p));
+  const env = Math.sin(Math.PI * cp);
+  if (env <= 1e-4) return { dx: 0, rgbShift: 0 };
+  const band = Math.floor(v * 20);
+  const step = Math.floor(cp * 24);
+  const h = (((Math.imul(band + 17, 374761393) ^ Math.imul(step + 31, 668265263)) >>> 16) & 255) / 127.5 - 1;
+  return { dx: h * amp * env, rgbShift: amp * 0.45 * env };
+}

@@ -4,6 +4,7 @@ import { MAX_SUBCOMP_DEPTH, SUBCOMP_PREFIX } from '../core/sequence-dag';
 import { asLen, ticksToSeconds, type Tick, type TickLen } from '../core/ticks';
 import type { BlendMode, ClipItem, ClipKind, CropRect, ExcatDocument, TitleSpec, Transform2D } from '../core/types';
 import type { ResolvedEffect } from '../effects/index';
+import type { ActiveSeamTransition } from './dual-clip-transition-cpu';
 import { evalClipEffects, planSingleClip } from './frame-planner-clip';
 
 export interface PlannedLayer {
@@ -36,6 +37,7 @@ export interface FramePlan {
   readonly height: number;
   readonly background: string;
   readonly layers: readonly PlannedLayer[];
+  readonly activeTransition?: ActiveSeamTransition;
   readonly subPlans?: Readonly<Record<string, FramePlan>>;
 }
 
@@ -79,6 +81,7 @@ export function planFrame(
   }
 
   const layers: PlannedLayer[] = [];
+  let activeTransition: ActiveSeamTransition | undefined;
   for (const laneId of seq.laneOrder) {
     const lane = seq.lanes[laneId];
     if (!lane || lane.hidden || lane.kind === 'audio' || lane.kind === 'effect') continue;
@@ -100,6 +103,10 @@ export function planFrame(
         const [a, b] = matchedPair;
         const durSec = Math.max(0.05, ticksToSeconds(tr.length));
         const elapsed = Math.max(0, ticksToSeconds(asLen(at - tr.start)));
+        const trFx = evalClipEffects(tr, durSec > 0 ? Math.min(1, elapsed / durSec) : 0)[0];
+        if (trFx && !activeTransition) {
+          activeTransition = { effectId: trFx.effectId, progress: Math.max(0, Math.min(1, elapsed / durSec)), clipAId: a.id, clipBId: b.id, params: trFx.params };
+        }
         layers.push(planSingleClip(a, asLen(at - a.start), [...(targetedEffects.get(a.id) ?? []), ...globalEffects], { elapsed, duration: durSec, edge: 'out' }));
         layers.push(planSingleClip(b, asLen(Math.max(0, at - b.start)), [...(targetedEffects.get(b.id) ?? []), ...globalEffects], { elapsed, duration: durSec, edge: 'in' }));
         continue;
@@ -128,5 +135,5 @@ export function planFrame(
       }
     }
   }
-  return { sequenceId: seq.id, at, width: seq.frame.width, height: seq.frame.height, background: seq.frame.background, layers, ...(subPlans ? { subPlans } : {}) };
+  return { sequenceId: seq.id, at, width: seq.frame.width, height: seq.frame.height, background: seq.frame.background, layers, ...(activeTransition ? { activeTransition } : {}), ...(subPlans ? { subPlans } : {}) };
 }

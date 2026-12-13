@@ -5,6 +5,7 @@ import React, { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { asLen, secondsToTicks, type Tick } from '@/lib/excat/core/ticks';
+import { findNonOverlappingStart } from '@/lib/excat/core/commands-clip';
 import type { ExcatDocument, LaneKind, MediaAsset, TitleSpec } from '@/lib/excat/core/types';
 import { listEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
 import type { ExcatCanonicalAsset } from '@/lib/excat/host/asset-naming-contract';
@@ -59,7 +60,8 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
 
   const placeAsset = (asset: MediaAsset) => {
     const laneId = ensureLane(asset.kind === 'audio' ? 'audio' : 'video');
-    if (laneId) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: p.getPlayhead?.() ?? p.playhead, length: asset.duration });
+    const seq = p.doc.sequences[p.doc.activeSequenceId];
+    if (laneId && seq) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: findNonOverlappingStart(seq, laneId, p.getPlayhead?.() ?? p.playhead, asset.duration), length: asset.duration });
   };
 
   const applyFx = (effectId: string, params: Record<string, number | string | boolean> = {}) => {

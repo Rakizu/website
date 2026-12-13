@@ -173,8 +173,6 @@ export function applyStylizeEffectsToRgba(
           }
         }
       }
-    } else {
-      applyCatalogStylizeToRgba(rgba, width, height, fx);
-    }
+    } else applyCatalogStylizeToRgba(rgba, width, height, fx);
   }
 }

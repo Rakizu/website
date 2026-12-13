@@ -50,6 +50,7 @@ export interface EffectDescriptor {
   readonly trackType?: 'video_effect' | 'body_effect' | 'sticker' | 'transition' | 'audio_fx';
   readonly supportsKeyframe?: boolean;
   readonly behavior?: EffectBehaviorMeta;
+  readonly recommendedSfxSubcat?: string;
   readonly params: readonly EffectParamSpec[];
 }
 

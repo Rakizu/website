@@ -104,11 +104,14 @@ export function useExcatSession() {
   const importMediaFiles = useCallback(async (files: FileList | File[], playhead: Tick) => {
     let lastId: string | null = null;
     for (const file of Array.from(files)) {
-      const added = await importSingleMediaFile({
-        file, projectId, playhead, storage: rt.storage, dispatcher,
-        framePool: rt.framePool, runner: rt.runner, pcmMap: rt.pcmMap, visualCache: rt.visualCache, onJob: setJobProgress,
-      });
-      if (added) lastId = added;
+      try {
+        const added = await importSingleMediaFile({
+          file, projectId, playhead, storage: rt.storage, dispatcher,
+          framePool: rt.framePool, runner: rt.runner, pcmMap: rt.pcmMap, visualCache: rt.visualCache, onJob: setJobProgress,
+        });
+        if (added) lastId = added;
+        else setNotice(`Gagal menambahkan "${file.name}" ke timeline.`);
+      } catch (err) { setNotice(`Gagal impor "${file.name}": ${err instanceof Error ? err.message : 'Format tidak didukung'}`); }
     }
     if (lastId) setSelectedClipId(lastId);
   }, [rt, dispatcher, projectId]);
