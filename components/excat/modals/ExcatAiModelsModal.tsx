@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Cpu, Download, ShieldCheck, Trash2, X } from 'lucide-react';
 import { CONCAT_PERMISSIVE_MODELS, fetchAndVerifyModelToOpfs, isConcatModelCachedInOpfs, isModelAllowed, type ConcatModelEntry } from '@/lib/excat/ai/concat-model-catalog';
 import { getExcatMessages, type ExcatLocale } from '@/lib/excat/i18n/index';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_DANGER, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 
 interface ExcatAiModelsModalProps {
   readonly open: boolean;
@@ -51,7 +52,7 @@ export function ExcatAiModelsModal({ open, locale, onClose, onClearAiCache }: Ex
             <Cpu className="w-4 h-4 text-[#00D4DA]" aria-hidden="true" />
             <span>{locale === 'en' ? 'Open Permissive Local AI Models (ONNX / WebGPU)' : 'Model AI Lokal Berlisensi Terbuka (ONNX / WebGPU)'}</span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="w-7 h-7 rounded hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close" className={`w-7 h-7 rounded hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}>
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -83,7 +84,7 @@ export function ExcatAiModelsModal({ open, locale, onClose, onClearAiCache }: Ex
                       <span>{m.bundledLocal ? 'Bundled' : 'Cached'}</span>
                     </span>
                   ) : (
-                    <button type="button" disabled={Boolean(busyId) || !gate.allowed} title={!gate.allowed ? msg.modals.heavyModelBlocked : undefined} onClick={() => { void downloadModel(m); }} className="h-7 px-2 rounded bg-[#00D4DA]/15 hover:bg-[#00D4DA]/25 text-[#00D4DA] font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0">
+                    <button type="button" disabled={Boolean(busyId) || !gate.allowed} title={!gate.allowed ? msg.modals.heavyModelBlocked : undefined} onClick={() => { void downloadModel(m); }} className={`h-7 px-2 rounded font-semibold inline-flex items-center gap-1 shrink-0 ${EXCAT_BTN_ACCENT_SOFT}`}>
                       <Download className="w-3 h-3" aria-hidden="true" />
                       <span>{isBusy ? `${pct}%` : gate.allowed ? 'Fetch' : '50MB+'}</span>
                     </button>
@@ -93,7 +94,7 @@ export function ExcatAiModelsModal({ open, locale, onClose, onClearAiCache }: Ex
             })}
           </div>
 
-          <button type="button" onClick={() => { onClearAiCache(); setCleared(true); }} className="w-full h-8 rounded-lg border border-red-400/35 bg-[#202026] hover:bg-red-500/15 text-red-300 font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+          <button type="button" onClick={() => { onClearAiCache(); setCleared(true); }} className={`w-full h-8 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 ${EXCAT_BTN_DANGER}`}>
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{cleared ? (locale === 'en' ? 'Cache Cleared' : 'Cache Dibersihkan') : (locale === 'en' ? 'Clear Cached AI Masks & Proxies' : 'Bersihkan Cache Mask & Proxy AI')}</span>
           </button>

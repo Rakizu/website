@@ -6,6 +6,7 @@ import { FolderOpen, FolderSync, Plus, Trash2, Upload, X } from 'lucide-react';
 import type { CanvasFrameSpec } from '@/lib/excat/core/types';
 import type { ExcatProjectManifest } from '@/lib/excat/host/project-session';
 import type { ExcatMessages } from '@/lib/excat/i18n/index';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_DANGER, EXCAT_BTN_PRIMARY, EXCAT_BTN_SECONDARY, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 
 interface ExcatProjectModalProps {
   readonly open: boolean;
@@ -50,7 +51,7 @@ export function ExcatProjectModal(p: ExcatProjectModalProps) {
       <div className="w-full max-w-xl rounded-xl border border-white/12 bg-[#161619] text-[#F4F4F5] shadow-2xl overflow-hidden text-xs">
         <div className="px-4 py-3 bg-[#1B1B20] border-b border-white/10 flex items-center justify-between">
           <h2 className="text-sm font-bold text-white">{p.t.modals.projectTitle}</h2>
-          <button type="button" onClick={p.onClose} aria-label={p.t.common.close} className="w-8 h-8 rounded-lg hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer">
+          <button type="button" onClick={p.onClose} aria-label={p.t.common.close} className={`w-8 h-8 rounded-lg hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}>
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -63,28 +64,28 @@ export function ExcatProjectModal(p: ExcatProjectModalProps) {
               <select value={tplId} onChange={(e) => setTplId(e.target.value)} className="h-8 px-2 rounded border border-white/12 bg-[#0E0E11] text-white font-semibold">
                 {FRAME_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
-              <button type="submit" className="h-8 px-3 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+              <button type="submit" className={`h-8 px-3 rounded inline-flex items-center justify-center gap-1 ${EXCAT_BTN_PRIMARY}`}>
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" /><span>{p.t.common.create}</span>
               </button>
             </div>
           </form>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" onClick={p.onSaveLocalFolder} className="h-8 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer">
+            <button type="button" onClick={p.onSaveLocalFolder} className={`h-8 px-2 rounded font-semibold inline-flex items-center justify-center gap-1 ${EXCAT_BTN_SECONDARY}`}>
               <FolderSync className="w-3.5 h-3.5 text-[#00D4DA]" /><span>{p.t.modals.saveFolderBtn}</span>
             </button>
-            <button type="button" onClick={p.onLoadLocalFolder} className="h-8 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer">
+            <button type="button" onClick={p.onLoadLocalFolder} className={`h-8 px-2 rounded font-semibold inline-flex items-center justify-center gap-1 ${EXCAT_BTN_SECONDARY}`}>
               <FolderOpen className="w-3.5 h-3.5 text-[#00D4DA]" /><span>{p.t.modals.openFolderBtn}</span>
             </button>
-            <button type="button" onClick={() => p.onExportZip(true)} className="h-8 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] font-semibold cursor-pointer">
+            <button type="button" onClick={() => p.onExportZip(true)} className={`h-8 px-2 rounded font-semibold ${EXCAT_BTN_SECONDARY}`}>
               {p.t.modals.exportZipBtn}
             </button>
-            <button type="button" onClick={() => zipRef.current?.click()} className="h-8 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer">
+            <button type="button" onClick={() => zipRef.current?.click()} className={`h-8 px-2 rounded font-semibold inline-flex items-center justify-center gap-1 ${EXCAT_BTN_SECONDARY}`}>
               <Upload className="w-3.5 h-3.5 text-[#00D4DA]" /><span>{p.t.modals.importZipBtn}</span>
             </button>
           </div>
 
-          <button type="button" onClick={() => ccRef.current?.click()} className="w-full h-8 rounded border border-dashed border-[#00D4DA]/40 bg-[#202026] hover:bg-[#2B2B33] font-semibold text-[#00D4DA] cursor-pointer">
+          <button type="button" onClick={() => ccRef.current?.click()} className={`w-full h-8 rounded font-semibold ${EXCAT_BTN_ACCENT_SOFT}`}>
             {p.t.modals.importCapCutFull}
           </button>
 
@@ -102,8 +103,8 @@ export function ExcatProjectModal(p: ExcatProjectModalProps) {
                   <div className="text-[10px] text-[#A1A1AA]">{item.frame.width}x{item.frame.height} · {item.updatedAt.slice(0, 16).replace('T', ' ')}</div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onClick={() => { p.onOpenProject(item.id); p.onClose(); }} className="h-7 px-2.5 rounded bg-[#00D4DA] text-[#071316] font-bold cursor-pointer">{p.t.common.open}</button>
-                  <button type="button" onClick={() => p.onDeleteProject(item.id)} aria-label={`${p.t.common.delete} ${item.name}`} className="w-7 h-7 rounded border border-white/12 hover:bg-red-500/20 text-red-400 inline-flex items-center justify-center cursor-pointer">
+                  <button type="button" onClick={() => { p.onOpenProject(item.id); p.onClose(); }} className={`h-7 px-2.5 rounded ${EXCAT_BTN_PRIMARY}`}>{p.t.common.open}</button>
+                  <button type="button" onClick={() => p.onDeleteProject(item.id)} aria-label={`${p.t.common.delete} ${item.name}`} className={`w-7 h-7 rounded inline-flex items-center justify-center ${EXCAT_BTN_DANGER}`}>
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>

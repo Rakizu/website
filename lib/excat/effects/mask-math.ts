@@ -26,7 +26,7 @@ export const MASK_EFFECT_DESCRIPTORS: readonly EffectDescriptor[] = [
   },
   {
     id: 'mask:circle',
-    name: 'Circle / Ellipse Mask',
+    name: 'Circle Mask',
     category: 'mask',
     description: 'Circular spotlight mask in source coordinates',
     params: [

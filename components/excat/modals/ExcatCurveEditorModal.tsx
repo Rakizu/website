@@ -7,6 +7,7 @@ import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { evalEase } from '@/lib/excat/core/keyframes';
 import type { ClipItem, Ease } from '@/lib/excat/core/types';
 import type { ExcatLocale } from '@/lib/excat/i18n/index';
+import { EXCAT_BTN_PRIMARY, EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 
 interface ExcatCurveEditorModalProps {
   readonly open: boolean;
@@ -69,7 +70,7 @@ export function ExcatCurveEditorModal({
       <div className="w-full max-w-md rounded-xl border border-white/15 bg-[#161619] text-[#F4F4F5] shadow-2xl overflow-hidden text-xs">
         <div className="px-4 py-2.5 bg-[#1B1B20] border-b border-white/10 flex items-center justify-between">
           <span className="font-bold text-white">{locale === 'en' ? 'Keyframe Curve Editor' : 'Editor Kurva Keyframe'} · {propName}</span>
-          <button type="button" onClick={onClose} aria-label="Close" className="w-7 h-7 rounded hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close" className={`w-7 h-7 rounded hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}>
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -84,11 +85,11 @@ export function ExcatCurveEditorModal({
 
           <div className="flex flex-wrap gap-1.5">
             {PRESETS.map((p) => (
-              <button key={p.id} type="button" onClick={() => { setMode('preset'); setPreset(p.id); }} className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${mode === 'preset' && preset === p.id ? 'border-[#00D4DA] bg-[#00D4DA]/20 text-[#00D4DA]' : 'border-white/12 bg-[#202026]'}`}>
+              <button key={p.id} type="button" onClick={() => { setMode('preset'); setPreset(p.id); }} className={`px-2.5 py-1 rounded text-[11px] font-semibold ${mode === 'preset' && preset === p.id ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
                 {p.label}
               </button>
             ))}
-            <button type="button" onClick={() => setMode('bezier')} className={`px-2.5 py-1 rounded border text-[11px] font-semibold cursor-pointer ${mode === 'bezier' ? 'border-[#00D4DA] bg-[#00D4DA]/20 text-[#00D4DA]' : 'border-white/12 bg-[#202026]'}`}>
+            <button type="button" onClick={() => setMode('bezier')} className={`px-2.5 py-1 rounded text-[11px] font-semibold ${mode === 'bezier' ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
               Cubic Bezier
             </button>
           </div>
@@ -102,7 +103,7 @@ export function ExcatCurveEditorModal({
             </div>
           )}
 
-          <button type="button" onClick={applyEase} className="w-full h-8 rounded-lg bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] font-bold cursor-pointer">
+          <button type="button" onClick={applyEase} className={`w-full h-8 rounded-lg ${EXCAT_BTN_PRIMARY}`}>
             {locale === 'en' ? 'Apply Curve Keyframe' : 'Terapkan Kurva Keyframe'}
           </button>
         </div>

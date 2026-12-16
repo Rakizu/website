@@ -94,7 +94,6 @@ const CanonicalAssetSchema = z.object({
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
   license: z.enum(['CC0-1.0', 'user-licensed']),
-  tier: z.enum(['free', 'pro']).optional(),
   legacyId: z.string().min(1).max(80).optional(),
   legacyAliases: z.array(z.string().min(1).max(80)).optional(),
   defaultBlend: z.enum(['normal', 'screen', 'add']).optional(),

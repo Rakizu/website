@@ -14,6 +14,7 @@ import { InspectorSpeedTab } from './inspector/InspectorSpeedTab';
 import { InspectorTextTab } from './inspector/InspectorTextTab';
 import { InspectorVideoTab } from './inspector/InspectorVideoTab';
 import { ExcatCurveEditorModal } from './modals/ExcatCurveEditorModal';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_FOCUS_RING, EXCAT_PRESS } from './ui/button-styles';
 
 interface ExcatInspectorPanelProps {
   readonly sequence: Sequence;
@@ -74,9 +75,9 @@ export function ExcatInspectorPanel({ sequence, selectedClip, playhead, dispatch
 
   return (
     <aside aria-label={t.inspector.clipPropsTitle} className="w-full lg:w-[324px] xl:w-[356px] shrink-0 bg-[#161619] border-t lg:border-t-0 lg:border-l border-white/10 text-[#F4F4F5] flex flex-col min-h-0 text-xs">
-      <div className="px-2 pt-2 border-b border-white/10 flex items-center gap-1 overflow-x-auto shrink-0">
+      <div role="tablist" aria-label={t.inspector.clipPropsTitle} className="px-2 pt-2 border-b border-white/10 flex items-center gap-1 overflow-x-auto shrink-0">
         {tabDefs.map((td) => (
-          <button key={td.id} type="button" onClick={() => setTab(td.id)} className={`px-2 py-1.5 border-b-2 text-[11px] font-semibold shrink-0 cursor-pointer ${tab === td.id ? 'border-[#00D4DA] text-[#00D4DA]' : 'border-transparent text-[#A1A1AA] hover:text-white'}`}>
+          <button key={td.id} type="button" role="tab" aria-selected={tab === td.id} onClick={() => setTab(td.id)} className={`px-2 py-1.5 border-b-2 text-[11px] font-semibold shrink-0 rounded-t ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${tab === td.id ? 'border-[#00D4DA] text-[#00D4DA]' : 'border-transparent text-[#A1A1AA] hover:text-white'}`}>
             {locale === 'en' ? td.enLabel : td.idLabel}
           </button>
         ))}
@@ -119,7 +120,7 @@ export function ExcatInspectorPanel({ sequence, selectedClip, playhead, dispatch
               onRunStabilize={onRunStabilize ? () => onRunStabilize(clip) : undefined}
               onOpenMaskBrush={onOpenMaskBrush}
             />
-            <button type="button" onClick={() => setCurveOpen(true)} className="w-full h-7 rounded border border-[#00D4DA]/40 bg-[#202026] hover:bg-[#2B2B33] text-[#00D4DA] font-semibold cursor-pointer">
+            <button type="button" onClick={() => setCurveOpen(true)} className={`w-full h-7 rounded font-semibold ${EXCAT_BTN_ACCENT_SOFT}`}>
               {locale === 'en' ? 'Keyframe Curve Editor' : 'Editor Kurva Keyframe'}
             </button>
           </>

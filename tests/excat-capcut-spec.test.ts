@@ -17,7 +17,13 @@ import { asLen, asTick, FPS_PRESETS, secondsToTicks } from '@/lib/excat/core/tic
 import { clampTransitionDuration } from '@/lib/excat/core/transition-clamp';
 import { validateDocument } from '@/lib/excat/core/validator';
 import { toCanonicalEffectSchemaJson } from '@/lib/excat/effects/effect-schema-json';
-import { listEffects } from '@/lib/excat/effects/index';
+import {
+  classifyTransitionSubcategory,
+  classifyVfxSubcategory,
+  TRANSITION_SUBCATEGORIES,
+  VFX_SUBCATEGORIES,
+} from '@/lib/excat/effects/effect-subcategories';
+import { listEffects, listVisibleEffects } from '@/lib/excat/effects/index';
 import { evaluateClipMotion } from '@/lib/excat/effects/transitions-animations';
 import { evalBrownConradyFisheye, evalGaussianFlashEnvelope, evalLumaMatteAlpha, evalSeamlessZoomScale, evalShutterRollV } from '@/lib/excat/effects/transitions/transitions-physics';
 import { computeRotationAwareAutoZoom } from '@/lib/excat/effects/vfx/motion-math';
@@ -56,7 +62,7 @@ test('Canonical Section 6 JSON Schema, 232 Effects, Cloudinary Canonical Manifes
   for (const desc of allFx) {
     const schema = toCanonicalEffectSchemaJson(desc);
     assert.equal(schema.effect_id, desc.id);
-    assert.ok(schema.tier === 'free' || schema.tier === 'pro');
+    assert.equal('tier' in schema, false, `Unexpected tier field on ${desc.id}`);
     assert.ok(['video_effect', 'body_effect', 'sticker', 'transition', 'audio_fx'].includes(schema.track_type));
     assert.equal(typeof schema.supports_keyframe, 'boolean');
     assert.equal(typeof schema.behavior.mode, 'string');
@@ -471,4 +477,50 @@ test('timeline left-drag signed delta & non-overlapping clipAdd placement', () =
   const s2 = findNonOverlappingStart(seq2, laneId, asTick(0), len5s);
   assert.equal(s2, len5s);
   assert.equal(d.dispatch({ op: 'clipAdd', laneId, kind: 'shape', mediaId: null, start: s2, length: len5s }).ok, true);
+});
+
+test('Zero Free/Pro Badges, Clean Canonical Display Names, Zero Category Collisions & CapCut Sub-Categories', () => {
+  const vendorWordRe = /\b(pro|free|ae|cc|vr)\b/i;
+  for (const desc of listEffects()) {
+    assert.equal(vendorWordRe.test(desc.name), false, `Noisy badge/prefix in effect name: ${desc.id} -> ${desc.name}`);
+    assert.equal('tier' in desc, false, `Unexpected tier property on ${desc.id}`);
+  }
+
+  const seenNames = new Set<string>();
+  const validVfxSubs = new Set<string>(VFX_SUBCATEGORIES);
+  const validTransSubs = new Set<string>(TRANSITION_SUBCATEGORIES);
+  for (const desc of listVisibleEffects()) {
+    const key = `${desc.category}::${desc.name.toLowerCase()}`;
+    assert.equal(seenNames.has(key), false, `Duplicate visible display name in ${key} (${desc.id})`);
+    seenNames.add(key);
+    if (desc.category === 'transition' || desc.category === 'animation') {
+      assert.ok(validTransSubs.has(classifyTransitionSubcategory(desc)), `Unmapped transition subcat: ${desc.id}`);
+    } else if (!['color', 'lut'].includes(desc.category)) {
+      assert.ok(validVfxSubs.has(classifyVfxSubcategory(desc)), `Unmapped VFX subcat: ${desc.id}`);
+    }
+  }
+
+  for (const sfx of SFX_PRO_CATALOG) {
+    assert.equal(/\b(pro|free)\b/i.test(`${sfx.nameId} ${sfx.nameEn}`), false, `Noisy SFX label: ${sfx.id}`);
+    assert.equal('tier' in sfx, false, `Unexpected tier on SFX ${sfx.id}`);
+  }
+  for (const v of VOICE_FX_PRO_CATALOG) {
+    assert.equal(/\b(pro|free)\b/i.test(`${v.labelId} ${v.labelEn}`), false, `Noisy Voice FX label: ${v.id}`);
+    assert.equal('tier' in v, false, `Unexpected tier on Voice FX ${v.id}`);
+  }
+
+  const mf = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/excat-assets-manifest.json'), 'utf8')) as ExcatAssetManifest;
+  for (const a of mf.assets) {
+    assert.equal(/\b(pro|free|no copyright|copyright[- ]free)\b/i.test(a.label), false, `Noisy manifest label: ${a.id} -> ${a.label}`);
+    assert.equal('tier' in a, false, `Unexpected tier on asset ${a.id}`);
+  }
+
+  const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((ent) => {
+    const p = path.join(dir, ent.name);
+    return ent.isDirectory() ? walk(p) : ent.name.endsWith('.tsx') ? [p] : [];
+  });
+  for (const file of walk(path.join(ROOT, 'components/excat'))) {
+    const src = fs.readFileSync(file, 'utf8');
+    assert.equal(src.includes('>PRO<') || src.includes('tierFilter'), false, `Leftover PRO/tier UI in ${file}`);
+  }
 });

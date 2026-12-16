@@ -16,6 +16,7 @@ import { ExcatSequenceTabs } from './timeline/ExcatSequenceTabs';
 import { ExcatTimelineCanvas } from './timeline/ExcatTimelineCanvas';
 import { ExcatTimelineClipCard } from './timeline/ExcatTimelineClipCard';
 import { ExcatTimelineToolbar } from './timeline/ExcatTimelineToolbar';
+import { EXCAT_FOCUS_RING, EXCAT_PRESS } from './ui/button-styles';
 
 interface ExcatTimelineDockProps {
   readonly doc: ExcatDocument;
@@ -102,24 +103,25 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
         onToggleSnap={p.onToggleSnap}
         onClearSelection={() => p.onSelectClip(null)}
         onZoomDelta={(d) => setPxPerSec((z) => Math.max(16, Math.min(240, z + d)))}
+        onSetZoom={(px) => setPxPerSec(Math.max(16, Math.min(240, px)))}
         onZoomFit={handleZoomFit}
       />
 
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        <div className="w-[132px] shrink-0 border-r border-white/10 bg-[#141417] overflow-y-auto">
+        <div className="w-[144px] shrink-0 border-r border-white/10 bg-[#141417] overflow-y-auto">
           <div className="h-6 border-b border-white/10 px-2 flex items-center text-[10px] font-bold uppercase text-[#A1A1AA]">{p.t.timeline.trackHeader}</div>
           {visualLanes.map((lane) => (
             <div key={lane.id} className="h-12 px-2 border-b border-white/6 flex items-center justify-between gap-1 text-[11px]">
               <span className="font-medium text-[#E4E4E7] truncate">{lane.name}</span>
               <div className="flex items-center gap-0.5 shrink-0">
-                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'muted', value: !lane.muted })} title={p.t.timeline.muteTrackTip} aria-label={`${p.t.timeline.muteTrackTip} ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#2B2B33] inline-flex items-center justify-center cursor-pointer">
-                  {lane.muted ? <VolumeX className="w-3 h-3 text-red-400" /> : <Volume2 className="w-3 h-3 text-[#A1A1AA]" />}
+                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'muted', value: !lane.muted })} title={p.t.timeline.muteTrackTip} aria-label={`${p.t.timeline.muteTrackTip} ${lane.name}`} aria-pressed={lane.muted} className={`w-6 h-6 rounded inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${lane.muted ? 'bg-red-500/15 hover:bg-red-500/25' : 'hover:bg-[#2B2B33]'}`}>
+                  {lane.muted ? <VolumeX className="w-3.5 h-3.5 text-red-400" /> : <Volume2 className="w-3.5 h-3.5 text-[#A1A1AA]" />}
                 </button>
-                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'hidden', value: !lane.hidden })} title={p.t.timeline.hideTrackTip} aria-label={`${p.t.timeline.hideTrackTip} ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#2B2B33] inline-flex items-center justify-center cursor-pointer">
-                  {lane.hidden ? <EyeOff className="w-3 h-3 text-red-400" /> : <Eye className="w-3 h-3 text-[#A1A1AA]" />}
+                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'hidden', value: !lane.hidden })} title={p.t.timeline.hideTrackTip} aria-label={`${p.t.timeline.hideTrackTip} ${lane.name}`} aria-pressed={lane.hidden} className={`w-6 h-6 rounded inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${lane.hidden ? 'bg-red-500/15 hover:bg-red-500/25' : 'hover:bg-[#2B2B33]'}`}>
+                  {lane.hidden ? <EyeOff className="w-3.5 h-3.5 text-red-400" /> : <Eye className="w-3.5 h-3.5 text-[#A1A1AA]" />}
                 </button>
-                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'locked', value: !lane.locked })} title={p.t.timeline.lockTrackTip} aria-label={`${p.t.timeline.lockTrackTip} ${lane.name}`} className="w-5 h-5 rounded hover:bg-[#2B2B33] inline-flex items-center justify-center cursor-pointer">
-                  {lane.locked ? <Lock className="w-3 h-3 text-[#00D4DA]" /> : <Unlock className="w-3 h-3 text-[#A1A1AA]" />}
+                <button type="button" onClick={() => p.dispatcher.dispatch({ op: 'laneToggle', laneId: lane.id, field: 'locked', value: !lane.locked })} title={p.t.timeline.lockTrackTip} aria-label={`${p.t.timeline.lockTrackTip} ${lane.name}`} aria-pressed={lane.locked} className={`w-6 h-6 rounded inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${lane.locked ? 'bg-[#00D4DA]/15 hover:bg-[#00D4DA]/25' : 'hover:bg-[#2B2B33]'}`}>
+                  {lane.locked ? <Lock className="w-3.5 h-3.5 text-[#00D4DA]" /> : <Unlock className="w-3.5 h-3.5 text-[#A1A1AA]" />}
                 </button>
               </div>
             </div>

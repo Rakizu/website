@@ -7,6 +7,7 @@ import { CAPCUT_SPEED_PRESETS } from '@/lib/excat/core/speed-presets';
 import type { Tick } from '@/lib/excat/core/ticks';
 import type { ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale } from '@/lib/excat/i18n/index';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_SECONDARY, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 
 interface InspectorSpeedTabProps {
   readonly clip: ClipItem;
@@ -25,10 +26,10 @@ export function InspectorSpeedTab({ clip, playhead, dispatcher, locale }: Inspec
   return (
     <div className="space-y-2.5">
       <div className="grid grid-cols-2 gap-1 bg-[#0E0E11] p-1 rounded-lg border border-white/10">
-        <button type="button" onClick={() => setSub('normal')} className={`h-6 rounded text-[11px] font-semibold cursor-pointer ${sub === 'normal' ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA]'}`}>
+        <button type="button" aria-pressed={sub === 'normal'} onClick={() => setSub('normal')} className={`h-6 rounded text-[11px] font-semibold ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${sub === 'normal' ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA] hover:text-white'}`}>
           Normal
         </button>
-        <button type="button" onClick={() => setSub('curve')} className={`h-6 rounded text-[11px] font-semibold cursor-pointer ${sub === 'curve' ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA]'}`}>
+        <button type="button" aria-pressed={sub === 'curve'} onClick={() => setSub('curve')} className={`h-6 rounded text-[11px] font-semibold ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${sub === 'curve' ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA] hover:text-white'}`}>
           {locale === 'en' ? 'Curve Ramp' : 'Kurva Ramp'}
         </button>
       </div>
@@ -41,10 +42,10 @@ export function InspectorSpeedTab({ clip, playhead, dispatcher, locale }: Inspec
           </div>
           <input type="range" min={0.1} max={10} step={0.05} value={speedRate} onChange={(e) => dispatcher.dispatch({ op: 'clipSetSpeed', clipId: clip.id, speed: { kind: 'constant', rate: Number(e.target.value) } }, { coalesceKey: `spd_${clip.id}` })} className="w-full accent-[#00D4DA]" />
           <div className="grid grid-cols-2 gap-1.5 pt-1">
-            <button type="button" onClick={() => dispatcher.dispatch({ op: 'clipSetReversed', clipId: clip.id, reversed: !clip.reversed })} className={`h-7 rounded border text-[11px] font-semibold cursor-pointer ${clip.reversed ? 'border-[#00D4DA] text-[#00D4DA]' : 'border-white/12 bg-[#0E0E11]'}`}>
+            <button type="button" aria-pressed={Boolean(clip.reversed)} onClick={() => dispatcher.dispatch({ op: 'clipSetReversed', clipId: clip.id, reversed: !clip.reversed })} className={`h-7 rounded text-[11px] font-semibold ${clip.reversed ? EXCAT_BTN_ACCENT_SOFT : EXCAT_BTN_SECONDARY}`}>
               {locale === 'en' ? 'Reverse Clip' : 'Putar Terbalik'}
             </button>
-            <button type="button" disabled={clip.kind !== 'media'} onClick={() => dispatcher.dispatch({ op: 'clipFreezeFrame', clipId: clip.id, at: playhead })} className="h-7 rounded border border-white/12 bg-[#0E0E11] hover:bg-[#2B2B33] text-[11px] font-semibold disabled:opacity-40 cursor-pointer">
+            <button type="button" disabled={clip.kind !== 'media'} onClick={() => dispatcher.dispatch({ op: 'clipFreezeFrame', clipId: clip.id, at: playhead })} className={`h-7 rounded text-[11px] font-semibold ${EXCAT_BTN_SECONDARY}`}>
               Freeze Frame
             </button>
           </div>
@@ -59,7 +60,7 @@ export function InspectorSpeedTab({ clip, playhead, dispatcher, locale }: Inspec
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {CAPCUT_SPEED_PRESETS.map((preset) => (
-              <button key={preset.id} type="button" onClick={() => dispatcher.dispatch({ op: 'clipSetSpeed', clipId: clip.id, speed: { kind: 'curve', points: preset.points } })} className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] hover:border-[#00D4DA]/50 text-[11px] font-semibold cursor-pointer">
+              <button key={preset.id} type="button" onClick={() => dispatcher.dispatch({ op: 'clipSetSpeed', clipId: clip.id, speed: { kind: 'curve', points: preset.points } })} className={`h-7 px-2 rounded text-[11px] font-semibold hover:border-[#00D4DA]/50 ${EXCAT_BTN_SECONDARY}`}>
                 {preset.label}
               </button>
             ))}

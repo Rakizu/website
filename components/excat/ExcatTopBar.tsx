@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React from 'react';
-import { Cpu, Download, FolderOpen, HelpCircle, Loader2, Redo2, Save, Undo2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, Cpu, Download, FolderOpen, HelpCircle, Loader2, Save } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { Sequence } from '@/lib/excat/core/types';
 import type { JobProgress } from '@/lib/excat/host/job-runner';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { EXCAT_BTN_PRIMARY, EXCAT_BTN_SECONDARY, EXCAT_FOCUS_RING, EXCAT_PRESS } from './ui/button-styles';
 import { ExcatPerfBadge } from './ui/ExcatPerfBadge';
 import { ExcatTooltipButton } from './ui/ExcatTooltipButton';
 
@@ -49,67 +50,52 @@ export function ExcatTopBar({
   onOpenExport,
 }: ExcatTopBarProps) {
   const curAspect = `${sequence.frame.width}:${sequence.frame.height}`;
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  useEffect(() => {
+    if (!savedFlash) return;
+    const id = window.setTimeout(() => setSavedFlash(false), 1200);
+    return () => window.clearTimeout(id);
+  }, [savedFlash]);
+
+  const handleSave = () => {
+    onSaveProject();
+    setSavedFlash(true);
+  };
 
   return (
     <header className="h-10 px-2.5 bg-[#161619] border-b border-white/10 text-[#F4F4F5] flex items-center justify-between gap-2 shrink-0 select-none">
       <div className="flex items-center gap-1.5 min-w-0">
         {leadingNavSlot}
-        <span className="px-2 py-0.5 rounded bg-[#00D4DA] text-[#071316] text-[11px] font-extrabold tracking-wide shrink-0">
-          EXCat
-        </span>
-        <ExcatTooltipButton
-          label={t.common.menu}
-          description={t.topBar.projectsTooltip}
-          onClick={onOpenProjects}
-          textLabel={projectName}
-        >
+        <span className="px-2 py-0.5 rounded bg-[#00D4DA] text-[#071316] text-[11px] font-extrabold tracking-wide shrink-0">EXCat</span>
+        <ExcatTooltipButton placement="bottom" label={t.common.menu} description={t.topBar.projectsTooltip} onClick={onOpenProjects} textLabel={projectName}>
           <FolderOpen className="w-3.5 h-3.5 text-[#00D4DA] shrink-0" aria-hidden="true" />
         </ExcatTooltipButton>
-        <ExcatTooltipButton
-          label={t.topBar.saveLabel}
-          description={t.topBar.saveTooltip}
-          shortcut="Ctrl+S"
-          compact
-          onClick={onSaveProject}
-        >
-          <Save className="w-3.5 h-3.5" aria-hidden="true" />
+        <ExcatTooltipButton placement="bottom" label={savedFlash ? (locale === 'en' ? 'Saved' : 'Tersimpan') : t.topBar.saveLabel} description={t.topBar.saveTooltip} shortcut="Ctrl+S" active={savedFlash} compact onClick={handleSave}>
+          {savedFlash ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Save className="w-3.5 h-3.5" aria-hidden="true" />}
         </ExcatTooltipButton>
-        <ExcatTooltipButton
-          label={t.topBar.guideLabel}
-          description={t.topBar.guideTooltip}
-          onClick={onOpenGuide}
-          textLabel={t.topBar.guideLabel}
-        >
+        <ExcatTooltipButton placement="bottom" label={t.topBar.guideLabel} description={t.topBar.guideTooltip} onClick={onOpenGuide} textLabel={t.topBar.guideLabel}>
           <HelpCircle className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
         </ExcatTooltipButton>
       </div>
 
-      <div className="flex items-center gap-1 rounded-md border border-white/10 bg-[#0E0E11] p-0.5 shrink-0">
-        <div className="hidden md:flex items-center gap-0.5 pr-1 border-r border-white/10">
-          {ASPECT_PRESETS.map((preset) => {
-            const active = curAspect === `${preset.w}:${preset.h}`;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => dispatcher.dispatch({ op: 'sequenceSetFrame', frame: { width: preset.w, height: preset.h } })}
-                aria-pressed={active}
-                className={`h-6 px-2 rounded text-[10px] font-bold cursor-pointer ${
-                  active ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA] hover:text-white hover:bg-[#202026]'
-                }`}
-              >
-                {preset.id}
-              </button>
-            );
-          })}
-        </div>
-
-        <ExcatTooltipButton label="Undo" description={t.topBar.undoTooltip} shortcut="Ctrl+Z" compact disabled={!dispatcher.canUndo} onClick={() => dispatcher.undo()}>
-          <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </ExcatTooltipButton>
-        <ExcatTooltipButton label="Redo" description={t.topBar.redoTooltip} shortcut="Ctrl+Shift+Z" compact disabled={!dispatcher.canRedo} onClick={() => dispatcher.redo()}>
-          <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </ExcatTooltipButton>
+      <div className="hidden md:flex items-center gap-0.5 rounded-md border border-white/10 bg-[#0E0E11] p-0.5 shrink-0">
+        {ASPECT_PRESETS.map((preset) => {
+          const active = curAspect === `${preset.w}:${preset.h}`;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => dispatcher.dispatch({ op: 'sequenceSetFrame', frame: { width: preset.w, height: preset.h } })}
+              aria-pressed={active}
+              className={`h-7 px-2.5 rounded text-[10px] font-bold ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${
+                active ? 'bg-[#00D4DA] text-[#071316]' : 'text-[#A1A1AA] hover:text-white hover:bg-[#202026]'
+              }`}
+            >
+              {preset.id}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
@@ -121,7 +107,7 @@ export function ExcatTopBar({
           </div>
         )}
         {onOpenAiModels && (
-          <ExcatTooltipButton label="AI Models" description="Whisper, Cutout & Local TTS" compact onClick={onOpenAiModels}>
+          <ExcatTooltipButton placement="bottom" label="AI Models" description="Whisper, Cutout & Local TTS" compact onClick={onOpenAiModels}>
             <Cpu className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
           </ExcatTooltipButton>
         )}
@@ -131,18 +117,13 @@ export function ExcatTopBar({
           onClick={onToggleLocale}
           title={t.topBar.langToggleTooltip}
           aria-label={t.topBar.langToggleTooltip}
-          className="h-7 px-2 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-[10px] font-mono font-bold text-[#F4F4F5] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#00D4DA]"
+          className={`h-7 px-2 rounded text-[10px] font-mono font-bold ${EXCAT_BTN_SECONDARY}`}
         >
           <span className={locale === 'id' ? 'text-[#00D4DA]' : 'text-[#71717A]'}>ID</span>
           <span className="text-[#52525B] mx-1">/</span>
           <span className={locale === 'en' ? 'text-[#00D4DA]' : 'text-[#71717A]'}>EN</span>
         </button>
-        <button
-          type="button"
-          onClick={onOpenExport}
-          title={t.topBar.exportTooltip}
-          className="h-7 px-3 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
-        >
+        <button type="button" onClick={onOpenExport} title={t.topBar.exportTooltip} className={`h-7 px-3 rounded text-xs inline-flex items-center gap-1.5 ${EXCAT_BTN_PRIMARY}`}>
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{t.topBar.exportLabel}</span>
         </button>

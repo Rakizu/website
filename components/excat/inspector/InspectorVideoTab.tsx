@@ -6,6 +6,7 @@ import { FlipHorizontal, FlipVertical } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { BlendMode, ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_PRIMARY, EXCAT_BTN_SECONDARY, EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 import { IconKeyframeDiamond } from '../ui/ExcatIcons';
 import { InspectorEffectParams } from './InspectorEffectParams';
 import { PresetJsonControls } from './PresetJsonControls';
@@ -50,7 +51,7 @@ export function InspectorVideoTab({
             { id: 'stabilize', idLabel: 'Stabil', enLabel: 'Stabilize' },
           ] as const
         ).map((item) => (
-          <button key={item.id} type="button" onClick={() => setSub(item.id)} className={`px-2 py-1 rounded text-[10px] font-semibold cursor-pointer ${sub === item.id ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'text-[#A1A1AA] hover:text-white'}`}>
+          <button key={item.id} type="button" aria-pressed={sub === item.id} onClick={() => setSub(item.id)} className={`px-2 py-1 rounded text-[10px] font-semibold ${sub === item.id ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
             {locale === 'en' ? item.enLabel : item.idLabel}
           </button>
         ))}
@@ -71,9 +72,9 @@ export function InspectorVideoTab({
               <div key={row.key} className="space-y-0.5">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-[#E4E4E7]">{row.label}</span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <span className="font-mono text-[#A1A1AA]">{row.val.toFixed(2)}</span>
-                    <button type="button" onClick={() => addKey(row.prop, row.val)} title={t.inspector.keyframeTip} className="text-[#00D4DA] hover:text-white cursor-pointer">
+                    <button type="button" onClick={() => addKey(row.prop, row.val)} title={t.inspector.keyframeTip} aria-label={`${t.inspector.keyframeTip}: ${row.label}`} className={`w-6 h-6 rounded inline-flex items-center justify-center hover:bg-[#2B2B33] ${EXCAT_PRESS} ${EXCAT_FOCUS_RING} ${(clip.keyframes[row.prop]?.length ?? 0) > 0 ? 'text-[#00D4DA]' : 'text-[#71717A] hover:text-[#00D4DA]'}`}>
                       <IconKeyframeDiamond className="w-3 h-3" />
                     </button>
                   </div>
@@ -83,10 +84,10 @@ export function InspectorVideoTab({
             ))}
 
             <div className="grid grid-cols-2 gap-1.5 pt-1">
-              <button type="button" onClick={() => dispatcher.dispatch({ op: 'clipSetTransform', clipId: clip.id, patch: { flipX: !clip.transform.flipX } })} className={`h-7 rounded border text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer ${clip.transform.flipX ? 'border-[#00D4DA] text-[#00D4DA]' : 'border-white/12 bg-[#0E0E11]'}`}>
+              <button type="button" aria-pressed={Boolean(clip.transform.flipX)} onClick={() => dispatcher.dispatch({ op: 'clipSetTransform', clipId: clip.id, patch: { flipX: !clip.transform.flipX } })} className={`h-7 rounded text-[11px] font-medium inline-flex items-center justify-center gap-1 ${clip.transform.flipX ? EXCAT_BTN_ACCENT_SOFT : EXCAT_BTN_SECONDARY}`}>
                 <FlipHorizontal className="w-3.5 h-3.5" aria-hidden="true" /><span>Flip X</span>
               </button>
-              <button type="button" onClick={() => dispatcher.dispatch({ op: 'clipSetTransform', clipId: clip.id, patch: { flipY: !clip.transform.flipY } })} className={`h-7 rounded border text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer ${clip.transform.flipY ? 'border-[#00D4DA] text-[#00D4DA]' : 'border-white/12 bg-[#0E0E11]'}`}>
+              <button type="button" aria-pressed={Boolean(clip.transform.flipY)} onClick={() => dispatcher.dispatch({ op: 'clipSetTransform', clipId: clip.id, patch: { flipY: !clip.transform.flipY } })} className={`h-7 rounded text-[11px] font-medium inline-flex items-center justify-center gap-1 ${clip.transform.flipY ? EXCAT_BTN_ACCENT_SOFT : EXCAT_BTN_SECONDARY}`}>
                 <FlipVertical className="w-3.5 h-3.5" aria-hidden="true" /><span>Flip Y</span>
               </button>
             </div>
@@ -109,11 +110,11 @@ export function InspectorVideoTab({
       {sub === 'cutout' && (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-1.5">
-            <button type="button" onClick={() => dispatcher.dispatch({ op: 'effectAdd', clipId: clip.id, effectId: 'key:chroma', params: {} })} className="h-8 rounded bg-[#202026] hover:bg-[#2B2B33] border border-white/12 font-semibold cursor-pointer">+ Chroma Key</button>
-            <button type="button" onClick={onRunAiCutout} disabled={!onRunAiCutout} className="h-8 rounded bg-[#00D4DA] text-[#071316] font-bold disabled:opacity-40 cursor-pointer">AI Cutout</button>
+            <button type="button" onClick={() => dispatcher.dispatch({ op: 'effectAdd', clipId: clip.id, effectId: 'key:chroma', params: {} })} className={`h-8 rounded font-semibold ${EXCAT_BTN_SECONDARY}`}>+ Chroma Key</button>
+            <button type="button" onClick={onRunAiCutout} disabled={!onRunAiCutout} className={`h-8 rounded font-bold ${EXCAT_BTN_PRIMARY}`}>AI Cutout</button>
           </div>
           {onOpenMaskBrush && (
-            <button type="button" onClick={onOpenMaskBrush} className="w-full h-7 rounded border border-[#00D4DA]/40 text-[#00D4DA] font-semibold cursor-pointer">
+            <button type="button" onClick={onOpenMaskBrush} className={`w-full h-7 rounded font-semibold ${EXCAT_BTN_ACCENT_SOFT}`}>
               {locale === 'en' ? 'Refine Mask Brush' : 'Kuas Rapikan Masker'}
             </button>
           )}
@@ -125,7 +126,7 @@ export function InspectorVideoTab({
         <div className="space-y-2">
           <div className="grid grid-cols-3 gap-1">
             {(['mask:rect', 'mask:circle', 'mask:linear'] as const).map((mid) => (
-              <button key={mid} type="button" onClick={() => dispatcher.dispatch({ op: 'effectAdd', clipId: clip.id, effectId: mid, params: {} })} className="h-7 rounded border border-white/12 bg-[#202026] hover:bg-[#2B2B33] text-[10px] font-semibold capitalize cursor-pointer">
+              <button key={mid} type="button" onClick={() => dispatcher.dispatch({ op: 'effectAdd', clipId: clip.id, effectId: mid, params: {} })} className={`h-7 rounded text-[10px] font-semibold capitalize ${EXCAT_BTN_SECONDARY}`}>
                 + {mid.split(':')[1]}
               </button>
             ))}
@@ -137,7 +138,7 @@ export function InspectorVideoTab({
       {sub === 'stabilize' && (
         <div className="p-2.5 rounded-lg bg-[#202026] border border-white/8 space-y-2">
           <p className="text-[11px] text-[#A1A1AA]">{locale === 'en' ? 'Smooth handheld camera shake locally with automatic crop-zoom compensation.' : 'Haluskan goyangan kamera secara lokal dengan auto-zoom otomatis.'}</p>
-          <button type="button" onClick={onRunStabilize} disabled={!onRunStabilize} className="w-full h-8 rounded bg-[#00D4DA] text-[#071316] font-bold disabled:opacity-40 cursor-pointer">
+          <button type="button" onClick={onRunStabilize} disabled={!onRunStabilize} className={`w-full h-8 rounded font-bold ${EXCAT_BTN_PRIMARY}`}>
             {locale === 'en' ? 'Stabilize Video' : 'Stabilkan Video'}
           </button>
         </div>

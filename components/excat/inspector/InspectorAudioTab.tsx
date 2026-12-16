@@ -8,6 +8,7 @@ import type { ClipItem } from '@/lib/excat/core/types';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { VOICE_CHANGER_PRESETS } from '@/lib/excat/media/sfx-library';
 import { VOICE_FX_PRO_CATALOG } from '@/lib/excat/media/voice-fx-presets-pro';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_FOCUS_RING } from '../ui/button-styles';
 
 interface InspectorAudioTabProps {
   readonly clip: ClipItem;
@@ -84,14 +85,14 @@ export function InspectorAudioTab({ clip, dispatcher, locale, t, onIsolateVoice 
         </label>
 
         <label className="block space-y-1 text-[11px]">
-          <span className="text-[#A1A1AA]">{locale === 'en' ? 'Voice Changer (Free & Pro)' : 'Pengubah Suara (Reguler & Pro)'}</span>
-          <select value={voiceMode} onChange={(e) => setVoiceMode(e.target.value)} className="w-full h-7 px-2 rounded border border-white/12 bg-[#0E0E11] text-white cursor-pointer">
+          <span className="text-[#A1A1AA]">{locale === 'en' ? 'Voice Effects' : 'Efek Suara Vokal'}</span>
+          <select value={voiceMode} onChange={(e) => setVoiceMode(e.target.value)} className={`w-full h-7 px-2 rounded border border-white/12 bg-[#0E0E11] text-white cursor-pointer ${EXCAT_FOCUS_RING}`}>
             <optgroup label={locale === 'en' ? 'Core Voices' : 'Suara Inti'}>
               {VOICE_CHANGER_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>{locale === 'en' ? p.labelEn : p.labelId}</option>
               ))}
             </optgroup>
-            <optgroup label={locale === 'en' ? 'Character, Song & Studio Pro' : 'Karakter, Lagu & Studio Pro'}>
+            <optgroup label={locale === 'en' ? 'Character, Song & Studio' : 'Karakter, Lagu & Studio'}>
               {VOICE_FX_PRO_CATALOG.map((p) => (
                 <option key={p.id} value={p.id}>{locale === 'en' ? p.labelEn : p.labelId}</option>
               ))}
@@ -100,7 +101,7 @@ export function InspectorAudioTab({ clip, dispatcher, locale, t, onIsolateVoice 
         </label>
 
         {onIsolateVoice && (
-          <button type="button" onClick={onIsolateVoice} className="w-full h-7 rounded border border-[#00D4DA]/40 text-[#00D4DA] font-semibold cursor-pointer">
+          <button type="button" onClick={onIsolateVoice} className={`w-full h-7 rounded font-semibold ${EXCAT_BTN_ACCENT_SOFT}`}>
             {locale === 'en' ? 'Isolate Vocals' : 'Pisahkan Vokal AI'}
           </button>
         )}

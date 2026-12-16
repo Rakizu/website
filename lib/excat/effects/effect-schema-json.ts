@@ -15,7 +15,6 @@ export interface CanonicalEffectSchemaJson {
   readonly effect_id: string;
   readonly name: string;
   readonly category: string;
-  readonly tier: 'free' | 'pro';
   readonly track_type: 'video_effect' | 'body_effect' | 'sticker' | 'transition' | 'audio_fx';
   readonly supports_keyframe: boolean;
   readonly behavior: {
@@ -59,7 +58,6 @@ export function toCanonicalEffectSchemaJson(desc: EffectDescriptor): CanonicalEf
     effect_id: desc.id,
     name: desc.name,
     category: `vfx.${desc.category}`,
-    tier: desc.tier ?? (desc.id.startsWith('vfx:') || desc.id.startsWith('body:') ? 'pro' : 'free'),
     track_type: trackType,
     supports_keyframe: desc.supportsKeyframe ?? trackType !== 'transition',
     behavior: {

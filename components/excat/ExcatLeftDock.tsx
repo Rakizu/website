@@ -17,6 +17,7 @@ import { ExcatEffectCardGrid } from './dock/ExcatEffectCardGrid';
 import { ExcatMediaGrid } from './dock/ExcatMediaGrid';
 import { ExcatTemplateTab } from './dock/ExcatTemplateTab';
 import { ExcatTextDockTab } from './dock/ExcatTextDockTab';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_SECONDARY, EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE } from './ui/button-styles';
 
 export interface ExternalLutPreset {
   readonly id: string;
@@ -128,7 +129,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
           <>
             <div className="grid grid-cols-4 gap-1">
               {(['local', 'overlay', 'greenscreen', 'background'] as const).map((src) => (
-                <button key={src} type="button" onClick={() => setMediaSource(src)} className={`py-1 rounded text-[9px] font-bold uppercase cursor-pointer ${mediaSource === src ? 'bg-[#00D4DA] text-[#071316]' : 'bg-[#202026] text-[#A1A1AA] hover:text-white'}`}>
+                <button key={src} type="button" aria-pressed={mediaSource === src} onClick={() => setMediaSource(src)} className={`py-1 rounded text-[9px] font-bold uppercase ${mediaSource === src ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
                   {src === 'local' ? 'Project' : src === 'greenscreen' ? 'Chroma' : src}
                 </button>
               ))}
@@ -137,16 +138,16 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
               <ExcatCloudAssetBrowser domain={mediaSource} locale={p.locale} onInsertCloudAsset={insertCloudAsset} />
             ) : (
               <>
-                <button type="button" onClick={() => mediaInputRef.current?.click()} className="w-full h-8 rounded-md bg-[#202026] hover:bg-[#2B2B33] border border-white/12 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" /><span>{p.t.dock.importMediaBtn}</span>
+                <button type="button" onClick={() => mediaInputRef.current?.click()} className={`w-full h-8 rounded-md font-semibold inline-flex items-center justify-center gap-1.5 ${EXCAT_BTN_ACCENT_SOFT}`}>
+                  <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /><span>{p.t.dock.importMediaBtn}</span>
                 </button>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button type="button" onClick={() => srtInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importSrtBtn}</button>
-                  <button type="button" onClick={() => ccInputRef.current?.click()} className="h-7 rounded border border-white/10 bg-[#202026] hover:bg-[#2B2B33] text-[#E4E4E7] font-medium cursor-pointer">{p.t.dock.importCapCutBtn}</button>
+                  <button type="button" onClick={() => srtInputRef.current?.click()} className={`h-7 rounded font-medium ${EXCAT_BTN_SECONDARY}`}>{p.t.dock.importSrtBtn}</button>
+                  <button type="button" onClick={() => ccInputRef.current?.click()} className={`h-7 rounded font-medium ${EXCAT_BTN_SECONDARY}`}>{p.t.dock.importCapCutBtn}</button>
                 </div>
                 <div className="flex gap-1 border-b border-white/8 pb-1.5">
                   {(['all', 'video', 'audio', 'image'] as const).map((f) => (
-                    <button key={f} type="button" onClick={() => setMediaFilter(f)} className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${mediaFilter === f ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'text-[#A1A1AA] hover:text-white'}`}>
+                    <button key={f} type="button" aria-pressed={mediaFilter === f} onClick={() => setMediaFilter(f)} className={`px-2 py-0.5 rounded text-[10px] font-semibold ${mediaFilter === f ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
                       {f === 'all' ? p.t.dock.subAll : f === 'video' ? p.t.dock.subVideo : f === 'audio' ? p.t.dock.subAudio : p.t.dock.subImage}
                     </button>
                   ))}
@@ -165,7 +166,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
                 <div className="text-[10px] text-[#A1A1AA]">{p.t.dock.studioLutDesc}</div>
               </button>
             ))}
-            <ExcatEffectCardGrid descriptors={effectsList} selectedClipId={p.selectedClipId} locale={p.locale} allowOverlayTrack={tab === 'effects' || tab === 'transitions'} selectClipNotice={p.t.dock.selectClipForFx} onApplyToClip={(id) => applyFx(id)} onAddOverlayClip={addOverlayFxClip} />
+            <ExcatEffectCardGrid descriptors={effectsList} selectedClipId={p.selectedClipId} locale={p.locale} panelKind={tab} selectClipNotice={p.t.dock.selectClipForFx} onApplyToClip={(id) => applyFx(id)} onAddOverlayClip={addOverlayFxClip} />
             {tab === 'filters' && <ExcatCloudAssetBrowser domain="lut" disabled={!p.selectedClipId} locale={p.locale} onApplyLut={(name, lutBase64) => applyFx('lut:cube17', { name, lutBase64, strength: 0.85 })} />}
           </div>
         )}

@@ -6,6 +6,7 @@ import { Plus, X } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { ExcatDocument } from '@/lib/excat/core/types';
 import type { TimelineToolLabels } from '@/lib/excat/i18n/tools-labels';
+import { EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 
 interface ExcatSequenceTabsProps {
   readonly doc: ExcatDocument;
@@ -25,7 +26,7 @@ export function ExcatSequenceTabs({ doc, dispatcher, labels }: ExcatSequenceTabs
   };
 
   return (
-    <div className="h-7 px-2 bg-[#121215] border-b border-white/8 flex items-center gap-1 overflow-x-auto shrink-0 select-none">
+    <div role="tablist" aria-label="Sequences" className="h-7 px-2 bg-[#121215] border-b border-white/8 flex items-center gap-1 overflow-x-auto shrink-0 select-none">
       {doc.sequenceOrder.map((seqId) => {
         const seq = doc.sequences[seqId];
         if (!seq) return null;
@@ -50,10 +51,12 @@ export function ExcatSequenceTabs({ doc, dispatcher, labels }: ExcatSequenceTabs
             ) : (
               <button
                 type="button"
+                role="tab"
+                aria-selected={active}
                 title={labels.renameSequenceTip}
                 onClick={() => dispatcher.dispatch({ op: 'sequenceSelect', sequenceId: seqId })}
                 onDoubleClick={() => { setEditingId(seqId); setDraftName(seq.name); }}
-                className="truncate max-w-[120px] cursor-pointer"
+                className={`truncate max-w-[120px] rounded px-0.5 ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}
               >
                 {seq.name}
               </button>
@@ -63,7 +66,7 @@ export function ExcatSequenceTabs({ doc, dispatcher, labels }: ExcatSequenceTabs
                 type="button"
                 onClick={() => dispatcher.dispatch({ op: 'sequenceRemove', sequenceId: seqId })}
                 aria-label={`Remove ${seq.name}`}
-                className="opacity-60 hover:opacity-100 text-[#A1A1AA] hover:text-red-400 cursor-pointer"
+                className={`w-4 h-4 rounded inline-flex items-center justify-center opacity-60 hover:opacity-100 text-[#A1A1AA] hover:text-red-400 ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -76,7 +79,7 @@ export function ExcatSequenceTabs({ doc, dispatcher, labels }: ExcatSequenceTabs
         title={labels.newSequenceTip}
         aria-label={labels.newSequenceTip}
         onClick={() => dispatcher.dispatch({ op: 'sequenceAdd' })}
-        className="w-5 h-5 rounded hover:bg-[#202026] text-[#A1A1AA] hover:text-[#00D4DA] inline-flex items-center justify-center cursor-pointer"
+        className={`w-6 h-6 rounded hover:bg-[#202026] text-[#A1A1AA] hover:text-[#00D4DA] inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}
       >
         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
       </button>

@@ -7,7 +7,6 @@ export const COLOR_CURVES_DESCRIPTOR: EffectDescriptor = {
   id: 'color:curves',
   name: 'RGB Curves',
   category: 'color',
-  tier: 'pro',
   description: 'Monotone Cubic Hermite Spline S-curve tone control',
   params: [
     { kind: 'range', key: 'midtone', label: 'Midtone Lift', min: -0.35, max: 0.35, step: 0.01, defaultValue: 0 },

@@ -16,6 +16,7 @@ import type { ExcatAssetDomain, ExcatAssetManifest, ExcatCanonicalAsset } from '
 import { getActiveVaultHandle, type VaultDirHandleLike } from '@/lib/excat/host/shared-asset-vault';
 import { OpfsStorageAdapter } from '@/lib/excat/host/storage';
 import type { ExcatLocale } from '@/lib/excat/i18n/index';
+import { EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 import { ExcatVaultStatusBar } from './ExcatVaultStatusBar';
 
 interface ExcatCloudAssetBrowserProps {
@@ -90,34 +91,27 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
       <ExcatVaultStatusBar locale={locale} cachedCount={cachedIds.size} onVaultChanged={setVaultHandle} />
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold text-[#00D4DA]">
-          {locale === 'en' ? `Cloudinary Organic (${filtered.length})` : `Aset Organik Cloudinary (${filtered.length})`}
+          {locale === 'en' ? `Cloud Library (${filtered.length})` : `Pustaka Cloud (${filtered.length})`}
         </span>
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={locale === 'en' ? 'Search...' : 'Cari...'}
-          className="w-28 h-6 px-2 rounded bg-[#0E0E11] border border-white/12 text-[10px] text-white placeholder:text-[#71717A]"
+          className={`w-28 h-6 px-2 rounded bg-[#0E0E11] border border-white/12 text-[10px] text-white placeholder:text-[#71717A] ${EXCAT_FOCUS_RING}`}
         />
       </div>
 
       <div className="flex flex-wrap gap-1">
         {subcats.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setSubcat(c)}
-            className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase cursor-pointer ${
-              activeSubcat === c ? 'bg-[#00D4DA]/20 text-[#00D4DA]' : 'bg-[#202026] text-[#A1A1AA] hover:text-white'
-            }`}
-          >
+          <button key={c} type="button" aria-pressed={activeSubcat === c} onClick={() => setSubcat(c)} className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${activeSubcat === c ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
             {c}
           </button>
         ))}
       </div>
 
       {errorMsg && <div className="p-1.5 rounded bg-red-500/15 border border-red-400/35 text-[10px] text-red-300">{errorMsg}</div>}
-      {!manifest && !errorMsg && <div className="text-[10px] text-[#A1A1AA]">Loading Cloudinary manifest...</div>}
+      {!manifest && !errorMsg && <div className="text-[10px] text-[#A1A1AA]">Loading Cloud library...</div>}
 
       <div className="grid grid-cols-2 gap-1.5 max-h-[240px] overflow-y-auto pr-0.5">
         {filtered.slice(0, 60).map((asset) => {
@@ -128,7 +122,7 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
               type="button"
               disabled={Boolean(disabled) || Boolean(busyId)}
               onClick={() => { void handleSelect(asset); }}
-              className="p-1.5 rounded-lg border border-white/10 bg-[#202026] hover:bg-[#2B2B33] hover:border-[#00D4DA]/45 text-left disabled:opacity-45 cursor-pointer space-y-1"
+              className={`p-1.5 rounded-lg border border-white/10 bg-[#202026] hover:bg-[#2B2B33] hover:border-[#00D4DA]/45 text-left space-y-1 ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}
             >
               {domain !== 'lut' && (
                 <div className="w-full h-14 rounded bg-[#0E0E11] overflow-hidden flex items-center justify-center">

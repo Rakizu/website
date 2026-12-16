@@ -10,7 +10,6 @@ export type ExtendedSfxCategory =
 
 export interface SfxProCatalogItem extends Omit<SfxPresetItem, 'category'> {
   readonly category: ExtendedSfxCategory;
-  readonly tier: 'free' | 'pro';
   readonly defaultTuning: {
     readonly volumeDb: number;
     readonly speed: number;

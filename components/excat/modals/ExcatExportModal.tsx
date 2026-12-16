@@ -27,6 +27,7 @@ import type { ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { triggerBlobDownload } from '@/hooks/excat/session-helpers';
+import { EXCAT_BTN_DANGER, EXCAT_BTN_PRIMARY, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 import { ExcatCoverPicker } from './ExcatCoverPicker';
 import { ExcatExportApartBar } from './ExcatExportApartBar';
 import { ExcatExportSettingsGrid } from './ExcatExportSettingsGrid';
@@ -130,7 +131,7 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
       <div className="w-full max-w-lg rounded-xl border border-white/12 bg-[#161619] text-[#F4F4F5] shadow-2xl overflow-hidden text-xs">
         <div className="px-4 py-3 bg-[#1B1B20] border-b border-white/10 flex items-center justify-between">
           <h2 className="text-sm font-bold text-white">{t.modals.exportTitle}</h2>
-          <button type="button" onClick={onClose} aria-label={t.common.close} className="w-8 h-8 rounded-lg hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer">
+          <button type="button" onClick={onClose} aria-label={t.common.close} className={`w-8 h-8 rounded-lg hover:bg-[#2B2B33] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}>
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
@@ -161,11 +162,11 @@ export function ExcatExportModal({ open, doc, projectId, projectName, storage, p
           )}
 
           <div className="flex gap-2">
-            <button type="button" disabled={Boolean(progress)} onClick={handleExportVideo} className="flex-1 h-9 rounded-lg bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer">
+            <button type="button" disabled={Boolean(progress)} onClick={handleExportVideo} className={`flex-1 h-9 rounded-lg inline-flex items-center justify-center gap-1.5 ${EXCAT_BTN_PRIMARY}`}>
               {progress ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               <span>{progress ? t.modals.exportingBtn : `${t.modals.exportPrefix} ${container.toUpperCase()}`}</span>
             </button>
-            {progress && <button type="button" onClick={() => abortRef.current?.abort()} className="h-9 px-3 rounded-lg border border-red-400/40 text-red-300 font-bold cursor-pointer">{t.common.cancel}</button>}
+            {progress && <button type="button" onClick={() => abortRef.current?.abort()} className={`h-9 px-3 rounded-lg font-bold ${EXCAT_BTN_DANGER}`}>{t.common.cancel}</button>}
           </div>
 
           <ExcatExportApartBar doc={doc} cleanName={cleanName} durSec={durSec} playhead={playhead} framePool={framePool} pcmMap={pcmMap} t={t} />

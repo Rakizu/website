@@ -147,12 +147,12 @@ Exposed globally on `window.__EXCAT_RPC__` when `ExcatWorkspace` mounts (cleaned
 
 ---
 
-## 12. Full CapCut Free & Pro Catalog Specification (Revisi Arsitektur v2)
+## 12. Full CapCut Catalog Specification (100% Open, Zero Tier Paywall)
 
 ### Timeline Anchor Commands, Easing & Canonical Schema
 - **Added Commands (`command-types.ts`):** `clipSetMeta` (`targetClipId`, `stickerMotion`), `clipTransitionRipple` (clamped Ripple Overlap with `clampTransitionDuration` / `applyClipTransitionRipple` & automatic equal-power audio crossfade).
 - **Section 5.2 Keyframe Curves (`keyframes.ts`):** `ease-in-out-sine`, `ease-in-out-expo`, `ease-in-out-quad`, `ease-out-quart`, `ease-in-out-back`.
-- **Canonical Section 6 Serializer (`effect-schema-json.ts`):** `toCanonicalEffectSchemaJson` emits `{ effect_id, tier, track_type, supports_keyframe, behavior, parameters }`.
+- **Canonical Section 6 Serializer (`effect-schema-json.ts`):** `toCanonicalEffectSchemaJson` emits `{ effect_id, name, category, track_type, supports_keyframe, behavior, parameters }` (100% unlocked without `tier`).
 
 - **Registry & Honest Visibility (`effect-registry.ts`):** `EffectDescriptor` supports `aliasOf` (resolved at render time via `resolveAliasedEffect` in `frame-planner-clip.ts` & `dual-clip-transition-cpu.ts`) and `hidden`; `listEffects()` exposes all registered IDs for saved-project compatibility while `listVisibleEffects()` filters hidden/aliased duplicates from UI pickers.
 - **LUT17 Filter & Curve Grading (`catalog-filters-looks.ts`, `catalog-filters-lut.ts`, `gpu-layer-params.ts`):** All `36` preset filters compute smooth S-curve contrast + complementary split-tone via `evalPresetFilterRgb`, baked & composed into `17^3` GPU LUTs alongside user `.cube` LUTs.

@@ -5,7 +5,7 @@ import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
 const OPTIC_DEFS: readonly [string, string, string][] = [
   ['fx:halation', 'Halation Glow', 'Warm crimson film highlight halation'],
   ['fx:corona-glow', 'Corona Dream', 'Soft ethereal bloom across highlights'],
-  ['fx:lens-flare', 'Anamorphic Flare', 'Warm horizontal optical streak flare'],
+  ['fx:lens-flare', 'Warm Lens Flare', 'Warm horizontal optical streak flare'],
   ['fx:blur-frame', 'Blur Frame', 'Soft defocused edge border framing'],
   ['fx:motion-blur', 'Motion Blur', 'Directional horizontal streak blur'],
   ['fx:radial-blur', 'Radial Zoom Blur', 'Spin-out focal center speed blur'],

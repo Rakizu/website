@@ -15,6 +15,7 @@ import type { PreviewQualityMode } from '@/hooks/excat/useExcatTransport';
 import { ExcatMaskBrushOverlay } from './monitor/ExcatMaskBrushOverlay';
 import { ExcatMonitorGizmo } from './monitor/ExcatMonitorGizmo';
 import { ExcatVuMeter } from './monitor/ExcatVuMeter';
+import { EXCAT_FOCUS_RING } from './ui/button-styles';
 import { ExcatTooltipButton } from './ui/ExcatTooltipButton';
 
 interface ExcatPreviewMonitorProps {
@@ -51,7 +52,7 @@ interface ExcatPreviewMonitorProps {
 }
 
 export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
-  const { canvasRef, fps, width, height, playhead, durationTicks, playing, resting, shuttleRate, stereoLevels, readStereoLevels, previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t, maskBrushOpen, getPlayhead, subscribePlayhead, onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill } = p;
+  const { canvasRef, fps, width, height, playhead, durationTicks, playing, shuttleRate, stereoLevels, readStereoLevels, previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t, maskBrushOpen, getPlayhead, subscribePlayhead, onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill } = p;
   const stageRef = useRef<HTMLDivElement>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const [editState, setEditState] = useState<{ readonly clipId: string; readonly mode: 'transform' | 'crop' } | null>(null);
@@ -81,8 +82,8 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
         <span className="font-semibold text-[#E4E4E7]">Player</span>
         <span className="font-mono">{width} x {height} · {(fps.num / fps.den).toFixed(fps.den > 1 ? 2 : 0)} fps</span>
         <div className="flex items-center gap-2 font-mono">
+          {playing && shuttleRate !== 1 && <span className="text-[#00D4DA] font-bold">{shuttleRate}x</span>}
           <span className="px-1.5 py-0.5 rounded bg-[#202026] text-[#A1A1AA] uppercase">{gpuBackend}</span>
-          <span className="text-[#00D4DA]">{resting ? t.monitor.originalHd : t.monitor.proxyScrub}{playing && shuttleRate !== 1 ? ` · ${shuttleRate}x` : ''}</span>
         </div>
       </div>
 
@@ -107,7 +108,7 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
         {notice && (
           <div role="status" className="absolute top-3 right-3 max-w-xs px-3 py-1.5 rounded-lg bg-[#202026] border border-[#00D4DA]/45 text-xs font-medium text-[#F4F4F5] shadow-xl flex items-center gap-2 z-20">
             <span className="truncate">{notice}</span>
-            <button type="button" onClick={onDismissNotice} aria-label={t.common.close} className="text-[#A1A1AA] hover:text-white cursor-pointer">
+            <button type="button" onClick={onDismissNotice} aria-label={t.common.close} className={`text-[#A1A1AA] hover:text-white rounded cursor-pointer ${EXCAT_FOCUS_RING}`}>
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -124,27 +125,27 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
         <div className="flex items-center gap-1">
           <ExcatTooltipButton label="00:00" description={t.monitor.toStartTip} compact onClick={() => onSeek(asTick(0))}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
           <ExcatTooltipButton label="-1f" description={t.monitor.prevFrameTip} shortcut="←" compact onClick={() => onStepFrame(-1, fps)}><StepBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
-          <button type="button" onClick={handleTogglePlay} title={t.monitor.playPauseTip} aria-label={playing ? 'Pause' : 'Play'} className="w-8 h-7 rounded bg-[#00D4DA] hover:bg-[#24E3E8] text-[#071316] inline-flex items-center justify-center cursor-pointer">
+          <ExcatTooltipButton variant="primary" label={playing ? 'Pause' : 'Play'} ariaLabel={playing ? 'Pause' : 'Play'} description={t.monitor.playPauseTip} shortcut="Space" compact onClick={handleTogglePlay}>
             {playing ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
-          </button>
+          </ExcatTooltipButton>
           <ExcatTooltipButton label="+1f" description={t.monitor.nextFrameTip} shortcut="→" compact onClick={() => onStepFrame(1, fps)}><StepForward className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {(readStereoLevels || stereoLevels) && <ExcatVuMeter playing={playing} readLevels={readStereoLevels} levels={stereoLevels} />}
-          <select aria-label="Preview quality" value={previewQuality} onChange={(e) => onChangeQuality(e.target.value as PreviewQualityMode)} className="hidden sm:block h-7 px-1.5 rounded border border-white/12 bg-[#202026] text-[10px] font-semibold text-white cursor-pointer">
+          <select aria-label="Preview quality" value={previewQuality} onChange={(e) => onChangeQuality(e.target.value as PreviewQualityMode)} className={`hidden sm:block h-7 px-1.5 rounded border border-white/12 bg-[#202026] text-[10px] font-semibold text-white cursor-pointer ${EXCAT_FOCUS_RING}`}>
             <option value="auto">Auto</option><option value="full">Full HD</option><option value="half">Half</option><option value="proxy">Proxy</option>
           </select>
-          <ExcatTooltipButton label="Transform" active={gizmoMode === 'transform'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('transform')}>
+          <ExcatTooltipButton label="Transform" description={locale === 'en' ? 'Freeform move, scale & rotate' : 'Ubah posisi, skala & rotasi'} toggle active={gizmoMode === 'transform'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('transform')}>
             <Move className="w-3.5 h-3.5" aria-hidden="true" />
           </ExcatTooltipButton>
-          <ExcatTooltipButton label="Crop" active={gizmoMode === 'crop'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('crop')}>
+          <ExcatTooltipButton label="Crop" description={locale === 'en' ? 'Trim visible frame edges' : 'Potong sisi bingkai klip'} toggle active={gizmoMode === 'crop'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('crop')}>
             <Crop className="w-3.5 h-3.5" aria-hidden="true" />
           </ExcatTooltipButton>
           <ExcatTooltipButton label={t.monitor.snapshotLabel} description={t.monitor.snapshotTip} compact onClick={onCaptureStill}>
             <Camera className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
           </ExcatTooltipButton>
-          <ExcatTooltipButton label="Fullscreen" compact onClick={toggleFullscreen}>
+          <ExcatTooltipButton label="Fullscreen" description={locale === 'en' ? 'Toggle fullscreen player' : 'Layar penuh player'} compact onClick={toggleFullscreen}>
             <Maximize className="w-3.5 h-3.5" aria-hidden="true" />
           </ExcatTooltipButton>
         </div>

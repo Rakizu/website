@@ -47,7 +47,7 @@ export const MOTION_EFFECT_DESCRIPTORS: readonly EffectDescriptor[] = [
   transDesc('transition:dip-white', 'Dip to White', 'Fade through white flash'),
   transDesc('transition:slide-left', 'Slide Left', 'Horizontal push from right edge'),
   transDesc('transition:slide-right', 'Slide Right', 'Horizontal push from left edge'),
-  transDesc('transition:wipe-left', 'Linear Wipe', 'Clean left-to-right reveal wipe'),
+  transDesc('transition:wipe-left', 'Wipe Left', 'Clean left-to-right reveal wipe'),
   transDesc('transition:zoom-in', 'Zoom Transition', 'Dynamic focal scale punch'),
   animDesc('anim:fade-in', 'Fade In', 'Soft clip entrance opacity'),
   animDesc('anim:fade-out', 'Fade Out', 'Soft clip exit opacity'),

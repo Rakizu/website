@@ -13,7 +13,7 @@ const RETRO_DEFS: readonly [string, string, string][] = [
   ['fx:old-film', 'Old Film Super 8', 'Warm grain, scratches & projector dust'],
   ['fx:crt-monitor', 'CRT Monitor', 'Triad phosphor + dark scanline glow'],
   ['fx:tv-static', 'TV Static Snow', 'Animated monochrome analog snow'],
-  ['fx:shake', 'Camera Shake', 'Kinetic impact hand-tremor shift'],
+  ['fx:shake', 'Shake', 'Kinetic impact hand-tremor shift'],
   ['fx:impact-zoom', 'Impact Punch', 'Sharp beat impact flash & vignette'],
   ['fx:thermal', 'Thermal Cam', 'Infrared thermal heat-map palette'],
   ['fx:cctv', 'CCTV Monitor', 'Security cam scanline phosphor tint'],
