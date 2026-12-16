@@ -2,7 +2,7 @@
 
 import { EXCAT_TRANS_COMMON_WGSL } from './wgsl-trans-common';
 
-/** Dissolve, Dip/CRT, Directional Blur, Slide/Whip Pan, Zoom/Spin, Chromatic & Film Roll WGSL. */
+/** Dissolve, Dip/CRT, Directional Blur, Slide/Whip Pan, Zoom/Spin, Chromatic, Mobius & Film Roll WGSL. */
 export const EXCAT_TRANS_OPTICS_MOTION_WGSL = /* wgsl */ `
 ${EXCAT_TRANS_COMMON_WGSL}
 
@@ -81,7 +81,7 @@ fn fs_trans_optics(in: VertexOut) -> @location(0) vec4<f32> {
   }
   if (m == 10 || m == 11) {
     let zOut = u.p0 > 0.5;
-    let kZ = max(0.8, u.p1);
+    let kZ = max(0.5, u.p1);
     let sA = select(exp(kZ * u.e), exp(-kZ * u.e), zOut);
     let sB = select(exp(-kZ * (1.0 - u.e)), exp(kZ * (1.0 - u.e)), zOut);
     let th = u.p2 * u.e;
@@ -92,7 +92,7 @@ fn fs_trans_optics(in: VertexOut) -> @location(0) vec4<f32> {
     let uB = rot / sB + vec2<f32>(0.5);
     let mixP = smoothstep(0.35, 0.65, u.p);
     if (m == 11) {
-      let sh = 0.04 * sin(3.14159265 * u.p) * length(d);
+      let sh = max(0.025, u.p2) * sin(3.14159265 * u.p) * length(d);
       let rC = mix(getA(uA + vec2<f32>(sh, 0.0)).r, getB(uB + vec2<f32>(sh, 0.0)).r, mixP);
       let gC = mix(getA(uA).g, getB(uB).g, mixP);
       let bC = mix(getA(uA - vec2<f32>(sh, 0.0)).b, getB(uB - vec2<f32>(sh, 0.0)).b, mixP);
@@ -104,15 +104,22 @@ fn fs_trans_optics(in: VertexOut) -> @location(0) vec4<f32> {
     let rolls = max(1.0, u.p0);
     let sh = (uv.y + rolls * u.e) % 1.0;
     if (sh > 0.96) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
-    let rUv = vec2<f32>(uv.x, sh);
-    return select(getA(rUv), getB(rUv), u.p >= 0.5);
+    return select(getA(vec2<f32>(uv.x, sh)), getB(vec2<f32>(uv.x, sh)), u.p >= 0.5);
   }
   if (m == 13) {
     let d = uv - vec2<f32>(0.5);
-    let r2 = dot(d, d);
-    let k = sin(3.14159265 * u.p) * u.p0;
-    let wUv = vec2<f32>(0.5) + d * (1.0 + k * r2);
+    let wUv = vec2<f32>(0.5) + d * (1.0 + sin(3.14159265 * u.p) * u.p0 * dot(d, d));
     return mix(getA(wUv), getB(wUv), smoothstep(0.35, 0.65, u.p));
+  }
+  if (m == 14) {
+    let dx = (uv.x - 0.5) * u.aspect; let dy = uv.y - 0.5;
+    let r = max(1e-4, length(vec2<f32>(dx, dy))); let lnR = log(r); let th = atan2(dy, dx);
+    let spiral = 0.35 * sin(3.14159265 * u.e) * lnR;
+    let rA = exp(lnR - u.p1 * u.e); let tA = th + u.p0 * u.e + spiral;
+    let rB = exp(lnR - u.p1 * (u.e - 1.0)); let tB = th + u.p0 * (u.e - 1.0) + spiral;
+    let uA = vec2<f32>(0.5 + (rA * cos(tA)) / max(0.1, u.aspect), 0.5 + rA * sin(tA));
+    let uB = vec2<f32>(0.5 + (rB * cos(tB)) / max(0.1, u.aspect), 0.5 + rB * sin(tB));
+    return mix(getA(uA), getB(uB), smoothstep(0.35, 0.65, u.p));
   }
   return mix(cA, cB, u.e);
 }

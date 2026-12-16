@@ -9,6 +9,7 @@ import {
 import { getActiveVaultHandle, loadSavedVaultState } from '../host/shared-asset-vault';
 import { OpfsStorageAdapter, type ExcatStorageAdapter } from '../host/storage';
 import { SFX_CATALOG, type SfxPresetItem } from './sfx-library';
+import { togglePreviewSfx } from './sfx/sfx-preview-player';
 
 const bytesCache = new Map<string, { readonly bytes: Uint8Array; readonly mime: string }>();
 
@@ -29,7 +30,7 @@ export type SfxLoadableItem = Pick<SfxPresetItem, 'id' | 'nameId' | 'nameEn' | '
   readonly category: string;
 };
 
-async function fetchSfxBytes(item: SfxLoadableItem): Promise<{ readonly bytes: Uint8Array; readonly mime: string }> {
+export async function fetchSfxBytes(item: SfxLoadableItem): Promise<{ readonly bytes: Uint8Array; readonly mime: string }> {
   const hit = bytesCache.get(item.id);
   if (hit) return hit;
 
@@ -69,14 +70,5 @@ export async function loadOrganicSfxFile(item: SfxLoadableItem, label: string): 
 }
 
 export async function previewOrganicSfx(item: SfxLoadableItem): Promise<void> {
-  const asset = await fetchSfxBytes(item);
-  if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return;
-  const ctx = new AudioContext();
-  const copy = asset.bytes.slice().buffer;
-  const decoded = await ctx.decodeAudioData(copy);
-  const src = ctx.createBufferSource();
-  src.buffer = decoded;
-  src.connect(ctx.destination);
-  src.onended = () => { void ctx.close().catch(() => undefined); };
-  src.start();
+  await togglePreviewSfx(item);
 }

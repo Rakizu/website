@@ -10,9 +10,11 @@ import type { ClipItem, Sequence } from '@/lib/excat/core/types';
 export type TimelineToolMode = 'select' | 'blade';
 
 interface ActiveGesture {
+  readonly pointerId: number;
   readonly kind: 'move' | 'trim-left' | 'trim-right';
   readonly clip: ClipItem;
   readonly startClientX: number;
+  readonly moved: boolean;
   readonly coalesceKey: string;
 }
 
@@ -40,6 +42,13 @@ export function useTimelinePointer(params: {
     [pxPerSec]
   );
 
+  const abortClipGesture = useCallback(() => {
+    if (gestureRef.current) {
+      gestureRef.current = null;
+      setSnapGuideTick(null);
+    }
+  }, []);
+
   const startClipGesture = (e: React.PointerEvent, clip: ClipItem, kind: ActiveGesture['kind']) => {
     e.stopPropagation();
     onSelectClip(clip.id);
@@ -52,15 +61,19 @@ export function useTimelinePointer(params: {
     }
     const lane = sequence.lanes[clip.laneId];
     if (lane?.locked) return;
-    gestureRef.current = { kind, clip, startClientX: e.clientX, coalesceKey: `${kind}_${clip.id}_${Date.now()}` };
+    gestureRef.current = { pointerId: e.pointerId, kind, clip, startClientX: e.clientX, moved: kind !== 'move', coalesceKey: `${kind}_${clip.id}_${Date.now()}` };
   };
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       const g = gestureRef.current;
-      if (!g) return;
-      const curClip = sequence.clips[g.clip.id] ?? g.clip;
+      if (!g || e.pointerId !== g.pointerId) return;
       const dxPx = e.clientX - g.startClientX;
+      if (!g.moved) {
+        if (Math.abs(dxPx) < 6) return;
+        gestureRef.current = { ...g, moved: true };
+      }
+      const curClip = sequence.clips[g.clip.id] ?? g.clip;
       const rawDelta = (dxPx < 0 ? -1 : 1) * Math.round(secondsToTicks(Math.abs(dxPx) / pxPerSec));
       const tol = Math.round(secondsToTicks(10 / pxPerSec));
       const exclude = new Set([g.clip.id]);
@@ -80,12 +93,9 @@ export function useTimelinePointer(params: {
         if (listEl) {
           const lanesTopDown = [...sequence.laneOrder].reverse().map((id) => sequence.lanes[id]).filter(Boolean);
           const rect = listEl.getBoundingClientRect();
-          const relY = e.clientY - rect.top + listEl.scrollTop - 24;
-          const idx = Math.floor(relY / 48);
+          const idx = Math.floor((e.clientY - rect.top + listEl.scrollTop - 24) / 48);
           const candidateLane = lanesTopDown[idx];
-          if (candidateLane && !candidateLane.locked && candidateLane.kind === sequence.lanes[g.clip.laneId]?.kind) {
-            targetLaneId = candidateLane.id;
-          }
+          if (candidateLane && !candidateLane.locked && candidateLane.kind === sequence.lanes[g.clip.laneId]?.kind) targetLaneId = candidateLane.id;
         }
         const moveDelta = finalStart - curClip.start;
         if (moveDelta !== 0 || targetLaneId !== curClip.laneId) {
@@ -110,21 +120,19 @@ export function useTimelinePointer(params: {
       }
     };
 
-    const onUp = () => {
-      if (gestureRef.current) {
-        gestureRef.current = null;
-        setSnapGuideTick(null);
-      }
+    const onUp = (e: PointerEvent) => {
+      if (gestureRef.current?.pointerId === e.pointerId) abortClipGesture();
     };
-
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-  }, [sequence, dispatcher, playhead, pxPerSec, snapEnabled, trackListRef]);
+  }, [sequence, dispatcher, playhead, pxPerSec, snapEnabled, trackListRef, abortClipGesture]);
 
   const snapGuidePx = snapGuideTick !== null ? Math.round(ticksToSeconds(snapGuideTick) * pxPerSec) : null;
-  return { startClipGesture, clientXToTick, snapGuidePx };
+  return { startClipGesture, abortClipGesture, clientXToTick, snapGuidePx };
 }

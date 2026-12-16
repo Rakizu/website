@@ -2,56 +2,38 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Mic, Play, Plus, Square, Wand2 } from 'lucide-react';
+import { Mic, Square, Wand2 } from 'lucide-react';
 import { filterCanonicalAssets, loadCanonicalAssetManifest } from '@/lib/excat/host/asset-manifest-loader';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { startMicVoiceoverRecording, type MicRecordingSession } from '@/lib/excat/media/mic-recorder';
-import { loadOrganicSfxFile, previewOrganicSfx, type SfxLoadableItem } from '@/lib/excat/media/organic-sfx-loader';
-import { SFX_PRO_CATALOG, type ExtendedSfxCategory } from '@/lib/excat/media/sfx/sfx-catalog-loader';
-import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_PRIMARY, EXCAT_BTN_SECONDARY, EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE } from '../ui/button-styles';
+import { loadOrganicSfxFile, type SfxLoadableItem } from '@/lib/excat/media/organic-sfx-loader';
+import { SFX_PRO_CATALOG } from '@/lib/excat/media/sfx/sfx-catalog-loader';
+import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_SECONDARY } from '../ui/button-styles';
+import { ExcatSfxWaveformList } from './ExcatSfxWaveformList';
 import { ExcatTtsSubPanel } from './ExcatTtsSubPanel';
 
 interface ExcatAudioTabProps {
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly selectedClipId: string | null;
+  readonly isTouchLayout?: boolean;
   readonly onInsertAudioFile: (file: File) => void;
   readonly onApplyVoiceCleanup: () => void;
   readonly onRunBeatMarkers: () => void;
   readonly onRunWhisperCaptions: () => void;
 }
 
-type SfxFilterCat = 'all' | 'impact' | ExtendedSfxCategory;
-const CATS: readonly { id: SfxFilterCat; idLabel: string; enLabel: string }[] = [
-  { id: 'all', idLabel: 'Semua', enLabel: 'All' },
-  { id: 'transition', idLabel: 'Transisi', enLabel: 'Transition' },
-  { id: 'cinematic', idLabel: 'Sinema', enLabel: 'Cinema' },
-  { id: 'impact', idLabel: 'Impact', enLabel: 'Impact' },
-  { id: 'comedy', idLabel: 'Komedi', enLabel: 'Comedy' },
-  { id: 'musical', idLabel: 'Musik', enLabel: 'Musical' },
-  { id: 'action', idLabel: 'Aksi', enLabel: 'Action' },
-  { id: 'horror', idLabel: 'Horor', enLabel: 'Horror' },
-  { id: 'foley', idLabel: 'Foley', enLabel: 'Foley' },
-  { id: 'ambience', idLabel: 'Suasana', enLabel: 'Ambience' },
-  { id: 'animal', idLabel: 'Hewan', enLabel: 'Animal' },
-  { id: 'scifi', idLabel: 'Sci-Fi', enLabel: 'Sci-Fi' },
-  { id: 'traffic', idLabel: 'Lalu Lintas', enLabel: 'Traffic' },
-  { id: 'ui', idLabel: 'UI', enLabel: 'UI' },
-];
-
-type UiSfxEntry = SfxLoadableItem;
-
 export function ExcatAudioTab({
   locale,
   t,
   selectedClipId,
+  isTouchLayout,
   onInsertAudioFile,
   onApplyVoiceCleanup,
   onRunBeatMarkers,
   onRunWhisperCaptions,
 }: ExcatAudioTabProps) {
-  const [cat, setCat] = useState<SfxFilterCat>('all');
-  const [cloudSfx, setCloudSfx] = useState<readonly UiSfxEntry[]>(SFX_PRO_CATALOG);
+  const [cloudSfx, setCloudSfx] = useState<readonly SfxLoadableItem[]>(SFX_PRO_CATALOG);
   const [micSession, setMicSession] = useState<MicRecordingSession | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
@@ -61,7 +43,7 @@ export function ExcatAudioTab({
     void loadCanonicalAssetManifest().then((m) => {
       if (!active) return;
       const seen = new Set(SFX_PRO_CATALOG.map((s) => s.id));
-      const extra: UiSfxEntry[] = filterCanonicalAssets(m, 'sfx')
+      const extra: SfxLoadableItem[] = filterCanonicalAssets(m, 'sfx')
         .filter((a) => !a.legacyId || !seen.has(a.legacyId))
         .map((a) => ({
           id: a.id, category: a.subcategory, nameId: a.label, nameEn: a.label,
@@ -87,11 +69,8 @@ export function ExcatAudioTab({
       if (file) onInsertAudioFile(file);
       return;
     }
-    try {
-      setMicSession(await startMicVoiceoverRecording());
-    } catch (err) {
-      setMicError(err instanceof Error ? err.message : 'Mic error');
-    }
+    try { setMicSession(await startMicVoiceoverRecording()); }
+    catch (err) { setMicError(err instanceof Error ? err.message : 'Mic error'); }
   };
 
   const insertSfx = async (item: SfxLoadableItem, name: string) => {
@@ -100,8 +79,6 @@ export function ExcatAudioTab({
     catch (err) { setMicError(err instanceof Error ? err.message : 'SFX load error'); }
   };
 
-  const items = cloudSfx.filter((s) => cat === 'all' || s.category === cat);
-
   return (
     <div className="space-y-2.5">
       <div className="p-2 rounded-lg bg-[#202026] border border-white/10 space-y-2">
@@ -109,7 +86,7 @@ export function ExcatAudioTab({
           <button
             type="button"
             onClick={() => { void handleToggleMic(); }}
-            className={`flex-1 h-8 px-2.5 rounded-md font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 ${isTouchLayout ? 'h-10' : 'h-8'} px-2.5 rounded-md font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
               micSession ? 'bg-red-500 text-white' : 'bg-[#00D4DA] text-[#071316]'
             }`}
           >
@@ -125,47 +102,16 @@ export function ExcatAudioTab({
         {micError && <p className="text-[10px] text-red-400">{micError}</p>}
       </div>
 
-      <button type="button" onClick={onRunWhisperCaptions} className={`w-full h-8 rounded-md font-bold inline-flex items-center justify-center gap-1.5 ${EXCAT_BTN_ACCENT_SOFT}`}>
+      <button type="button" onClick={onRunWhisperCaptions} className={`w-full ${isTouchLayout ? 'h-9' : 'h-8'} rounded-md font-bold inline-flex items-center justify-center gap-1.5 ${EXCAT_BTN_ACCENT_SOFT}`}>
         <Wand2 className="w-3.5 h-3.5" aria-hidden="true" /><span>{t.dock.whisperBtn}</span>
       </button>
       <div className="grid grid-cols-2 gap-1.5">
-        <button type="button" onClick={onRunBeatMarkers} className={`h-7 rounded font-semibold ${EXCAT_BTN_SECONDARY}`}>{t.dock.beatBtn}</button>
-        <button type="button" disabled={!selectedClipId} onClick={onApplyVoiceCleanup} className={`h-7 rounded font-medium ${EXCAT_BTN_SECONDARY}`}>{locale === 'en' ? 'Reduce Noise' : 'Kurangi Noise'}</button>
+        <button type="button" onClick={onRunBeatMarkers} className={`${isTouchLayout ? 'h-9' : 'h-7'} rounded font-semibold ${EXCAT_BTN_SECONDARY}`}>{t.dock.beatBtn}</button>
+        <button type="button" disabled={!selectedClipId} onClick={onApplyVoiceCleanup} className={`${isTouchLayout ? 'h-9' : 'h-7'} rounded font-medium ${EXCAT_BTN_SECONDARY}`}>{locale === 'en' ? 'Reduce Noise' : 'Kurangi Noise'}</button>
       </div>
 
       <ExcatTtsSubPanel locale={locale} onInsertAudioFile={onInsertAudioFile} />
-
-      <div className="pt-1 border-t border-white/10 space-y-1.5">
-        <div className="text-[11px] font-bold text-[#E4E4E7]">{locale === 'en' ? `Sound Effects (${cloudSfx.length})` : `Efek Suara (${cloudSfx.length})`}</div>
-        <div className="flex flex-wrap gap-1">
-          {CATS.map((c) => (
-            <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)} className={`px-2 py-0.5 rounded text-[10px] font-semibold ${cat === c.id ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
-              {locale === 'en' ? c.enLabel : c.idLabel}
-            </button>
-          ))}
-        </div>
-        <div className="space-y-1 max-h-[240px] overflow-y-auto pr-0.5">
-          {items.map((item) => {
-            const label = locale === 'en' ? item.nameEn : item.nameId;
-            return (
-              <div key={item.id} className="px-2 py-1.5 rounded bg-[#202026] border border-white/8 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-medium text-white truncate">{label}</div>
-                  <div className="text-[9px] font-mono text-[#A1A1AA]">{item.durationSec.toFixed(1)}s · {item.category}</div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button type="button" onClick={() => { previewOrganicSfx(item).catch((err) => setMicError(err instanceof Error ? err.message : 'Audio error')); }} aria-label={`Play ${label}`} className={`w-6 h-6 rounded inline-flex items-center justify-center ${EXCAT_BTN_SECONDARY}`}>
-                    <Play className="w-3 h-3" aria-hidden="true" />
-                  </button>
-                  <button type="button" onClick={() => { void insertSfx(item, label); }} aria-label={`Insert ${label}`} className={`w-6 h-6 rounded inline-flex items-center justify-center ${EXCAT_BTN_PRIMARY}`}>
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <ExcatSfxWaveformList items={cloudSfx} locale={locale} isTouchLayout={isTouchLayout} onInsert={insertSfx} onError={setMicError} />
     </div>
   );
 }

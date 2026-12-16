@@ -16,6 +16,7 @@ import type { ExcatAssetDomain, ExcatAssetManifest, ExcatCanonicalAsset } from '
 import { getActiveVaultHandle, type VaultDirHandleLike } from '@/lib/excat/host/shared-asset-vault';
 import { OpfsStorageAdapter } from '@/lib/excat/host/storage';
 import type { ExcatLocale } from '@/lib/excat/i18n/index';
+import { renderLutBase64ThumbnailDataUrl, renderSubcategoryLutPreviewDataUrl } from '@/lib/excat/render/thumbnail-presets';
 import { EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE, EXCAT_FOCUS_RING, EXCAT_PRESS } from '../ui/button-styles';
 import { ExcatVaultStatusBar } from './ExcatVaultStatusBar';
 
@@ -23,11 +24,18 @@ interface ExcatCloudAssetBrowserProps {
   readonly domain: Exclude<ExcatAssetDomain, 'sfx'>;
   readonly disabled?: boolean;
   readonly locale: ExcatLocale;
+  readonly wideGrid?: boolean;
+  readonly isTouchLayout?: boolean;
   readonly onApplyLut?: (name: string, lutBase64: string) => void;
   readonly onInsertCloudAsset?: (file: File, asset: ExcatCanonicalAsset) => Promise<void> | void;
 }
 
-export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, onInsertCloudAsset }: ExcatCloudAssetBrowserProps) {
+const CHECKER_STYLE: React.CSSProperties = {
+  backgroundImage: 'repeating-conic-gradient(#1f2029 0% 25%, #121319 0% 50%)',
+  backgroundSize: '10px 10px',
+};
+
+export function ExcatCloudAssetBrowser({ domain, disabled, locale, wideGrid, isTouchLayout, onApplyLut, onInsertCloudAsset }: ExcatCloudAssetBrowserProps) {
   const [manifest, setManifest] = useState<ExcatAssetManifest | null>(null);
   const [subcat, setSubcat] = useState<string>('all');
   const [query, setQuery] = useState('');
@@ -35,6 +43,7 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [vaultHandle, setVaultHandle] = useState<VaultDirHandleLike | null>(() => getActiveVaultHandle());
   const [cachedIds, setCachedIds] = useState<Set<string>>(() => new Set());
+  const [lutThumbs, setLutThumbs] = useState<Record<string, string>>({});
   const storage = useMemo(
     () => (typeof navigator !== 'undefined' && typeof navigator.storage?.getDirectory === 'function' ? new OpfsStorageAdapter() : undefined),
     []
@@ -74,6 +83,8 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
         const text = await fetchCanonicalAssetText(asset, fetchOpts);
         const lutBase64 = parseCubeTextToLut17Base64(text);
         if (!lutBase64) throw new Error(`Invalid .cube LUT: ${asset.label}`);
+        const url = renderLutBase64ThumbnailDataUrl(asset.id, lutBase64);
+        if (url) setLutThumbs((prev) => ({ ...prev, [asset.id]: url }));
         onApplyLut?.(asset.label, lutBase64);
       } else if (onInsertCloudAsset) {
         await onInsertCloudAsset(await fetchCanonicalAssetFile(asset, fetchOpts), asset);
@@ -98,13 +109,13 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={locale === 'en' ? 'Search...' : 'Cari...'}
-          className={`w-28 h-6 px-2 rounded bg-[#0E0E11] border border-white/12 text-[10px] text-white placeholder:text-[#71717A] ${EXCAT_FOCUS_RING}`}
+          className={`w-28 h-7 px-2 rounded bg-[#0E0E11] border border-white/12 text-[10px] text-white placeholder:text-[#71717A] ${EXCAT_FOCUS_RING}`}
         />
       </div>
 
       <div className="flex flex-wrap gap-1">
         {subcats.map((c) => (
-          <button key={c} type="button" aria-pressed={activeSubcat === c} onClick={() => setSubcat(c)} className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase ${activeSubcat === c ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
+          <button key={c} type="button" aria-pressed={activeSubcat === c} onClick={() => setSubcat(c)} className={`${isTouchLayout ? 'px-2 py-1' : 'px-1.5 py-0.5'} rounded text-[9px] font-semibold uppercase ${activeSubcat === c ? EXCAT_CHIP_ACTIVE : EXCAT_CHIP_IDLE}`}>
             {c}
           </button>
         ))}
@@ -113,9 +124,12 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
       {errorMsg && <div className="p-1.5 rounded bg-red-500/15 border border-red-400/35 text-[10px] text-red-300">{errorMsg}</div>}
       {!manifest && !errorMsg && <div className="text-[10px] text-[#A1A1AA]">Loading Cloud library...</div>}
 
-      <div className="grid grid-cols-2 gap-1.5 max-h-[240px] overflow-y-auto pr-0.5">
+      <div className={`grid ${wideGrid ? 'grid-cols-2 sm:grid-cols-3 gap-2' : isTouchLayout ? 'grid-cols-2 gap-2' : 'grid-cols-2 gap-1.5 max-h-[240px] overflow-y-auto pr-0.5'}`}>
         {filtered.slice(0, 60).map((asset) => {
           const isBusy = busyId === asset.id;
+          const thumbSrc = domain === 'lut'
+            ? (lutThumbs[asset.id] || renderSubcategoryLutPreviewDataUrl(asset.subcategory))
+            : buildCloudinaryThumbUrl(asset);
           return (
             <button
               key={asset.id}
@@ -124,18 +138,20 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, onApplyLut, o
               onClick={() => { void handleSelect(asset); }}
               className={`p-1.5 rounded-lg border border-white/10 bg-[#202026] hover:bg-[#2B2B33] hover:border-[#00D4DA]/45 text-left space-y-1 ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}
             >
-              {domain !== 'lut' && (
-                <div className="w-full h-14 rounded bg-[#0E0E11] overflow-hidden flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={buildCloudinaryThumbUrl(asset)} alt={asset.label} crossOrigin="anonymous" loading="lazy" className="w-full h-full object-contain" />
-                </div>
-              )}
+              <div style={domain === 'sticker' || domain === 'overlay' ? CHECKER_STYLE : undefined} className="w-full h-14 rounded bg-[#0E0E11] overflow-hidden flex items-center justify-center">
+                {thumbSrc ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={thumbSrc} alt={asset.label} crossOrigin="anonymous" loading="lazy" className="w-full h-full object-contain" />
+                ) : (
+                  <span className="text-[9px] font-mono text-[#71717A] uppercase">{asset.subcategory}</span>
+                )}
+              </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[10px] font-medium text-white truncate">{asset.label}</span>
-                {isBusy ? <Loader2 className="w-3 h-3 animate-spin text-[#00D4DA] shrink-0" aria-hidden="true" /> : <Plus className="w-3 h-3 text-[#00D4DA] shrink-0" aria-hidden="true" />}
+                {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00D4DA] shrink-0" aria-hidden="true" /> : <Plus className="w-3.5 h-3.5 text-[#00D4DA] shrink-0" aria-hidden="true" />}
               </div>
               <div className="flex items-center justify-between gap-1 text-[8px] font-mono text-[#A1A1AA]">
-                <span className="truncate">{asset.subcategory} · {asset.format}</span>
+                <span className="truncate">{asset.subcategory} · {domain === 'lut' ? 'LUT' : asset.format}</span>
                 {cachedIds.has(asset.id) && <span className="px-1 rounded bg-emerald-500/20 text-emerald-300 font-bold shrink-0">Local</span>}
               </div>
             </button>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { MAX_SUBCOMP_DEPTH, SUBCOMP_PREFIX } from '../core/sequence-dag';
-import { asLen, ticksToSeconds, type Tick, type TickLen } from '../core/ticks';
+import { asLen, secondsToTicks, ticksToSeconds, type Tick, type TickLen } from '../core/ticks';
 import type { BlendMode, ClipItem, ClipKind, CropRect, ExcatDocument, TitleSpec, Transform2D } from '../core/types';
 import type { ResolvedEffect } from '../effects/index';
 import type { ActiveSeamTransition } from './dual-clip-transition-cpu';
@@ -39,6 +39,31 @@ export interface FramePlan {
   readonly layers: readonly PlannedLayer[];
   readonly activeTransition?: ActiveSeamTransition;
   readonly subPlans?: Readonly<Record<string, FramePlan>>;
+}
+
+function findClipAttachedSeam(
+  laneClips: readonly ClipItem[],
+  at: Tick
+): { readonly clipA: ClipItem; readonly clipB: ClipItem; readonly elapsed: number; readonly duration: number; readonly fx: ResolvedEffect } | null {
+  for (let i = 0; i < laneClips.length - 1; i += 1) {
+    const a = laneClips[i], b = laneClips[i + 1];
+    const aEnd = a.start + a.length;
+    if (Math.abs(b.start - aEnd) > 30_000_000) continue;
+    const fxA = evalClipEffects(a, 1).find((e) => e.category === 'transition' && String(e.params.edge ?? 'in') === 'out');
+    const fxB = evalClipEffects(b, 0).find((e) => e.category === 'transition' && String(e.params.edge ?? 'in') !== 'out');
+    const fx = fxB ?? fxA;
+    if (!fx) continue;
+    const reqSec = Math.max(0.15, Number(fx.params.durationSec ?? fx.params.duration ?? 0.6));
+    const maxSec = Math.max(0.15, ticksToSeconds(asLen(Math.min(a.length, b.length))) * 0.9);
+    const durSec = Math.min(reqSec, maxSec);
+    const halfTicks = Math.floor(secondsToTicks(durSec) / 2);
+    const trStart = aEnd - halfTicks;
+    const trEnd = aEnd + halfTicks;
+    if (at >= trStart && at <= trEnd && trEnd > trStart) {
+      return { clipA: a, clipB: b, elapsed: ticksToSeconds(asLen(at - trStart)), duration: ticksToSeconds(asLen(trEnd - trStart)), fx };
+    }
+  }
+  return null;
 }
 
 export function planFrame(
@@ -86,29 +111,29 @@ export function planFrame(
     const lane = seq.lanes[laneId];
     if (!lane || lane.hidden || lane.kind === 'audio' || lane.kind === 'effect') continue;
 
-    if (lane.kind === 'video' && activeTransitions.length > 0) {
-      const tr = activeTransitions[0];
+    if (lane.kind === 'video') {
       const laneClips = Object.values(seq.clips).filter((c) => !c.disabled && c.laneId === laneId && c.kind === 'media').sort((a, b) => a.start - b.start);
-      const trEnd = tr.start + tr.length;
-      let matchedPair: [ClipItem, ClipItem] | null = null;
-      for (let i = 0; i < laneClips.length - 1; i += 1) {
-        const a = laneClips[i], b = laneClips[i + 1];
-        const aEnd = a.start + a.length;
-        if (aEnd > tr.start && aEnd < trEnd && Math.abs(b.start - aEnd) <= 30_000_000) {
-          matchedPair = [a, b];
-          break;
+      if (activeTransitions.length > 0) {
+        const tr = activeTransitions[0];
+        const trEnd = tr.start + tr.length;
+        const matched = laneClips.findIndex((a, i) => i < laneClips.length - 1 && a.start + a.length >= tr.start && a.start + a.length <= trEnd && Math.abs(laneClips[i + 1].start - (a.start + a.length)) <= 30_000_000);
+        if (matched >= 0) {
+          const a = laneClips[matched], b = laneClips[matched + 1];
+          const durSec = Math.max(0.05, ticksToSeconds(tr.length));
+          const elapsed = Math.max(0, ticksToSeconds(asLen(at - tr.start)));
+          const trFx = evalClipEffects(tr, durSec > 0 ? Math.min(1, elapsed / durSec) : 0)[0];
+          if (trFx && !activeTransition) activeTransition = { effectId: trFx.effectId, progress: Math.max(0, Math.min(1, elapsed / durSec)), clipAId: a.id, clipBId: b.id, params: trFx.params };
+          layers.push(planSingleClip(a, asLen(at - a.start), [...(targetedEffects.get(a.id) ?? []), ...globalEffects], { elapsed, duration: durSec, edge: 'out' }));
+          layers.push(planSingleClip(b, asLen(Math.max(0, at - b.start)), [...(targetedEffects.get(b.id) ?? []), ...globalEffects], { elapsed, duration: durSec, edge: 'in' }));
+          continue;
         }
       }
-      if (matchedPair) {
-        const [a, b] = matchedPair;
-        const durSec = Math.max(0.05, ticksToSeconds(tr.length));
-        const elapsed = Math.max(0, ticksToSeconds(asLen(at - tr.start)));
-        const trFx = evalClipEffects(tr, durSec > 0 ? Math.min(1, elapsed / durSec) : 0)[0];
-        if (trFx && !activeTransition) {
-          activeTransition = { effectId: trFx.effectId, progress: Math.max(0, Math.min(1, elapsed / durSec)), clipAId: a.id, clipBId: b.id, params: trFx.params };
-        }
-        layers.push(planSingleClip(a, asLen(at - a.start), [...(targetedEffects.get(a.id) ?? []), ...globalEffects], { elapsed, duration: durSec, edge: 'out' }));
-        layers.push(planSingleClip(b, asLen(Math.max(0, at - b.start)), [...(targetedEffects.get(b.id) ?? []), ...globalEffects], { elapsed, duration: durSec, edge: 'in' }));
+      const inlineSeam = !activeTransition ? findClipAttachedSeam(laneClips, at) : null;
+      if (inlineSeam) {
+        const { clipA: a, clipB: b, elapsed, duration, fx } = inlineSeam;
+        activeTransition = { effectId: fx.effectId, progress: Math.max(0, Math.min(1, elapsed / duration)), clipAId: a.id, clipBId: b.id, params: fx.params };
+        layers.push(planSingleClip(a, asLen(at - a.start), [...(targetedEffects.get(a.id) ?? []), ...globalEffects], { elapsed, duration, edge: 'out' }));
+        layers.push(planSingleClip(b, asLen(Math.max(0, at - b.start)), [...(targetedEffects.get(b.id) ?? []), ...globalEffects], { elapsed, duration, edge: 'in' }));
         continue;
       }
     }
@@ -119,6 +144,7 @@ export function planFrame(
       layers.push(planSingleClip(clip, asLen(at - clip.start), extras));
     }
   }
+
   const depth = opts?._depth ?? 0;
   let subPlans: Record<string, FramePlan> | undefined;
   if (depth < MAX_SUBCOMP_DEPTH) {

@@ -39,6 +39,9 @@ interface ExcatPreviewMonitorProps {
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly maskBrushOpen?: boolean;
+  readonly isTouchLayout?: boolean;
+  readonly externalEditMode?: 'transform' | 'crop' | null;
+  readonly onExternalEditModeChange?: (mode: 'transform' | 'crop' | null) => void;
   readonly getPlayhead?: () => Tick;
   readonly subscribePlayhead?: (fn: TransientPlayheadListener) => () => void;
   readonly onCommitMaskStroke?: (stroke: FractionalStroke) => void;
@@ -52,16 +55,26 @@ interface ExcatPreviewMonitorProps {
 }
 
 export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
-  const { canvasRef, fps, width, height, playhead, durationTicks, playing, shuttleRate, stereoLevels, readStereoLevels, previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t, maskBrushOpen, getPlayhead, subscribePlayhead, onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill } = p;
+  const {
+    canvasRef, fps, width, height, playhead, durationTicks, playing, shuttleRate, stereoLevels, readStereoLevels,
+    previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t,
+    maskBrushOpen, isTouchLayout, externalEditMode, onExternalEditModeChange, getPlayhead, subscribePlayhead,
+    onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill,
+  } = p;
   const stageRef = useRef<HTMLDivElement>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const [editState, setEditState] = useState<{ readonly clipId: string; readonly mode: 'transform' | 'crop' } | null>(null);
-  const gizmoMode: 'none' | 'transform' | 'crop' = playing || !selectedVisualClip || editState?.clipId !== selectedVisualClip.id ? 'none' : editState.mode;
+  const activeMode = externalEditMode ?? (editState?.clipId === selectedVisualClip?.id ? editState?.mode : null) ?? 'none';
+  const gizmoMode: 'none' | 'transform' | 'crop' = playing || !selectedVisualClip ? 'none' : activeMode;
 
-  const handleTogglePlay = () => { if (!playing) setEditState(null); onTogglePlay(); };
+  const setMode = (next: 'transform' | 'crop' | null) => {
+    setEditState(next && selectedVisualClip ? { clipId: selectedVisualClip.id, mode: next } : null);
+    onExternalEditModeChange?.(next);
+  };
+  const handleTogglePlay = () => { if (!playing) setMode(null); onTogglePlay(); };
   const toggleGizmoMode = (target: 'transform' | 'crop') => {
     if (!selectedVisualClip || playing) return;
-    setEditState((cur) => (cur?.clipId === selectedVisualClip.id && cur.mode === target ? null : { clipId: selectedVisualClip.id, mode: target }));
+    setMode(activeMode === target ? null : target);
   };
 
   useEffect(() => {
@@ -80,74 +93,52 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
     <div ref={stageRef} className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#0B0B0E] relative overflow-hidden">
       <div className="h-7 px-3 bg-[#161619] border-b border-white/8 flex items-center justify-between text-[10px] text-[#A1A1AA] shrink-0">
         <span className="font-semibold text-[#E4E4E7]">Player</span>
-        <span className="font-mono">{width} x {height} · {(fps.num / fps.den).toFixed(fps.den > 1 ? 2 : 0)} fps</span>
+        <span className="font-mono">{width} × {height} · {(fps.num / fps.den).toFixed(fps.den > 1 ? 2 : 0)} fps</span>
         <div className="flex items-center gap-2 font-mono">
           {playing && shuttleRate !== 1 && <span className="text-[#00D4DA] font-bold">{shuttleRate}x</span>}
           <span className="px-1.5 py-0.5 rounded bg-[#202026] text-[#A1A1AA] uppercase">{gpuBackend}</span>
         </div>
       </div>
 
-      <div onClick={(e) => { if (e.target === e.currentTarget && editState) setEditState(null); }} className="flex-1 min-h-0 relative overflow-hidden">
-        <div className="absolute inset-4 sm:inset-7 flex items-center justify-center overflow-hidden pointer-events-none" style={{ containerType: 'size' }}>
-          <div
-            className="relative inline-flex items-center justify-center shrink-0 pointer-events-auto"
-            style={{
-              aspectRatio: `${width} / ${height}`,
-              width: `min(100cqw, calc(100cqh * ${width} / ${height}))`,
-              height: `min(100cqh, calc(100cqw * ${height} / ${width}))`,
-            }}
-          >
+      <div onClick={(e) => { if (e.target === e.currentTarget && activeMode !== 'none') setMode(null); }} className="flex-1 min-h-0 relative overflow-hidden">
+        <div className={`absolute ${isTouchLayout ? 'inset-2 sm:inset-4' : 'inset-4 sm:inset-7'} flex items-center justify-center overflow-hidden pointer-events-none`} style={{ containerType: 'size' }}>
+          <div className="relative inline-flex items-center justify-center shrink-0 pointer-events-auto" style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, calc(100cqh * ${width} / ${height}))`, height: `min(100cqh, calc(100cqw * ${height} / ${width}))` }}>
             <canvas ref={canvasRef} className="w-full h-full block shadow-2xl border border-white/10 bg-black" />
-            <ExcatMonitorGizmo clip={selectedVisualClip} mediaAsset={selectedVisualMedia} canvasWidth={width} canvasHeight={height} playhead={playhead} getPlayhead={getPlayhead} subscribePlayhead={subscribePlayhead} playing={playing} mode={gizmoMode} onActivateTransform={() => { if (selectedVisualClip && !playing) setEditState({ clipId: selectedVisualClip.id, mode: 'transform' }); }} dispatcher={dispatcher} />
-            {onCommitMaskStroke && onCloseMaskBrush && (
-              <ExcatMaskBrushOverlay active={Boolean(maskBrushOpen && selectedVisualClip)} locale={locale} onCommitStroke={onCommitMaskStroke} onClose={onCloseMaskBrush} />
-            )}
+            <ExcatMonitorGizmo clip={selectedVisualClip} mediaAsset={selectedVisualMedia} canvasWidth={width} canvasHeight={height} playhead={playhead} getPlayhead={getPlayhead} subscribePlayhead={subscribePlayhead} playing={playing} isTouchLayout={isTouchLayout} mode={gizmoMode} onActivateTransform={() => { if (selectedVisualClip && !playing) setMode('transform'); }} dispatcher={dispatcher} />
+            {onCommitMaskStroke && onCloseMaskBrush && <ExcatMaskBrushOverlay active={Boolean(maskBrushOpen && selectedVisualClip)} locale={locale} onCommitStroke={onCommitMaskStroke} onClose={onCloseMaskBrush} />}
           </div>
         </div>
-
         {notice && (
-          <div role="status" className="absolute top-3 right-3 max-w-xs px-3 py-1.5 rounded-lg bg-[#202026] border border-[#00D4DA]/45 text-xs font-medium text-[#F4F4F5] shadow-xl flex items-center gap-2 z-20">
+          <div role="status" className="absolute top-2.5 right-2.5 max-w-xs px-3 py-1.5 rounded-lg bg-[#202026] border border-[#00D4DA]/45 text-xs font-medium text-[#F4F4F5] shadow-xl flex items-center gap-2 z-20">
             <span className="truncate">{notice}</span>
-            <button type="button" onClick={onDismissNotice} aria-label={t.common.close} className={`text-[#A1A1AA] hover:text-white rounded cursor-pointer ${EXCAT_FOCUS_RING}`}>
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            <button type="button" onClick={onDismissNotice} aria-label={t.common.close} className={`text-[#A1A1AA] hover:text-white rounded cursor-pointer ${EXCAT_FOCUS_RING}`}><X className="w-3.5 h-3.5" aria-hidden="true" /></button>
           </div>
         )}
       </div>
 
-      <div className="h-9 px-2.5 bg-[#161619] border-t border-white/10 flex items-center justify-between gap-2 text-xs shrink-0">
+      <div className={`${isTouchLayout ? 'h-11' : 'h-9'} px-2.5 bg-[#161619] border-t border-white/10 flex items-center justify-between gap-2 text-xs shrink-0`}>
         <div className="font-mono text-[11px] font-bold tabular-nums shrink-0">
           <span ref={timecodeRef} className="text-[#00D4DA]">{formatTimecode(playhead, fps)}</span>
           <span className="text-[#52525B] mx-1">/</span>
           <span className="text-[#A1A1AA]">{formatTimecode(durationTicks, fps)}</span>
         </div>
-
         <div className="flex items-center gap-1">
-          <ExcatTooltipButton label="00:00" description={t.monitor.toStartTip} compact onClick={() => onSeek(asTick(0))}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
-          <ExcatTooltipButton label="-1f" description={t.monitor.prevFrameTip} shortcut="←" compact onClick={() => onStepFrame(-1, fps)}><StepBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
-          <ExcatTooltipButton variant="primary" label={playing ? 'Pause' : 'Play'} ariaLabel={playing ? 'Pause' : 'Play'} description={t.monitor.playPauseTip} shortcut="Space" compact onClick={handleTogglePlay}>
+          <ExcatTooltipButton touchSize={isTouchLayout} label="00:00" description={t.monitor.toStartTip} compact onClick={() => onSeek(asTick(0))}><SkipBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} label="-1f" description={t.monitor.prevFrameTip} shortcut="←" compact onClick={() => onStepFrame(-1, fps)}><StepBack className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} variant="primary" label={playing ? 'Pause' : 'Play'} ariaLabel={playing ? 'Pause' : 'Play'} description={t.monitor.playPauseTip} shortcut="Space" compact onClick={handleTogglePlay}>
             {playing ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
           </ExcatTooltipButton>
-          <ExcatTooltipButton label="+1f" description={t.monitor.nextFrameTip} shortcut="→" compact onClick={() => onStepFrame(1, fps)}><StepForward className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} label="+1f" description={t.monitor.nextFrameTip} shortcut="→" compact onClick={() => onStepFrame(1, fps)}><StepForward className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
         </div>
-
         <div className="flex items-center gap-1.5 shrink-0">
           {(readStereoLevels || stereoLevels) && <ExcatVuMeter playing={playing} readLevels={readStereoLevels} levels={stereoLevels} />}
           <select aria-label="Preview quality" value={previewQuality} onChange={(e) => onChangeQuality(e.target.value as PreviewQualityMode)} className={`hidden sm:block h-7 px-1.5 rounded border border-white/12 bg-[#202026] text-[10px] font-semibold text-white cursor-pointer ${EXCAT_FOCUS_RING}`}>
             <option value="auto">Auto</option><option value="full">Full HD</option><option value="half">Half</option><option value="proxy">Proxy</option>
           </select>
-          <ExcatTooltipButton label="Transform" description={locale === 'en' ? 'Freeform move, scale & rotate' : 'Ubah posisi, skala & rotasi'} toggle active={gizmoMode === 'transform'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('transform')}>
-            <Move className="w-3.5 h-3.5" aria-hidden="true" />
-          </ExcatTooltipButton>
-          <ExcatTooltipButton label="Crop" description={locale === 'en' ? 'Trim visible frame edges' : 'Potong sisi bingkai klip'} toggle active={gizmoMode === 'crop'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('crop')}>
-            <Crop className="w-3.5 h-3.5" aria-hidden="true" />
-          </ExcatTooltipButton>
-          <ExcatTooltipButton label={t.monitor.snapshotLabel} description={t.monitor.snapshotTip} compact onClick={onCaptureStill}>
-            <Camera className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
-          </ExcatTooltipButton>
-          <ExcatTooltipButton label="Fullscreen" description={locale === 'en' ? 'Toggle fullscreen player' : 'Layar penuh player'} compact onClick={toggleFullscreen}>
-            <Maximize className="w-3.5 h-3.5" aria-hidden="true" />
-          </ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} label="Transform" description={locale === 'en' ? 'Freeform move, scale & rotate' : 'Ubah posisi, skala & rotasi'} toggle active={gizmoMode === 'transform'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('transform')}><Move className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} label="Crop" description={locale === 'en' ? 'Trim visible frame edges' : 'Potong sisi bingkai klip'} toggle active={gizmoMode === 'crop'} compact disabled={!selectedVisualClip || playing} onClick={() => toggleGizmoMode('crop')}><Crop className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} label={t.monitor.snapshotLabel} description={t.monitor.snapshotTip} compact onClick={onCaptureStill}><Camera className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" /></ExcatTooltipButton>
+          <ExcatTooltipButton touchSize={isTouchLayout} label="Fullscreen" description={locale === 'en' ? 'Toggle fullscreen player' : 'Layar penuh player'} compact onClick={toggleFullscreen}><Maximize className="w-3.5 h-3.5" aria-hidden="true" /></ExcatTooltipButton>
         </div>
       </div>
     </div>
