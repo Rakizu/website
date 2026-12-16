@@ -31,7 +31,7 @@ export class ExcatRealtimeAudioEngine {
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null;
     if (!this.ctx) {
-      this.ctx = new AudioContext();
+      try { this.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { this.ctx = new AudioContext(); }
       const splitter = this.ctx.createChannelSplitter(2);
       this.analyserL = this.ctx.createAnalyser();
       this.analyserR = this.ctx.createAnalyser();
@@ -152,8 +152,9 @@ export class ExcatRealtimeAudioEngine {
   }
 
   getOutputTimestampSec(): number | null {
-    if (!this.ctx || !this.wasPlaying) return null;
-    return this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime ?? null;
+    if (!this.ctx || !this.wasPlaying || this.ctx.state !== 'running') return null;
+    const ts = this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime ?? 0;
+    return Number.isFinite(ts) && ts > 0 ? ts : null;
   }
 
   dispose(): void {

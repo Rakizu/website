@@ -28,6 +28,7 @@ interface ExcatPreviewMonitorProps {
   readonly resting: boolean;
   readonly shuttleRate: number;
   readonly stereoLevels?: StereoLevels;
+  readonly readStereoLevels?: () => StereoLevels;
   readonly previewQuality: PreviewQualityMode;
   readonly gpuBackend: CompositorBackendKind;
   readonly selectedVisualClip: ClipItem | null;
@@ -50,7 +51,7 @@ interface ExcatPreviewMonitorProps {
 }
 
 export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
-  const { canvasRef, fps, width, height, playhead, durationTicks, playing, resting, shuttleRate, stereoLevels, previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t, maskBrushOpen, getPlayhead, subscribePlayhead, onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill } = p;
+  const { canvasRef, fps, width, height, playhead, durationTicks, playing, resting, shuttleRate, stereoLevels, readStereoLevels, previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t, maskBrushOpen, getPlayhead, subscribePlayhead, onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill } = p;
   const stageRef = useRef<HTMLDivElement>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const [editState, setEditState] = useState<{ readonly clipId: string; readonly mode: 'transform' | 'crop' } | null>(null);
@@ -85,13 +86,22 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
         </div>
       </div>
 
-      <div onClick={(e) => { if (e.target === e.currentTarget && editState) setEditState(null); }} className="flex-1 min-h-0 flex items-center justify-center p-4 sm:p-7 relative">
-        <div className="relative max-w-full max-h-full inline-flex items-center justify-center">
-          <canvas ref={canvasRef} style={{ aspectRatio: `${width} / ${height}` }} className="max-w-full max-h-full w-auto h-auto shadow-2xl border border-white/10 bg-black" />
-          <ExcatMonitorGizmo clip={selectedVisualClip} mediaAsset={selectedVisualMedia} canvasWidth={width} canvasHeight={height} playhead={playhead} getPlayhead={getPlayhead} subscribePlayhead={subscribePlayhead} playing={playing} mode={gizmoMode} onActivateTransform={() => { if (selectedVisualClip && !playing) setEditState({ clipId: selectedVisualClip.id, mode: 'transform' }); }} dispatcher={dispatcher} />
-          {onCommitMaskStroke && onCloseMaskBrush && (
-            <ExcatMaskBrushOverlay active={Boolean(maskBrushOpen && selectedVisualClip)} locale={locale} onCommitStroke={onCommitMaskStroke} onClose={onCloseMaskBrush} />
-          )}
+      <div onClick={(e) => { if (e.target === e.currentTarget && editState) setEditState(null); }} className="flex-1 min-h-0 relative overflow-hidden">
+        <div className="absolute inset-4 sm:inset-7 flex items-center justify-center overflow-hidden pointer-events-none" style={{ containerType: 'size' }}>
+          <div
+            className="relative inline-flex items-center justify-center shrink-0 pointer-events-auto"
+            style={{
+              aspectRatio: `${width} / ${height}`,
+              width: `min(100cqw, calc(100cqh * ${width} / ${height}))`,
+              height: `min(100cqh, calc(100cqw * ${height} / ${width}))`,
+            }}
+          >
+            <canvas ref={canvasRef} className="w-full h-full block shadow-2xl border border-white/10 bg-black" />
+            <ExcatMonitorGizmo clip={selectedVisualClip} mediaAsset={selectedVisualMedia} canvasWidth={width} canvasHeight={height} playhead={playhead} getPlayhead={getPlayhead} subscribePlayhead={subscribePlayhead} playing={playing} mode={gizmoMode} onActivateTransform={() => { if (selectedVisualClip && !playing) setEditState({ clipId: selectedVisualClip.id, mode: 'transform' }); }} dispatcher={dispatcher} />
+            {onCommitMaskStroke && onCloseMaskBrush && (
+              <ExcatMaskBrushOverlay active={Boolean(maskBrushOpen && selectedVisualClip)} locale={locale} onCommitStroke={onCommitMaskStroke} onClose={onCloseMaskBrush} />
+            )}
+          </div>
         </div>
 
         {notice && (
@@ -121,7 +131,7 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {stereoLevels && <ExcatVuMeter levels={stereoLevels} />}
+          {(readStereoLevels || stereoLevels) && <ExcatVuMeter playing={playing} readLevels={readStereoLevels} levels={stereoLevels} />}
           <select aria-label="Preview quality" value={previewQuality} onChange={(e) => onChangeQuality(e.target.value as PreviewQualityMode)} className="hidden sm:block h-7 px-1.5 rounded border border-white/12 bg-[#202026] text-[10px] font-semibold text-white cursor-pointer">
             <option value="auto">Auto</option><option value="full">Full HD</option><option value="half">Half</option><option value="proxy">Proxy</option>
           </select>

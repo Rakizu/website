@@ -25,8 +25,15 @@ const GPU_FX_MODE_MAP: Readonly<Record<string, number>> = {
 };
 
 const GPU_COLOR_IDS = new Set(['color:adjust', 'color:vignette', 'color:mono', 'color:cinematic', 'lut:cube17']);
+const LUT_ATLAS_CACHE = new Map<string, Uint8Array>();
 
-export function buildGpuLayerUniforms(layer: PlannedLayer, planWidth: number): GpuLayerMapping {
+export function buildGpuLayerUniforms(
+  layer: PlannedLayer,
+  planWidth: number,
+  planHeight?: number,
+  srcWidth?: number,
+  srcHeight?: number
+): GpuLayerMapping {
   const unsupportedColor = layer.colorEffects.some((e) => !GPU_COLOR_IDS.has(e.effectId) && !getFilterColorRecipe(e.effectId));
   const unsupportedStylize = layer.stylizeEffects.some((e) => e.effectId !== 'key:chroma' && !(e.effectId in GPU_FX_MODE_MAP));
   const gpuStylizeCount = layer.stylizeEffects.filter((e) => e.effectId in GPU_FX_MODE_MAP).length;
@@ -74,7 +81,13 @@ export function buildGpuLayerUniforms(layer: PlannedLayer, planWidth: number): G
   const composed = composeFilterAndCubeLut17(filterSteps, userLut);
   if (composed) {
     lutKey = `${composed.key}:${userLut?.sig ?? ''}`;
-    lutAtlas = buildLut17Atlas2D(composed.table).data;
+    let cachedAtlas = LUT_ATLAS_CACHE.get(lutKey);
+    if (!cachedAtlas) {
+      cachedAtlas = buildLut17Atlas2D(composed.table).data;
+      if (LUT_ATLAS_CACHE.size >= 32) LUT_ATLAS_CACHE.clear();
+      LUT_ATLAS_CACHE.set(lutKey, cachedAtlas);
+    }
+    lutAtlas = cachedAtlas;
     lutStrength = 1;
   }
 
@@ -86,13 +99,21 @@ export function buildGpuLayerUniforms(layer: PlannedLayer, planWidth: number): G
   const firstMask = layer.masks[0];
   const maskKind = !firstMask ? 0 : firstMask.effectId === 'mask:rect' ? 1 : firstMask.effectId === 'mask:circle' ? 2 : 3;
 
+  let fitInvX = 1;
+  let fitInvY = 1;
+  if (planHeight && planHeight > 0 && srcWidth && srcWidth > 0 && srcHeight && srcHeight > 0) {
+    const fit = Math.min(planWidth / srcWidth, planHeight / srcHeight);
+    fitInvX = planWidth / Math.max(1, srcWidth * fit);
+    fitInvY = planHeight / Math.max(1, srcHeight * fit);
+  }
+
   const rad = (layer.transform.rotation * Math.PI) / 180;
   const uniforms = new Float32Array([
     exposure, contrast, saturation, temperature,
     vignette, lutStrength, layer.transform.opacity, chrFx ? Number(chrFx.params.shift ?? 2) / Math.max(320, planWidth) : 0,
     layer.transform.x, layer.transform.y, 1 / Math.max(0.05, layer.transform.scale), Math.cos(rad),
     Math.sin(rad), layer.transform.flipX ? -1 : 1, layer.transform.flipY ? -1 : 1, ticksToSeconds(layer.tInClip),
-    1, 1, 1, 0,
+    fitInvX, fitInvY, 1, 0,
     fxMode, fxIntensity, chromaKey ? Number(chromaKey.params.similarity ?? 0.32) : 0, maskKind,
   ]);
   return { supported: true, uniforms, lutKey, lutAtlas };

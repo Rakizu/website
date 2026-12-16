@@ -5,6 +5,7 @@ import { getTierBudget } from '../core/device-tier';
 import { readReverseCacheManifest, reverseFrameChunkPath, type ReverseClipCacheManifest } from '../host/reverse-cache';
 import type { ExcatStorageAdapter } from '../host/storage';
 import { buildPreviewSinkOpts, ByteLruCache } from './byte-lru';
+import { SequentialCanvasCursor } from './sequential-sink-cursor';
 
 export type DecodeQualityMode = 'proxy' | 'original';
 
@@ -25,23 +26,19 @@ export class MediaFramePool {
   private readonly imageBitmaps = new Map<string, ImageBitmap>();
   private readonly readers = new Map<string, Promise<DecoderReader | null>>();
   private readonly frameCache = new ByteLruCache<CanvasImageSource>();
+  private readonly seqCursors = new SequentialCanvasCursor();
   private readonly reverseManifests = new Map<string, ReverseClipCacheManifest | null>();
   private reverseStorage: { readonly storage: ExcatStorageAdapter; readonly projectId: string } | null = null;
 
-  configureReverseStorage(storage: ExcatStorageAdapter, projectId: string): void {
-    this.reverseStorage = { storage, projectId };
-  }
-
+  configureReverseStorage(storage: ExcatStorageAdapter, projectId: string): void { this.reverseStorage = { storage, projectId }; }
   registerMedia(mediaId: string, originalBlob: Blob, kind: 'video' | 'audio' | 'image', proxyBlob?: Blob, fingerprint?: string): void {
     this.media.set(mediaId, { kind, original: originalBlob, proxy: proxyBlob, fingerprint });
   }
   attachProxy(mediaId: string, proxyBlob: Blob): void { const e = this.media.get(mediaId); if (e) e.proxy = proxyBlob; }
   aliasMedia(sourceId: string, targetId: string): void { const e = this.media.get(sourceId); if (e) this.media.set(targetId, e); }
+  getMediaBlob(mediaId: string, preferProxy = false): Blob | null { const e = this.media.get(mediaId); return e ? (preferProxy && e.proxy ? e.proxy : e.original) : null; }
   exportMediaSnapshot() { return [...this.media.entries()].map(([id, m]) => ({ id, kind: m.kind, blob: m.original, proxy: m.proxy, fingerprint: m.fingerprint })); }
-
-  private putCachedFrame(key: string, frame: CanvasImageSource, explicitBytes?: number): void {
-    this.frameCache.put(key, frame, getTierBudget().frameCacheBytes, explicitBytes);
-  }
+  private putCachedFrame(key: string, frame: CanvasImageSource, explicitBytes?: number): void { this.frameCache.put(key, frame, getTierBudget().frameCacheBytes, explicitBytes); }
   trimCache(keepRatio = 0.5): void {
     const ratio = Math.max(0, Math.min(1, Number.isFinite(keepRatio) ? keepRatio : 0.5));
     const budget = getTierBudget();
@@ -52,6 +49,7 @@ export class MediaFramePool {
       if (!oldest) break;
       const p = this.readers.get(oldest);
       this.readers.delete(oldest);
+      this.seqCursors.resetKey(oldest);
       void p?.then((r) => r?.input.dispose()).catch(() => undefined);
     }
   }
@@ -76,24 +74,28 @@ export class MediaFramePool {
     return createImageBitmap(new Blob([copy], { type: 'image/webp' })).catch(() => null);
   }
 
-  private getReader(mediaId: string, mode: DecodeQualityMode, maxLongSide?: number): Promise<DecoderReader | null> {
+  private resolveKeyParams(mediaId: string, mode: DecodeQualityMode, maxLongSide?: number) {
     const entry = this.media.get(mediaId);
-    if (!entry || entry.kind !== 'video') return Promise.resolve(null);
+    const useProxy = mode === 'proxy' && Boolean(entry?.proxy);
     const budget = getTierBudget();
-    const useProxy = mode === 'proxy' && Boolean(entry.proxy);
     const cap = maxLongSide !== undefined ? maxLongSide : mode === 'proxy' ? budget.previewLongSidePaused : 0;
-    const readerKey = `${mediaId}:${useProxy ? 'proxy' : 'original'}:${cap || 'full'}`;
+    return { entry, useProxy, cap, readerKey: `${mediaId}:${useProxy ? 'proxy' : 'original'}:${cap || 'full'}` };
+  }
+
+  private getReader(mediaId: string, mode: DecodeQualityMode, maxLongSide?: number): Promise<DecoderReader | null> {
+    const { entry, useProxy, cap, readerKey } = this.resolveKeyParams(mediaId, mode, maxLongSide);
+    if (!entry || entry.kind !== 'video') return Promise.resolve(null);
     const res = this.readers.get(readerKey);
     if (res) { this.readers.delete(readerKey); this.readers.set(readerKey, res); return res; }
-    const maxReaders = Math.max(1, budget.maxDecoderReaders);
+    const maxReaders = Math.max(1, getTierBudget().maxDecoderReaders);
     while (this.readers.size >= maxReaders) {
       const oldest = this.readers.keys().next().value;
       if (!oldest) break;
       const p = this.readers.get(oldest);
       this.readers.delete(oldest);
+      this.seqCursors.resetKey(oldest);
       void p?.then((r) => r?.input.dispose()).catch(() => undefined);
     }
-
     const blob = useProxy && entry.proxy ? entry.proxy : entry.original;
     const promise = (async () => {
       const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
@@ -111,15 +113,21 @@ export class MediaFramePool {
     return promise;
   }
 
-  async getFrame(
-    mediaId: string,
-    sourceTimeSec: number,
-    mode: DecodeQualityMode,
-    opts?: { readonly reversed?: boolean; readonly maxLongSide?: number }
-  ): Promise<CanvasImageSource | null> {
-    const entry = this.media.get(mediaId);
+  peekFrame(mediaId: string, sourceTimeSec: number, mode: DecodeQualityMode, maxLongSide?: number): CanvasImageSource | null {
+    const { entry, useProxy, cap } = this.resolveKeyParams(mediaId, mode, maxLongSide);
     if (!entry) return null;
+    if (entry.kind === 'image') return this.imageBitmaps.get(mediaId) ?? null;
+    if (entry.kind !== 'video') return null;
+    const quantMs = Math.max(0, Math.round(sourceTimeSec * 60));
+    return this.frameCache.get(`${mediaId}:${useProxy ? 'p' : 'o'}:${cap || 'full'}:${quantMs}`) ?? null;
+  }
 
+  async getFrame(
+    mediaId: string, sourceTimeSec: number, mode: DecodeQualityMode,
+    opts?: { readonly reversed?: boolean; readonly maxLongSide?: number; readonly sequential?: boolean }
+  ): Promise<CanvasImageSource | null> {
+    const { entry, useProxy, cap, readerKey } = this.resolveKeyParams(mediaId, mode, opts?.maxLongSide);
+    if (!entry) return null;
     if (entry.kind === 'image') {
       const cachedImg = this.imageBitmaps.get(mediaId);
       if (cachedImg) return cachedImg;
@@ -128,50 +136,35 @@ export class MediaFramePool {
       this.imageBitmaps.set(mediaId, bmp);
       return bmp;
     }
-
     if (entry.kind !== 'video') return null;
     const quantMs = Math.max(0, Math.round(sourceTimeSec * 60));
-    const useProxy = mode === 'proxy' && Boolean(entry.proxy);
-    const budget = getTierBudget();
-    const cap = opts?.maxLongSide !== undefined ? opts.maxLongSide : mode === 'proxy' ? budget.previewLongSidePaused : 0;
     const cacheKey = `${mediaId}:${useProxy ? 'p' : 'o'}:${cap || 'full'}:${quantMs}`;
     const hit = this.frameCache.get(cacheKey);
     if (hit) return hit;
 
     if (opts?.reversed) {
       const revHit = await this.tryReverseCachedFrame(entry, mediaId, sourceTimeSec);
-      if (revHit) {
-        this.putCachedFrame(cacheKey, revHit);
-        return revHit;
-      }
+      if (revHit) { this.putCachedFrame(cacheKey, revHit); return revHit; }
     }
-
     const reader = await this.getReader(mediaId, mode, opts?.maxLongSide);
     if (!reader) return null;
-    const wrapped = await reader.sink.getCanvas(Math.max(0, sourceTimeSec)).catch(() => null);
+    const t = Math.max(0, sourceTimeSec);
+    const wrapped = opts?.sequential
+      ? await this.seqCursors.nextFrame(readerKey, reader.sink, t).catch(() => null)
+      : await reader.sink.getCanvas(t).catch(() => null);
     if (!wrapped) return null;
-    try {
-      this.putCachedFrame(cacheKey, wrapped.canvas);
-      return wrapped.canvas;
-    } catch {
-      return null;
-    }
+    try { this.putCachedFrame(cacheKey, wrapped.canvas); return wrapped.canvas; } catch { return null; }
   }
 
-  prefetchAhead(mediaId: string, timesSec: readonly number[], mode: DecodeQualityMode): void {
-    for (const t of timesSec.slice(0, 3)) {
-      if (t >= 0) void this.getFrame(mediaId, t, mode).catch(() => undefined);
-    }
+  prefetchAhead(mediaId: string, timesSec: readonly number[], mode: DecodeQualityMode, maxLongSide?: number): void {
+    for (const t of timesSec.slice(0, 2)) { if (t >= 0) void this.getFrame(mediaId, t, mode, { maxLongSide, sequential: true }).catch(() => undefined); }
   }
-
   async dispose(): Promise<void> {
+    this.seqCursors.disposeAll();
     for (const bmp of this.imageBitmaps.values()) bmp.close();
     this.imageBitmaps.clear();
     this.frameCache.clear();
-    for (const rPromise of this.readers.values()) {
-      const r = await rPromise.catch(() => null);
-      r?.input.dispose();
-    }
+    for (const rPromise of this.readers.values()) { const r = await rPromise.catch(() => null); r?.input.dispose(); }
     this.readers.clear();
     this.reverseManifests.clear();
   }

@@ -20,9 +20,15 @@ interface LruEntry<V> {
   readonly bytes: number;
 }
 
+const HW_DECODER_OPTS = { hardwareAcceleration: 'prefer-hardware' as const, optimizeForLatency: true };
+
 export function buildPreviewSinkOpts(displayWidth: number, displayHeight: number, cap: number, proxyFallback: boolean) {
-  if (cap <= 0 || (!(displayWidth > cap || displayHeight > cap) && !(displayWidth === 0 && proxyFallback))) return undefined;
-  return displayHeight > displayWidth && displayHeight > 0 ? { height: cap } : { width: cap };
+  if (cap <= 0 || (!(displayWidth > cap || displayHeight > cap) && !(displayWidth === 0 && proxyFallback))) {
+    return { decoderOptions: HW_DECODER_OPTS };
+  }
+  return displayHeight > displayWidth && displayHeight > 0
+    ? { height: cap, decoderOptions: HW_DECODER_OPTS }
+    : { width: cap, decoderOptions: HW_DECODER_OPTS };
 }
 
 export class ByteLruCache<V extends CanvasImageSource> {

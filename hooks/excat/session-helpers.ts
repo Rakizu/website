@@ -60,9 +60,12 @@ export async function importSingleMediaFile(params: {
   const { file, projectId, playhead, storage, dispatcher, framePool, runner, pcmMap, visualCache, onJob } = params;
   const mediaId = `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const asset: MediaAsset = await probeMediaBlob(file, { id: mediaId, name: file.name, lastModified: file.lastModified });
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  await storage.writeBytes(`projects/${projectId}/media/${asset.id}`, bytes);
+  const mediaPath = `projects/${projectId}/media/${asset.id}`;
   framePool.registerMedia(asset.id, file, asset.kind);
+  void excatIoScheduler.runScheduled(async () => {
+    if (storage.writeBlob) await storage.writeBlob(mediaPath, file);
+    else await storage.writeBytes(mediaPath, new Uint8Array(await file.arrayBuffer()));
+  }).catch(() => undefined);
 
   let decodedPcm: Float32Array | null = null;
   if (asset.hasAudio) {
@@ -95,7 +98,8 @@ export async function importSingleMediaFile(params: {
   ]);
   if (!batchRes.ok) return null;
 
-  if (asset.kind === 'video' && typeof VideoEncoder !== 'undefined') {
+  const canDirectHwPlay = Boolean(asset.videoCodec?.toLowerCase().startsWith('avc') && Math.max(asset.width, asset.height) <= 1280);
+  if (asset.kind === 'video' && !canDirectHwPlay && typeof VideoEncoder !== 'undefined') {
     void runner
       .run(`proxy:${asset.id}`, ({ signal, report }) => excatIoScheduler.runScheduled(async () => {
         const res = await runProxyInWorker({ storage, projectId, sourceBlob: file, fingerprint: asset.fingerprint, signal, onProgress: (pct) => report(pct, `Membuat proxy ${asset.name}`) });
@@ -155,11 +159,16 @@ export async function reloadProjectMediaBlobs(
   visualCache?: MediaVisualCache
 ): Promise<void> {
   for (const asset of Object.values(assets)) {
-    const raw = await storage.readBytes(`projects/${projectId}/media/${asset.id}`);
-    if (!raw) continue;
-    const copy = new Uint8Array(raw.byteLength);
-    copy.set(raw);
-    const blob = new Blob([copy]);
+    const mediaPath = `projects/${projectId}/media/${asset.id}`;
+    const storedFile = storage.readFile ? await storage.readFile(mediaPath) : null;
+    let blob: Blob | null = storedFile;
+    if (!blob) {
+      const raw = await storage.readBytes(mediaPath);
+      if (!raw) continue;
+      const copy = new Uint8Array(raw.byteLength);
+      copy.set(raw);
+      blob = new Blob([copy]);
+    }
     framePool.registerMedia(asset.id, blob, asset.kind);
     let pcm: Float32Array | null = pcmMap.get(asset.id) ?? null;
     if (asset.hasAudio && !pcm) {

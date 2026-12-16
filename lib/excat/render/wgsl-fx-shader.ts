@@ -9,7 +9,7 @@ struct FxUniforms {
   vignette: f32, lutStrength: f32, opacity: f32, chromatic: f32,
   tx: f32, ty: f32, invScale: f32, rotCos: f32,
   rotSin: f32, flipX: f32, flipY: f32, timeSec: f32,
-  fR: f32, fG: f32, fB: f32, fLift: f32,
+  fitInvX: f32, fitInvY: f32, fB: f32, fLift: f32,
   fxMode: f32, fxIntensity: f32, keySim: f32, maskKind: f32,
 };
 
@@ -58,10 +58,16 @@ fn valueNoiseFbm3D(uv: vec2<f32>, t: f32) -> f32 {
   return acc;
 }
 
+fn sampleSrcFx(uv: vec2<f32>) -> vec4<f32> {
+  return textureSampleLevel(srcTex, srcSamp, uv, 0.0);
+}
+
 fn transformUvFx(uv: vec2<f32>) -> vec2<f32> {
   let centered = (uv - vec2<f32>(0.5 + u.tx, 0.5 + u.ty)) * u.invScale;
-  let rx = centered.x * u.rotCos + centered.y * u.rotSin;
-  let ry = -centered.x * u.rotSin + centered.y * u.rotCos;
+  let invX = select(1.0, u.fitInvX, u.fitInvX > 0.001);
+  let invY = select(1.0, u.fitInvY, u.fitInvY > 0.001);
+  let rx = (centered.x * u.rotCos + centered.y * u.rotSin) * invX;
+  let ry = (-centered.x * u.rotSin + centered.y * u.rotCos) * invY;
   return vec2<f32>(rx * u.flipX + 0.5, ry * u.flipY + 0.5);
 }
 
@@ -114,19 +120,19 @@ fn fs_fx_main(in: VertexOut) -> @location(0) vec4<f32> {
   if (!inBounds) { return vec4<f32>(0.0); }
   let remapped = remapEffectUv(rawTuv, mode, u.fxIntensity, u.timeSec);
   let tuv = select(clamp(remapped, vec2<f32>(0.0), vec2<f32>(1.0)), mirrorUvFx(remapped), usesMirror);
-  var base = textureSampleLevel(srcTex, srcSamp, tuv, 0.0);
+  var base = sampleSrcFx(tuv);
 
   let chrShift = select(u.chromatic, max(u.chromatic, 0.014 * u.fxIntensity), mode == 1 || mode == 7);
   if (chrShift > 0.0005) {
     let dir = tuv - vec2<f32>(0.5);
     let r2 = dot(dir, dir);
     let offset = dir * max(0.08, r2 * 3.2) * chrShift * 2.0;
-    let rC = textureSampleLevel(srcTex, srcSamp, mirrorUvFx(tuv + offset), 0.0).r;
-    let bC = textureSampleLevel(srcTex, srcSamp, mirrorUvFx(tuv - offset), 0.0).b;
+    let rC = sampleSrcFx(mirrorUvFx(tuv + offset)).r;
+    let bC = sampleSrcFx(mirrorUvFx(tuv - offset)).b;
     base = vec4<f32>(rC, base.g, bC, base.a);
   }
 
-  var rgb = base.rgb * vec3<f32>(u.fR, u.fG, u.fB) * pow(2.0, u.exposure) + vec3<f32>(u.fLift + u.temperature * 0.09, u.fLift, u.fLift - u.temperature * 0.09);
+  var rgb = base.rgb * pow(2.0, u.exposure) + vec3<f32>(u.fLift + u.temperature * 0.09, u.fLift, u.fLift - u.temperature * 0.09);
   rgb = (rgb - vec3<f32>(0.5)) * (1.0 + u.contrast * 0.85) + vec3<f32>(0.5);
   let luma = dot(rgb, vec3<f32>(0.299, 0.587, 0.114));
   rgb = mix(vec3<f32>(luma), rgb, 1.0 + u.saturation);

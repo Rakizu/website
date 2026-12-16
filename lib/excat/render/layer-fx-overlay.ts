@@ -39,7 +39,7 @@ export function renderBodyEffectsOverlay(
 ): void {
   if (layer.bodyEffects.length === 0 || !rawSrc) return;
   const surface = acquirePooledSurface(PROXY_W, PROXY_H, `body_proxy_${layer.clipId}`);
-  const sCtx = surface?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const sCtx = surface?.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!sCtx) return;
 
   sCtx.clearRect(0, 0, PROXY_W, PROXY_H);

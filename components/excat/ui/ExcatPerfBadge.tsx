@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { useExcatDeviceTier } from '@/hooks/excat/useExcatDeviceTier';
+import { excatHardwareChannel } from '@/lib/excat/host/hardware-channel';
 
 const TIER_CLS = {
   low: 'border-amber-400/40 text-amber-300',
@@ -21,12 +22,14 @@ export function ExcatPerfBadge() {
   const memStr = mounted && telemetry.heapMb !== null ? ` · ${telemetry.heapMb}MB` : '';
   const storageTag = mounted && budget.slowStorage ? ' · HDD' : '';
   const tierCls = mounted ? TIER_CLS[budget.tier] : TIER_CLS.mid;
+  const hw = mounted ? excatHardwareChannel.getStats() : null;
+  const hwTip = hw ? ` · ${hw.activeRenderPath} hw=${hw.hwDecodedFrames}/${hw.hwDroppedFrames}` : '';
 
   return (
     <button
       type="button"
       onClick={cycleOverride}
-      title="Device performance tier & preview telemetry (click to cycle auto / low / mid / high)"
+      title={`Device performance tier & preview telemetry (click to cycle auto / low / mid / high)${hwTip}`}
       className={`hidden md:inline-flex items-center gap-1.5 px-2 h-7 rounded bg-[#202026] border text-[10px] font-mono cursor-pointer hover:bg-[#2A2A32] ${tierCls}`}
     >
       <span className="uppercase font-bold">{`${modeTag}${storageTag}`}</span>

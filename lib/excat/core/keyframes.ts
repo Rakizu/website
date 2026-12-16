@@ -83,7 +83,7 @@ export function evaluateKeyframes(keys: readonly Keyframe[], at: number, fallbac
   return last.value;
 }
 
-function sampleSpeedAt(speed: SpeedSpec, u: number): number {
+export function sampleSpeedAt(speed: SpeedSpec, u: number): number {
   if (speed.kind === 'constant') return speed.rate;
   const pts = speed.points;
   if (pts.length === 0) return 1;

@@ -53,9 +53,9 @@ export function renderDualClipSeamOnCanvas2D(
   const surfA = acquirePooledSurface(plan.width, plan.height, `trA_${seam.clipAId}`);
   const surfB = acquirePooledSurface(plan.width, plan.height, `trB_${seam.clipBId}`);
   const surfOut = acquirePooledSurface(plan.width, plan.height, 'trOut');
-  const ctxA = surfA?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-  const ctxB = surfB?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-  const ctxOut = surfOut?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const ctxA = surfA?.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const ctxB = surfB?.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const ctxOut = surfOut?.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!surfA || !surfB || !surfOut || !ctxA || !ctxB || !ctxOut) return false;
   if (getTierBudget().tier === 'low') {
     ctxA.imageSmoothingQuality = 'low';

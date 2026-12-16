@@ -44,7 +44,7 @@ function applyPixelPasses(src: CanvasImageSource, layer: PlannedLayer, maxW: num
   const height = Math.max(2, Math.round(natural.height * scale));
   const surface = acquirePooledSurface(width, height, `fx_${layer.clipId}`);
   if (!surface) return src;
-  const sCtx = surface.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const sCtx = surface.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!sCtx) return src;
 
   sCtx.clearRect(0, 0, width, height);

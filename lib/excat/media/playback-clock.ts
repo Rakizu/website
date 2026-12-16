@@ -138,15 +138,20 @@ export class ExcatPlaybackClock {
     if (this.playing && dtMs > 0) {
       if (dtMs > this.frameBudgetMs) this.droppedFrames += 1;
       const audioSec = this.audioTimeSecProvider?.() ?? null;
+      const rateScaled = Math.round(this.shuttleRate * 100);
       let rawNext: number;
-      if (audioSec !== null && this.audioAnchorSec !== null) {
+      if (audioSec !== null && this.audioAnchorSec !== null && audioSec >= this.audioAnchorSec) {
         const elapsedUs = Math.max(0, Math.round((audioSec - this.audioAnchorSec) * 1_000_000));
-        const rateScaled = Math.round(this.shuttleRate * 100);
         rawNext = this.playheadAnchor + rescale(elapsedUs * rateScaled, TICKS_PER_SECOND, 100_000_000);
       } else {
         const dtUs = Math.max(0, Math.round(dtMs * 1000));
-        const rateScaled = Math.round(this.shuttleRate * 100);
         rawNext = this.playhead + rescale(dtUs * rateScaled, TICKS_PER_SECOND, 100_000_000);
+        if (audioSec !== null) {
+          this.audioAnchorSec = audioSec;
+          this.playheadAnchor = asTick(Math.max(0, Math.min(maxDuration, rawNext)));
+        } else {
+          this.audioAnchorSec = null;
+        }
       }
       if (rawNext >= maxDuration) {
         this.playhead = asTick(maxDuration);

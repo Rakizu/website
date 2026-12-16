@@ -2,6 +2,12 @@
 'use client';
 
 import { getTierBudget, publishRenderTelemetry } from '@/lib/excat/core/device-tier';
+import { sampleSpeedAt } from '@/lib/excat/core/keyframes';
+import { ticksToSeconds, type Tick } from '@/lib/excat/core/ticks';
+import type { ExcatDocument } from '@/lib/excat/core/types';
+import type { DecodeQualityMode, MediaFramePool } from '@/lib/excat/media/frame-decoder';
+import type { LiveVideoPool } from '@/lib/excat/media/live-video-pool';
+import { planFrame, type FramePlan } from '@/lib/excat/render/frame-planner';
 import type { PreviewQualityMode } from './useExcatTransport';
 
 export function resolveAdaptiveLongSide(
@@ -84,5 +90,69 @@ export class RenderTelemetryReporter {
       this.frames = 0;
       this.sumRenderMs = 0;
     }
+  }
+}
+
+export function buildAdaptiveFramePlan(
+  doc: ExcatDocument,
+  target: Tick,
+  pq: PreviewQualityMode,
+  playing: boolean,
+  resting: boolean,
+  downstep: number
+): { readonly plan: FramePlan; readonly mode: DecodeQualityMode; readonly capLongSide: number } {
+  const rawPlan = planFrame(doc, target);
+  const capLongSide = resolveAdaptiveLongSide(pq, playing, downstep);
+  const scaled = scaleDimensionsToLongSide(rawPlan.width, rawPlan.height, capLongSide);
+  const mode: DecodeQualityMode = pq === 'full' ? 'original' : pq === 'proxy' ? 'proxy' : resting ? 'original' : 'proxy';
+  return { plan: { ...rawPlan, width: scaled.width, height: scaled.height }, mode, capLongSide };
+}
+
+export type SyncAcquireResult =
+  | { readonly status: 'ready'; readonly sources: Map<string, CanvasImageSource> }
+  | { readonly status: 'warming' | 'fallback' };
+
+export function tryAcquireSyncSources(
+  doc: ExcatDocument,
+  plan: FramePlan,
+  mode: DecodeQualityMode,
+  capLongSide: number,
+  shuttleRate: number,
+  pool: MediaFramePool,
+  liveVideos: LiveVideoPool
+): SyncAcquireResult {
+  const seq = doc.sequences[doc.activeSequenceId];
+  const sources = new Map<string, CanvasImageSource>();
+  for (const layer of plan.layers) {
+    if (layer.kind !== 'media' || !layer.mediaId) continue;
+    const clip = seq?.clips[layer.clipId];
+    const tSec = ticksToSeconds(layer.sourceTime);
+    const media = doc.media[layer.mediaId];
+    if (media?.kind === 'video' && !clip?.reversed && shuttleRate > 0) {
+      const blob = pool.getMediaBlob(layer.mediaId, mode === 'proxy');
+      if (!blob) return { status: 'fallback' };
+      const rate = Math.max(0.25, Math.min(4, sampleSpeedAt(clip?.speed ?? { kind: 'constant', rate: 1 }, layer.progress) * shuttleRate));
+      const vid = liveVideos.acquireLiveFrame({ clipId: layer.clipId, mediaId: layer.mediaId, blob, targetSec: tSec, rate });
+      if (vid) { sources.set(layer.clipId, vid as unknown as CanvasImageSource); continue; }
+      const peekVideo = pool.peekFrame(layer.mediaId, tSec, mode, capLongSide > 0 ? capLongSide : undefined);
+      if (peekVideo) { sources.set(layer.clipId, peekVideo); continue; }
+      return { status: liveVideos.hasPendingSlot(layer.clipId, layer.mediaId) ? 'warming' : 'fallback' };
+    }
+    const peeked = pool.peekFrame(layer.mediaId, tSec, mode, capLongSide > 0 ? capLongSide : undefined);
+    if (!peeked) return { status: 'fallback' };
+    sources.set(layer.clipId, peeked);
+  }
+  return { status: 'ready', sources };
+}
+
+export function prewarmActiveVideoLayers(doc: ExcatDocument, target: Tick, pool: MediaFramePool, liveVideos: LiveVideoPool): void {
+  const seq = doc.sequences[doc.activeSequenceId];
+  const plan = planFrame(doc, target);
+  for (const layer of plan.layers) {
+    if (layer.kind !== 'media' || !layer.mediaId) continue;
+    const clip = seq?.clips[layer.clipId];
+    if (doc.media[layer.mediaId]?.kind !== 'video' || clip?.reversed) continue;
+    const blob = pool.getMediaBlob(layer.mediaId, false);
+    if (blob) liveVideos.prewarmAt(layer.clipId, layer.mediaId, blob, ticksToSeconds(layer.sourceTime));
   }
 }
