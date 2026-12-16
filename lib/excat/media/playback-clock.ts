@@ -24,7 +24,7 @@ export class ExcatPlaybackClock {
   private readonly restingDelayMs: number;
   private readonly now: () => number;
   private readonly audioTimeSecProvider?: () => number | null;
-  private readonly frameBudgetMs: number;
+  private frameBudgetMs: number;
   readonly transient: ExcatTransientStore;
   private readonly listeners = new Set<() => void>();
   private playing = false;
@@ -64,6 +64,10 @@ export class ExcatPlaybackClock {
 
   getPlayheadNow(): Tick {
     return this.transient.getPlayhead();
+  }
+
+  setFrameBudgetMs(ms: number): void {
+    this.frameBudgetMs = Math.max(4, Number.isFinite(ms) ? ms : 16.6);
   }
 
   getDroppedFrameCount(): number {
@@ -136,7 +140,7 @@ export class ExcatPlaybackClock {
     this.lastTickMs = tNow;
 
     if (this.playing && dtMs > 0) {
-      if (dtMs > this.frameBudgetMs) this.droppedFrames += 1;
+      if (dtMs > this.frameBudgetMs * 1.5) this.droppedFrames += 1;
       const audioSec = this.audioTimeSecProvider?.() ?? null;
       const rateScaled = Math.round(this.shuttleRate * 100);
       let rawNext: number;

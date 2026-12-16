@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-export type HostRenderPath = 'webgpu-external-0copy' | 'webgpu-tex2d' | 'canvas2d' | 'native-host';
+export type HostRenderPath =
+  | 'webgpu-external-0copy'
+  | 'webgpu-tex2d'
+  | 'webgpu-multipass'
+  | 'webgpu-transition'
+  | 'canvas2d'
+  | 'native-host';
 
 export interface HostHardwareCapabilities {
   readonly transport: 'native-host' | 'browser-ipc';
@@ -15,6 +21,11 @@ export interface HostHardwareStats {
   readonly hwDecodedFrames: number;
   readonly hwDroppedFrames: number;
   readonly activeVideoSlots: number;
+  readonly logicalCores: number;
+  readonly warmWorkers: number;
+  readonly busyWorkers: number;
+  readonly shaderLod: 0 | 1 | 2;
+  readonly targetFps: number;
 }
 
 export interface NativeHostBridge {
@@ -22,11 +33,12 @@ export interface NativeHostBridge {
 }
 
 const DEFAULT_CAPS: HostHardwareCapabilities = {
-  transport: 'browser-ipc',
-  webgpuExternalTexture: false,
-  webcodecsHwDecode: false,
-  webcodecsHwEncode: false,
-  opfsDirectStream: false,
+  transport: 'browser-ipc', webgpuExternalTexture: false, webcodecsHwDecode: false, webcodecsHwEncode: false, opfsDirectStream: false,
+};
+
+const DEFAULT_STATS: HostHardwareStats = {
+  activeRenderPath: 'canvas2d', hwDecodedFrames: 0, hwDroppedFrames: 0, activeVideoSlots: 0,
+  logicalCores: 4, warmWorkers: 0, busyWorkers: 0, shaderLod: 1, targetFps: 60,
 };
 
 function getNativeBridge(): NativeHostBridge | null {
@@ -34,44 +46,30 @@ function getNativeBridge(): NativeHostBridge | null {
   return g.__EXCAT_NATIVE_HOST__ && typeof g.__EXCAT_NATIVE_HOST__.invoke === 'function' ? g.__EXCAT_NATIVE_HOST__ : null;
 }
 
-async function checkHwDecode(): Promise<boolean> {
+async function checkHwCodec(kind: 'decode' | 'encode'): Promise<boolean> {
   try {
-    const VD = (globalThis as unknown as { VideoDecoder?: { isConfigSupported(c: Record<string, unknown>): Promise<{ supported?: boolean }> } }).VideoDecoder;
-    if (!VD?.isConfigSupported) return false;
-    const res = await VD.isConfigSupported({ codec: 'avc1.64001f', hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true });
-    return Boolean(res?.supported);
-  } catch {
-    return false;
-  }
-}
-
-async function checkHwEncode(): Promise<boolean> {
-  try {
+    if (kind === 'decode') {
+      const VD = (globalThis as unknown as { VideoDecoder?: { isConfigSupported(c: Record<string, unknown>): Promise<{ supported?: boolean }> } }).VideoDecoder;
+      if (!VD?.isConfigSupported) return false;
+      return Boolean((await VD.isConfigSupported({ codec: 'avc1.64001f', hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true }))?.supported);
+    }
     const VE = (globalThis as unknown as { VideoEncoder?: { isConfigSupported(c: Record<string, unknown>): Promise<{ supported?: boolean }> } }).VideoEncoder;
     if (!VE?.isConfigSupported) return false;
-    const res = await VE.isConfigSupported({ codec: 'avc1.64001f', width: 1280, height: 720, hardwareAcceleration: 'prefer-hardware' });
-    return Boolean(res?.supported);
-  } catch {
-    return false;
-  }
+    return Boolean((await VE.isConfigSupported({ codec: 'avc1.64001f', width: 1280, height: 720, hardwareAcceleration: 'prefer-hardware' }))?.supported);
+  } catch { return false; }
 }
 
 export class ExcatHostHardwareChannel {
   private caps: HostHardwareCapabilities = DEFAULT_CAPS;
   private probePromise: Promise<HostHardwareCapabilities> | null = null;
-  private stats: HostHardwareStats = { activeRenderPath: 'canvas2d', hwDecodedFrames: 0, hwDroppedFrames: 0, activeVideoSlots: 0 };
+  private stats: HostHardwareStats = DEFAULT_STATS;
 
   private publish(): void {
     (globalThis as unknown as Record<string, unknown>).__EXCAT_HW_CHANNEL__ = { capabilities: this.caps, stats: this.stats };
   }
 
-  getCapabilities(): HostHardwareCapabilities {
-    return this.caps;
-  }
-
-  getStats(): HostHardwareStats {
-    return this.stats;
-  }
+  getCapabilities(): HostHardwareCapabilities { return this.caps; }
+  getStats(): HostHardwareStats { return this.stats; }
 
   async probe(force = false): Promise<HostHardwareCapabilities> {
     if (this.probePromise && !force) return this.probePromise;
@@ -79,14 +77,8 @@ export class ExcatHostHardwareChannel {
       const native = getNativeBridge();
       const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
       const hasOpfs = typeof navigator !== 'undefined' && Boolean(navigator.storage && typeof navigator.storage.getDirectory === 'function');
-      const [hwDec, hwEnc] = await Promise.all([checkHwDecode(), checkHwEncode()]);
-      this.caps = {
-        transport: native ? 'native-host' : 'browser-ipc',
-        webgpuExternalTexture: hasGpu,
-        webcodecsHwDecode: hwDec,
-        webcodecsHwEncode: hwEnc,
-        opfsDirectStream: hasOpfs,
-      };
+      const [hwDec, hwEnc] = await Promise.all([checkHwCodec('decode'), checkHwCodec('encode')]);
+      this.caps = { transport: native ? 'native-host' : 'browser-ipc', webgpuExternalTexture: hasGpu, webcodecsHwDecode: hwDec, webcodecsHwEncode: hwEnc, opfsDirectStream: hasOpfs };
       this.publish();
       return this.caps;
     })();
@@ -112,10 +104,15 @@ export class ExcatHostHardwareChannel {
     this.publish();
   }
 
+  recordCoreStats(patch: { readonly logicalCores?: number; readonly warmWorkers?: number; readonly busyWorkers?: number; readonly shaderLod?: 0 | 1 | 2; readonly targetFps?: number }): void {
+    this.stats = { ...this.stats, ...patch };
+    this.publish();
+  }
+
   resetForTest(): void {
     this.probePromise = null;
     this.caps = DEFAULT_CAPS;
-    this.stats = { activeRenderPath: 'canvas2d', hwDecodedFrames: 0, hwDroppedFrames: 0, activeVideoSlots: 0 };
+    this.stats = DEFAULT_STATS;
     this.publish();
   }
 }

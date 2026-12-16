@@ -165,16 +165,11 @@ export async function reloadProjectMediaBlobs(
     if (!blob) {
       const raw = await storage.readBytes(mediaPath);
       if (!raw) continue;
-      const copy = new Uint8Array(raw.byteLength);
-      copy.set(raw);
-      blob = new Blob([copy]);
+      const copy = new Uint8Array(raw.byteLength); copy.set(raw); blob = new Blob([copy]);
     }
     framePool.registerMedia(asset.id, blob, asset.kind);
     let pcm: Float32Array | null = pcmMap.get(asset.id) ?? null;
-    if (asset.hasAudio && !pcm) {
-      pcm = await decodeAudioPcmMono(blob);
-      if (pcm) pcmMap.set(asset.id, pcm);
-    }
+    if (asset.hasAudio && !pcm) { pcm = await decodeAudioPcmMono(blob); if (pcm) pcmMap.set(asset.id, pcm); }
     if (visualCache) void populateAssetVisualCache({ asset, blob, projectId, storage, pcm, visualCache });
   }
 }

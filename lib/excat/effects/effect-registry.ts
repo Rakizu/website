@@ -50,8 +50,6 @@ export interface EffectDescriptor {
   readonly supportsKeyframe?: boolean;
   readonly behavior?: EffectBehaviorMeta;
   readonly recommendedSfxSubcat?: string;
-  readonly aliasOf?: string;
-  readonly hidden?: boolean;
   readonly params: readonly EffectParamSpec[];
 }
 
@@ -77,31 +75,6 @@ export function getEffectDescriptor(id: string): EffectDescriptor | undefined {
 export function listEffects(category?: EffectCategory): EffectDescriptor[] {
   const all = [...REGISTRY.values()];
   return category ? all.filter((item) => item.category === category) : all;
-}
-
-export function listVisibleEffects(category?: EffectCategory): EffectDescriptor[] {
-  return listEffects(category).filter((item) => !item.hidden && !item.aliasOf);
-}
-
-export function resolveAliasedEffect(fx: ResolvedEffect): ResolvedEffect {
-  let targetId = fx.effectId;
-  for (let hop = 0; hop < 4; hop += 1) {
-    const desc = REGISTRY.get(targetId);
-    if (!desc?.aliasOf || desc.aliasOf === targetId) break;
-    targetId = desc.aliasOf;
-  }
-  if (targetId === fx.effectId) return fx;
-  const targetDesc = REGISTRY.get(targetId);
-  if (!targetDesc) return fx;
-  const srcIntensity = fx.params.intensity;
-  const tgtIntensity = targetDesc.params.find((p) => p.kind === 'range' && p.key === 'intensity');
-  const overrides: Record<string, number> = {};
-  if (typeof srcIntensity === 'number' && Number.isFinite(srcIntensity) && tgtIntensity?.kind === 'range') {
-    overrides.intensity = srcIntensity > 1 && tgtIntensity.max <= 1 ? srcIntensity / 100 : srcIntensity;
-  }
-  const params = resolveEffectParams(targetDesc, {}, overrides);
-  if (fx.params._timeSec !== undefined) params._timeSec = fx.params._timeSec;
-  return { ...fx, effectId: targetId, category: targetDesc.category, params };
 }
 
 export function resolveEffectParams(

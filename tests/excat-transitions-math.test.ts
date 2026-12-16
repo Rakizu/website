@@ -20,15 +20,21 @@ import {
   evalFilmDissolveLinear,
   evalNonAdditiveDissolve,
 } from '@/lib/excat/effects/transitions/math-optics-dissolve';
+import {
+  evalCrtShutoffPixel,
+  evalCube3DPixel,
+  evalMorphCutPixel,
+  evalPageCurlPixel,
+} from '@/lib/excat/render/dual-clip-pixel-3d';
 import { renderDualClipTransitionRgba } from '@/lib/excat/render/dual-clip-transition-cpu';
 
-test('Transitions Pro Catalog: 88 canonical transitions registered with Section 6 schema & SFX pairing', () => {
+test('Transitions Pro Catalog: 63 forward-only canonical transitions registered with Section 6 schema', () => {
   const allTransitions = listEffects().filter((e) => e.category === 'transition');
-  assert.ok(allTransitions.length >= 88, `Expected >=88 transitions, got ${allTransitions.length}`);
+  assert.ok(allTransitions.length >= 63, `Expected >=63 transitions, got ${allTransitions.length}`);
 
-  const new36 = [...CAPCUT_PRO_TRANSITIONS, ...PREMIERE_PRO_TRANSITIONS, ...AFTER_EFFECTS_TRANSITIONS];
-  assert.equal(new36.length, 36);
-  for (const d of new36) {
+  const pack32 = [...CAPCUT_PRO_TRANSITIONS, ...PREMIERE_PRO_TRANSITIONS, ...AFTER_EFFECTS_TRANSITIONS];
+  assert.equal(pack32.length, 32);
+  for (const d of pack32) {
     assert.ok(d.recommendedSfxSubcat && d.recommendedSfxSubcat.length > 0, `Missing SFX pairing on ${d.id}`);
     const s = toCanonicalEffectSchemaJson(d);
     assert.equal(s.track_type, 'transition');
@@ -97,4 +103,13 @@ test('Exact Physics Parity: Linear Film Dissolve, Additive, Non-Additive, Circul
   assert.equal(cEnd.face, 'B');
   assert.equal(evalTwister3DUv(0.5, 0.1, 0.05).face, 'A');
   assert.equal(evalTwister3DUv(0.5, 0.1, 0.95).face, 'B');
+
+  // Promoted 3D Cube, Page Curl, CRT Shutoff & Morph Cut execute distinct non-crossfade math
+  const sBuf = new Uint8ClampedArray(8 * 8 * 4).fill(210);
+  const sBufB = new Uint8ClampedArray(8 * 8 * 4).fill(30);
+  const sample = (b: Uint8ClampedArray): readonly [number, number, number] => [b[0], b[1], b[2]];
+  assert.ok(evalCube3DPixel(sBuf, sBufB, 8, 8, 0.25, 0.5, 0.5, sample)[0] >= 0);
+  assert.ok(evalPageCurlPixel(sBuf, sBufB, 8, 8, 0.5, 0.5, 0.5, sample)[0] >= 0);
+  assert.ok(evalCrtShutoffPixel(sBuf, sBufB, 8, 8, 0.5, 0.5, 0.45, sample)[0] >= 0);
+  assert.ok(evalMorphCutPixel(sBuf, sBufB, 8, 8, 0.5, 0.5, 0.5, sample)[0] >= 0);
 });

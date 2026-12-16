@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { ExcatMaskStore } from '../ai/mask-store';
+import { getCoreExecutionProfile } from '../core/device-tier';
 import { runVideoCutoutScan } from '../ai/video-cutout-worker';
 import type { ClipItem, ExcatDocument, MediaAsset } from '../core/types';
 import type { ExportVideoSpec } from '../export/export-capabilities';
@@ -10,39 +11,14 @@ import { ensureVideoProxy } from '../host/proxy-cache';
 import type { ExcatStorageAdapter } from '../host/storage';
 import type { MediaFramePool } from '../media/frame-decoder';
 import type { ExcatWorkerRequest, ExcatWorkerResponse } from './excat-worker-protocol';
+import { excatWorkerPool } from './worker-pool';
 
-function executeWorkerTask<TRes extends ExcatWorkerResponse>(
+function executePooledTask<TRes extends ExcatWorkerResponse>(
   req: ExcatWorkerRequest,
   opts?: { readonly signal?: AbortSignal; readonly onProgress?: (res: Extract<ExcatWorkerResponse, { type: 'progress' }>) => void }
 ): Promise<TRes> {
-  return new Promise<TRes>((resolve, reject) => {
-    const worker = new Worker(new URL('./excat-media.worker.ts', import.meta.url), { type: 'module' });
-    const onAbort = () => worker.postMessage({ type: 'abort' } satisfies ExcatWorkerRequest);
-    opts?.signal?.addEventListener('abort', onAbort, { once: true });
-
-    const cleanup = () => {
-      opts?.signal?.removeEventListener('abort', onAbort);
-      worker.terminate();
-    };
-
-    worker.onmessage = (ev: MessageEvent<ExcatWorkerResponse>) => {
-      const msg = ev.data;
-      if (msg.type === 'progress') {
-        opts?.onProgress?.(msg);
-      } else if (msg.type === 'error') {
-        cleanup();
-        reject(new Error(msg.message));
-      } else {
-        cleanup();
-        resolve(msg as TRes);
-      }
-    };
-    worker.onerror = (err) => {
-      cleanup();
-      reject(new Error(err.message || 'Dedicated worker crashed'));
-    };
-    worker.postMessage(req);
-  });
+  excatWorkerPool.syncProfile(getCoreExecutionProfile());
+  return excatWorkerPool.enqueue<TRes>(req, opts);
 }
 
 export async function runExportInWorker(params: {
@@ -58,7 +34,7 @@ export async function runExportInWorker(params: {
   readonly onProgress?: (ev: ExportProgressEvent) => void;
 }) {
   if (typeof Worker !== 'undefined') {
-    const res = await executeWorkerTask<Extract<ExcatWorkerResponse, { type: 'export-done' }>>(
+    const res = await executePooledTask<Extract<ExcatWorkerResponse, { type: 'export-done' }>>(
       {
         type: 'export-video',
         doc: params.doc,
@@ -69,10 +45,7 @@ export async function runExportInWorker(params: {
         fileHandle: params.fileHandle,
         useOpfsStream: params.useOpfsStream,
       },
-      {
-        signal: params.signal,
-        onProgress: (p) => { if (p.exportEvent) params.onProgress?.(p.exportEvent); },
-      }
+      { signal: params.signal, onProgress: (p) => { if (p.exportEvent) params.onProgress?.(p.exportEvent); } }
     );
     return { blob: res.blob, mimeType: res.mimeType, width: res.width, height: res.height, totalFrames: res.totalFrames, sinkMode: res.sinkMode, encoderMode: res.encoderMode };
   }
@@ -88,7 +61,7 @@ export async function runProxyInWorker(params: {
   readonly onProgress?: (percent: number) => void;
 }): Promise<{ readonly cachePath: string; readonly cached: boolean }> {
   if (typeof Worker !== 'undefined') {
-    const res = await executeWorkerTask<Extract<ExcatWorkerResponse, { type: 'proxy-done' }>>(
+    const res = await executePooledTask<Extract<ExcatWorkerResponse, { type: 'proxy-done' }>>(
       { type: 'proxy-transcode', projectId: params.projectId, sourceBlob: params.sourceBlob, fingerprint: params.fingerprint },
       { signal: params.signal, onProgress: (p) => params.onProgress?.(p.percent) }
     );
@@ -107,7 +80,7 @@ export async function runCutoutInWorker(params: {
 }): Promise<number> {
   const sourceItem = params.framePool.exportMediaSnapshot().find((m) => m.id === params.asset.id);
   if (typeof Worker !== 'undefined' && sourceItem) {
-    const res = await executeWorkerTask<Extract<ExcatWorkerResponse, { type: 'cutout-done' }>>(
+    const res = await executePooledTask<Extract<ExcatWorkerResponse, { type: 'cutout-done' }>>(
       { type: 'cutout-scan', projectId: params.projectId, asset: params.asset, clip: params.clip, sourceBlob: sourceItem.blob },
       { onProgress: (p) => params.onProgress?.(p.percent) }
     );

@@ -23,7 +23,7 @@ import {
   TRANSITION_SUBCATEGORIES,
   VFX_SUBCATEGORIES,
 } from '@/lib/excat/effects/effect-subcategories';
-import { listEffects, listVisibleEffects } from '@/lib/excat/effects/index';
+import { listEffects } from '@/lib/excat/effects/index';
 import { evaluateClipMotion } from '@/lib/excat/effects/transitions-animations';
 import { evalBrownConradyFisheye, evalGaussianFlashEnvelope, evalLumaMatteAlpha, evalSeamlessZoomScale, evalShutterRollV } from '@/lib/excat/effects/transitions/transitions-physics';
 import { computeRotationAwareAutoZoom } from '@/lib/excat/effects/vfx/motion-math';
@@ -58,8 +58,10 @@ const ROOT = process.cwd();
 
 test('Canonical Section 6 JSON Schema, 232 Effects, Cloudinary Canonical Manifest & Zero-Synthesis Policy', () => {
   const allFx = listEffects();
-  assert.ok(allFx.length >= 230, `Expected >=230 effects, got ${allFx.length}`);
+  assert.ok(allFx.length >= 210, `Expected >=210 forward-only canonical effects, got ${allFx.length}`);
   for (const desc of allFx) {
+    assert.equal('aliasOf' in desc, false, `Unexpected aliasOf on ${desc.id}`);
+    assert.equal('hidden' in desc, false, `Unexpected hidden on ${desc.id}`);
     const schema = toCanonicalEffectSchemaJson(desc);
     assert.equal(schema.effect_id, desc.id);
     assert.equal('tier' in schema, false, `Unexpected tier field on ${desc.id}`);
@@ -139,7 +141,7 @@ test('Ripple Overlap Transition Clamping, Audio Crossfade Sync & targetClipId Sc
   const addLockFx = dispatcher.dispatch({ op: 'clipAdd', laneId: eId, kind: 'effect', mediaId: null, start: asTick(0), length: asLen(secondsToTicks(3)) });
   assert.ok(addLockFx.ok);
   const lockClipId = addLockFx.changes.clipsAdded[0];
-  assert.equal(dispatcher.dispatch({ op: 'effectAdd', clipId: lockClipId, effectId: 'vfx:comic', params: {} }).ok, true);
+  assert.equal(dispatcher.dispatch({ op: 'effectAdd', clipId: lockClipId, effectId: 'fx:halftone', params: {} }).ok, true);
   assert.equal(dispatcher.dispatch({ op: 'clipSetMeta', clipId: lockClipId, targetClipId: clipAId }).ok, true);
 
   const rip = dispatcher.dispatch({
@@ -147,7 +149,7 @@ test('Ripple Overlap Transition Clamping, Audio Crossfade Sync & targetClipId Sc
     effectLaneId: trLaneId,
     clipAId,
     clipBId,
-    effectId: 'transition:hyperzoom',
+    effectId: 'transition:zoom-in',
     requestedDur: asLen(secondsToTicks(5)),
   });
   assert.equal(rip.ok, true);
@@ -489,7 +491,7 @@ test('Zero Free/Pro Badges, Clean Canonical Display Names, Zero Category Collisi
   const seenNames = new Set<string>();
   const validVfxSubs = new Set<string>(VFX_SUBCATEGORIES);
   const validTransSubs = new Set<string>(TRANSITION_SUBCATEGORIES);
-  for (const desc of listVisibleEffects()) {
+  for (const desc of listEffects()) {
     const key = `${desc.category}::${desc.name.toLowerCase()}`;
     assert.equal(seenNames.has(key), false, `Duplicate visible display name in ${key} (${desc.id})`);
     seenNames.add(key);

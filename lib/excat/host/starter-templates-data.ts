@@ -37,14 +37,14 @@ export const STARTER_RECIPE_LIST: readonly StarterTemplateRecipe[] = [
     id: 'tpl_velocity', category: 'reels', nameId: 'Velocity Jedag-Jedug', nameEn: 'Velocity Beat Ramp',
     descId: '4 klip + Kurva Velocity + RGB Flash', descEn: '4 slots + Velocity speed ramp + RGB Flash',
     width: 1080, height: 1920, slots: 4, clipSec: 2, filterId: 'filter:cyber-neon',
-    stylizeId: 'fx:rgb-flash', transitionId: 'transition:flash-glare', speedPresetId: 'velocity',
+    stylizeId: 'fx:rgb-flash', transitionId: 'transition:dip-white', speedPresetId: 'velocity',
     titleText: 'BEAT DROP', titlePatch: { color: '#00D4DA', strokeWidth: 5, size: 0.072 },
   },
   {
     id: 'tpl_dolly_cam', category: 'cinema', nameId: 'Dolly Camera 3D Zoom', nameEn: 'Dolly Camera Push-In',
     descId: '3 klip + Dolly Push-In halus + Teal Orange', descEn: '3 clips + smooth Dolly Push-In + Teal Orange',
     width: 1920, height: 1080, slots: 3, clipSec: 3.5, filterId: 'filter:teal-orange',
-    stylizeId: 'fx:hdr-clarity', transitionId: 'transition:blur-dissolve', animationId: 'anim:dolly-zoom-in',
+    stylizeId: 'fx:hdr-clarity', transitionId: 'transition:mix-blur', animationId: 'anim:dolly-zoom-in',
     speedPresetId: 'dolly-ease', titleText: 'MOMEN SINEMATIK', titlePatch: { font: 'Playfair Display', size: 0.082 },
   },
   {
@@ -73,7 +73,7 @@ export const STARTER_RECIPE_LIST: readonly StarterTemplateRecipe[] = [
     id: 'tpl_travel_vlog', category: 'cinema', nameId: 'Cinematic Travel Vlog', nameEn: 'Cinematic Travel Vlog',
     descId: '4 klip + Golden Hour + Lens Flare + Burn', descEn: '4 clips + Golden Hour + Flare + Film Burn',
     width: 1920, height: 1080, slots: 4, clipSec: 2.8, filterId: 'filter:golden-hour',
-    stylizeId: 'fx:lens-flare', transitionId: 'transition:burn', animationId: 'anim:dolly-zoom-in',
+    stylizeId: 'fx:lens-flare', transitionId: 'transition:film-dissolve', animationId: 'anim:dolly-zoom-in',
     titleText: 'EXPLORE BEYOND', titlePatch: { font: 'Playfair Display', size: 0.075 },
   },
   {
@@ -86,7 +86,7 @@ export const STARTER_RECIPE_LIST: readonly StarterTemplateRecipe[] = [
     id: 'tpl_promo_produk', category: 'promo', nameId: 'Promo Produk & Poster', nameEn: 'Product Promo 1:1',
     descId: '4 klip 1:1 + HDR Vivid + Page Slide', descEn: '4 square slots + HDR Vivid + Page Slide',
     width: 1080, height: 1080, slots: 4, clipSec: 2, filterId: 'filter:hdr-vivid',
-    transitionId: 'transition:page-slide', animationId: 'anim:bounce-pop',
+    transitionId: 'transition:slide-left', animationId: 'anim:bounce-pop',
     titleText: 'PENAWARAN SPESIAL', titlePatch: { color: '#FFFFFF', bgEnabled: true, bgColor: '#009BA0', size: 0.062 },
   },
   {
@@ -114,14 +114,14 @@ export const STARTER_RECIPE_LIST: readonly StarterTemplateRecipe[] = [
     id: 'tpl_event_wisuda', category: 'news', nameId: 'Highlight Acara & Wisuda', nameEn: 'Event & Graduation Reel',
     descId: '4 klip + Warm Film + Corona Glow + White Flash', descEn: '4 clips + Warm Film + Corona Glow + White Flash',
     width: 1920, height: 1080, slots: 4, clipSec: 2.5, filterId: 'filter:warm-film',
-    stylizeId: 'fx:corona-glow', transitionId: 'transition:flash-white', animationId: 'anim:fade-in',
+    stylizeId: 'fx:corona-glow', transitionId: 'transition:dip-white', animationId: 'anim:fade-in',
     titleText: 'KELULUSAN & APRESIASI', titlePatch: { font: 'Playfair Display', color: '#FEF08A', size: 0.072 },
   },
   {
     id: 'tpl_lyric_quote', category: 'retro', nameId: 'Lyric & Quote Estetik', nameEn: 'Aesthetic Lyric Quote',
     descId: '2 klip + Pastel Dream + Tilt-Shift + Typewriter', descEn: '2 clips + Pastel Dream + Tilt-Shift + Typewriter',
     width: 1080, height: 1920, slots: 2, clipSec: 4, filterId: 'filter:pastel-dream',
-    stylizeId: 'fx:tilt-shift', transitionId: 'transition:blur-dissolve', animationId: 'anim:typewriter',
+    stylizeId: 'fx:tilt-shift', transitionId: 'transition:mix-blur', animationId: 'anim:typewriter',
     captionText: 'Setiap momen kecil punya cerita besar.',
   },
 ];

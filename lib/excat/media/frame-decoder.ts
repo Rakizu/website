@@ -16,14 +16,13 @@ interface RegisteredMedia {
   fingerprint?: string;
 }
 
-interface DecoderReader {
-  readonly input: Input;
-  readonly sink: CanvasSink;
-}
+interface DecoderInputEntry { readonly input: Input; readonly track: NonNullable<Awaited<ReturnType<Input['getPrimaryVideoTrack']>>>; }
+interface DecoderReader { readonly sink: CanvasSink; }
 
 export class MediaFramePool {
   private readonly media = new Map<string, RegisteredMedia>();
   private readonly imageBitmaps = new Map<string, ImageBitmap>();
+  private readonly inputs = new Map<string, Promise<DecoderInputEntry | null>>();
   private readonly readers = new Map<string, Promise<DecoderReader | null>>();
   private readonly frameCache = new ByteLruCache<CanvasImageSource>();
   private readonly seqCursors = new SequentialCanvasCursor();
@@ -43,15 +42,16 @@ export class MediaFramePool {
     const ratio = Math.max(0, Math.min(1, Number.isFinite(keepRatio) ? keepRatio : 0.5));
     const budget = getTierBudget();
     this.frameCache.trimTo(Math.floor(budget.frameCacheBytes * ratio));
-    const targetReaders = ratio <= 0 ? 0 : Math.max(1, Math.floor(budget.maxDecoderReaders * ratio));
-    while (this.readers.size > targetReaders) {
-      const oldest = this.readers.keys().next().value;
+    const targetInputs = ratio <= 0 ? 0 : Math.max(1, Math.floor(budget.maxDecoderReaders * ratio));
+    while (this.inputs.size > targetInputs) {
+      const oldest = this.inputs.keys().next().value;
       if (!oldest) break;
-      const p = this.readers.get(oldest);
-      this.readers.delete(oldest);
-      this.seqCursors.resetKey(oldest);
+      const p = this.inputs.get(oldest);
+      this.inputs.delete(oldest);
       void p?.then((r) => r?.input.dispose()).catch(() => undefined);
     }
+    this.readers.clear();
+    this.seqCursors.disposeAll();
   }
   getCacheStats() {
     const b = getTierBudget();
@@ -82,33 +82,40 @@ export class MediaFramePool {
     return { entry, useProxy, cap, readerKey: `${mediaId}:${useProxy ? 'proxy' : 'original'}:${cap || 'full'}` };
   }
 
+  private getInput(mediaId: string, useProxy: boolean, blob: Blob): Promise<DecoderInputEntry | null> {
+    const ik = `${mediaId}:${useProxy ? 'p' : 'o'}`;
+    const hit = this.inputs.get(ik);
+    if (hit) { this.inputs.delete(ik); this.inputs.set(ik, hit); return hit; }
+    const maxReaders = Math.max(1, getTierBudget().maxDecoderReaders);
+    while (this.inputs.size >= maxReaders) {
+      const oldest = this.inputs.keys().next().value;
+      if (!oldest) break;
+      const p = this.inputs.get(oldest);
+      this.inputs.delete(oldest);
+      void p?.then((r) => r?.input.dispose()).catch(() => undefined);
+    }
+    const promise = (async () => {
+      const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
+      try {
+        const track = await input.getPrimaryVideoTrack();
+        if (!track) { input.dispose(); return null; }
+        return { input, track };
+      } catch (err) { input.dispose(); throw err; }
+    })();
+    this.inputs.set(ik, promise);
+    return promise;
+  }
+
   private getReader(mediaId: string, mode: DecodeQualityMode, maxLongSide?: number): Promise<DecoderReader | null> {
     const { entry, useProxy, cap, readerKey } = this.resolveKeyParams(mediaId, mode, maxLongSide);
     if (!entry || entry.kind !== 'video') return Promise.resolve(null);
     const res = this.readers.get(readerKey);
     if (res) { this.readers.delete(readerKey); this.readers.set(readerKey, res); return res; }
-    const maxReaders = Math.max(1, getTierBudget().maxDecoderReaders);
-    while (this.readers.size >= maxReaders) {
-      const oldest = this.readers.keys().next().value;
-      if (!oldest) break;
-      const p = this.readers.get(oldest);
-      this.readers.delete(oldest);
-      this.seqCursors.resetKey(oldest);
-      void p?.then((r) => r?.input.dispose()).catch(() => undefined);
-    }
     const blob = useProxy && entry.proxy ? entry.proxy : entry.original;
-    const promise = (async () => {
-      const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
-      try {
-        const videoTrack = await input.getPrimaryVideoTrack();
-        if (!videoTrack) { input.dispose(); return null; }
-        const sinkOpts = buildPreviewSinkOpts(videoTrack.displayWidth || 0, videoTrack.displayHeight || 0, cap, mode === 'proxy');
-        return { input, sink: new CanvasSink(videoTrack, sinkOpts) };
-      } catch (err) {
-        input.dispose();
-        throw err;
-      }
-    })();
+    const promise = this.getInput(mediaId, useProxy, blob).then((ent) => {
+      if (!ent) return null;
+      return { sink: new CanvasSink(ent.track, buildPreviewSinkOpts(ent.track.displayWidth || 0, ent.track.displayHeight || 0, cap, mode === 'proxy')) };
+    });
     this.readers.set(readerKey, promise);
     return promise;
   }
@@ -164,7 +171,8 @@ export class MediaFramePool {
     for (const bmp of this.imageBitmaps.values()) bmp.close();
     this.imageBitmaps.clear();
     this.frameCache.clear();
-    for (const rPromise of this.readers.values()) { const r = await rPromise.catch(() => null); r?.input.dispose(); }
+    for (const rPromise of this.inputs.values()) { const r = await rPromise.catch(() => null); r?.input.dispose(); }
+    this.inputs.clear();
     this.readers.clear();
     this.reverseManifests.clear();
   }

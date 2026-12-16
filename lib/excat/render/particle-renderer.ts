@@ -6,6 +6,7 @@ export interface ParticleRenderConfig {
   readonly speed: number;
   readonly particleSize: number;
   readonly windAngleDeg: number;
+  readonly densityScale?: number;
 }
 
 function hashUnit(seed: number): number {
@@ -25,7 +26,8 @@ export function renderNatureParticlesCanvas2D(
   const speedScale = Math.max(0.1, (cfg.speed / 50) * 1.0);
   const sizeBase = Math.max(1, (cfg.particleSize / 35) * (Math.min(w, h) * 0.008));
   const windRad = (Math.max(-45, Math.min(45, cfg.windAngleDeg)) * Math.PI) / 180;
-  const count = Math.round((density / 100) * 110);
+  const scaleMul = Math.max(0.25, Math.min(2.0, cfg.densityScale ?? 1));
+  const count = Math.round((density / 100) * 110 * scaleMul);
   if (count <= 0 && cfg.effectId !== 'vfx:fog' && cfg.effectId !== 'vfx:lightning') return;
 
   ctx.save();

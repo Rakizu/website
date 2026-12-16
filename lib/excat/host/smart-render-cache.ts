@@ -8,7 +8,7 @@ import type { ExcatStorageAdapter } from './storage';
 
 export type SmartSegmentStatus = 'uncached' | 'rendering' | 'cached';
 
-const HEAVY_PREFIXES = ['body:', 'vfx:ai-dof', 'vfx:aura-glow', 'vfx:turbulent-displace', 'vfx:halo-blur'] as const;
+const HEAVY_PREFIXES = ['body:', 'fx:tilt-shift', 'vfx:aura-glow', 'vfx:turbulent-displace', 'vfx:halo-blur'] as const;
 
 export function isHeavyRenderClip(clip: ClipItem): boolean {
   return clip.effects.some((fx) => fx.enabled && HEAVY_PREFIXES.some((p) => fx.effectId.startsWith(p)));

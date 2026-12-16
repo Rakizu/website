@@ -7,7 +7,7 @@ import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { asLen, secondsToTicks, type Tick } from '@/lib/excat/core/ticks';
 import { findNonOverlappingStart } from '@/lib/excat/core/commands-clip';
 import type { ExcatDocument, LaneKind, MediaAsset, TitleSpec } from '@/lib/excat/core/types';
-import { listVisibleEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
+import { listEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
 import type { ExcatCanonicalAsset } from '@/lib/excat/host/asset-naming-contract';
 import type { ExcatDockTabId, ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import { ExcatAudioTab } from './dock/ExcatAudioTab';
@@ -83,13 +83,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     }
   };
 
-  const addTextOrShape = (
-    kind: 'title' | 'caption' | 'shape',
-    label: string,
-    shapeId?: string,
-    titlePatch?: Partial<TitleSpec>,
-    animationId?: string
-  ) => {
+  const addTextOrShape = (kind: 'title' | 'caption' | 'shape', label: string, shapeId?: string, titlePatch?: Partial<TitleSpec>, animationId?: string) => {
     const laneId = ensureLane(kind === 'caption' ? 'caption' : kind === 'shape' ? 'sticker' : 'title');
     if (!laneId) return;
     const baseTitle: TitleSpec = { text: label, font: 'Inter', size: 0.055, color: '#FFFFFF', align: 'center', wordStyles: [], ...titlePatch };
@@ -110,7 +104,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
   };
 
   const mediaAssets = Object.values(p.doc.media).filter((m) => mediaFilter === 'all' || m.kind === mediaFilter);
-  const effectsList = listVisibleEffects().filter((d) => {
+  const effectsList = listEffects().filter((d) => {
     if (tab === 'transitions') return d.category === 'transition' || d.category === 'animation';
     if (tab === 'filters') return d.id === 'color:cinematic' || d.id === 'color:mono' || d.id === 'lut:cube17' || d.id.startsWith('filter:');
     if (tab === 'adjust') return d.category === 'color' && !d.id.startsWith('filter:');

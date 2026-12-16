@@ -9,6 +9,7 @@ import type { ExcatStorageAdapter } from '../host/storage';
 import type { MediaFramePool } from '../media/frame-decoder';
 import { ExcatCompositorBridge } from '../render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '../render/frame-planner';
+import { collectAllPlanMediaLayers } from '../render/plan-media-collector';
 import { estimateVideoBitrateBps, type ExportVideoSpec } from './export-capabilities';
 import { createExportCanvas, createOutputFormat, feedStreamingExportAudio, setupOfflineExportAudio } from './export-surface';
 import { createExportTarget, probeBestEncoderMode, type ExportEncoderMode, type ExportSinkMode, type FileSystemFileHandleLike } from './stream-target';
@@ -87,8 +88,8 @@ export async function exportTimelineVideo(params: {
     const at = frameToTicks(fIdx, spec.fps);
     const plan = { ...planFrame(doc, at, { sequenceId }), width: spec.width, height: spec.height };
     const frameMap = new Map<string, CanvasImageSource>();
-    for (const layer of plan.layers) {
-      if (layer.kind === 'media' && layer.mediaId) {
+    for (const layer of collectAllPlanMediaLayers(plan)) {
+      if (layer.mediaId) {
         const clip = doc.sequences[sequenceId ?? doc.activeSequenceId]?.clips[layer.clipId];
         const tSec = ticksToSeconds(layer.sourceTime);
         const img = await framePool.getFrame(layer.mediaId, tSec, 'original', { reversed: Boolean(clip?.reversed) });

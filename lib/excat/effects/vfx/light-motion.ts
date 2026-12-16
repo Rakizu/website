@@ -24,5 +24,4 @@ export const VFX_LIGHT_MOTION: readonly EffectDescriptor[] = [
   { id: 'vfx:turbulent-displace', name: 'Turbulent Displace', category: 'stylize', trackType: 'video_effect', supportsKeyframe: true, behavior: { mode: 'warp', autoCropCompensation: true }, description: 'Organic heat-wave and water distortion', params: SHAKE_PARAMS },
   { id: 'vfx:liquid-warp', name: 'Liquid Warp', category: 'stylize', trackType: 'video_effect', supportsKeyframe: true, behavior: { mode: 'warp', autoCropCompensation: true }, description: 'Smooth viscous ripple displacement', params: SHAKE_PARAMS },
   { id: 'vfx:glass-ripple', name: 'Glass Ripple', category: 'stylize', trackType: 'video_effect', supportsKeyframe: true, behavior: { mode: 'refraction' }, description: 'Fluted crystal refraction bars', params: LIGHT_PARAMS },
-  { id: 'vfx:party-strobe', name: 'Party Strobe', category: 'stylize', trackType: 'video_effect', supportsKeyframe: true, aliasOf: 'fx:strobe', behavior: { mode: 'pulse_flash' }, description: 'Club strobe light bursts', params: LIGHT_PARAMS },
 ];

@@ -12,7 +12,6 @@ import {
   listEffects,
   resolveEffectParams,
 } from '@/lib/excat/effects/index';
-import * as EffectsMod from '@/lib/excat/effects/index';
 import { renderDualClipTransitionRgba } from '@/lib/excat/render/dual-clip-transition-cpu';
 
 const W = 48;
@@ -79,8 +78,7 @@ function transitionSig(id: string, bufA: Uint8ClampedArray, bufB: Uint8ClampedAr
 }
 
 function getVisibleList(cat: Parameters<typeof listEffects>[0]) {
-  const fn = (EffectsMod as { listVisibleEffects?: typeof listEffects }).listVisibleEffects ?? listEffects;
-  return fn(cat);
+  return listEffects(cat);
 }
 
 test('Truth Matrix: visible effects produce real distinct pixels & emit baseline/post report', () => {

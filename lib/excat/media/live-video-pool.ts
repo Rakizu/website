@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-import { getTierBudget } from '../core/device-tier';
+import { getCoreExecutionProfile } from '../core/device-tier';
 import { excatHardwareChannel } from '../host/hardware-channel';
+import { computePllPlaybackSync } from './video-pll-sync';
 
 export interface LiveVideoLike {
   muted: boolean;
@@ -74,13 +75,10 @@ export class LiveVideoPool {
       this.slots.set(clipId, existing);
       return existing;
     }
-    if (existing) {
-      this.releaseSlot(existing);
-      this.slots.delete(clipId);
-    }
+    if (existing) { this.releaseSlot(existing); this.slots.delete(clipId); }
     if (!this.createVideo) return null;
 
-    const maxSlots = Math.max(1, getTierBudget().maxDecoderReaders);
+    const maxSlots = Math.max(1, getCoreExecutionProfile().maxLiveVideoSlots);
     while (this.slots.size >= maxSlots) {
       const oldestKey = this.slots.keys().next().value;
       if (!oldestKey) break;
@@ -111,13 +109,13 @@ export class LiveVideoPool {
     const el = slot.el;
     const targetSec = Math.max(0, params.targetSec);
     const now = params.nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    if (Math.abs(el.playbackRate - rate) > 0.02) el.playbackRate = rate;
-
     if (el.paused) { slot.lastPlayAttemptMs = now; void el.play().catch(() => undefined); }
+
     const warmingUp = slot.lastPlayAttemptMs > 0 && now - slot.lastPlayAttemptMs < 220;
-    const deadband = warmingUp ? Math.max(0.8, 0.5 * rate) : Math.max(0.14, 0.12 * rate);
-    const drift = Math.abs(el.currentTime - targetSec);
-    if (slot.needsInitialSeek || drift > deadband) {
+    const pll = computePllPlaybackSync(el.currentTime, targetSec, rate, warmingUp);
+    if (Math.abs(el.playbackRate - pll.nextRate) > 0.015) el.playbackRate = pll.nextRate;
+
+    if (slot.needsInitialSeek || pll.shouldHardSeek) {
       if (!el.seeking || now - slot.lastSeekMs >= 450) {
         if (Math.abs(el.currentTime - targetSec) > 0.015) el.currentTime = targetSec;
         slot.lastSeekMs = now;

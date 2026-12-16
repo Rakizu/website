@@ -49,11 +49,11 @@ test('Hardware WebGPU: All 36 preset filters, LUT17, Chroma Key, Masks & GPU FX 
     assert.equal(mapped.uniforms.length, 24);
     assert.ok(mapped.lutAtlas && mapped.lutAtlas.byteLength === 289 * 17 * 4);
     assert.equal(mapped.uniforms[20], 3);
-    assert.equal(mapped.uniforms[23], 2);
+    assert.ok(mapped.extraPasses.some((p) => p.shader === 'stylize'), 'chroma key and circle mask must emit GPU stylize passes');
   }
 });
 
-test('Hardware Fallback: Neighbor kernel FX & custom crop route cleanly to Canvas2D fallback alongside hybrid compositor', async () => {
+test('Hardware Multi-Pass WebGPU: Neighbor kernel FX (halation) runs natively via optics extraPasses on WebGPU', async () => {
   const rate = FPS_PRESETS[4];
   const d = new ExcatDispatcher(createEmptyDocument({ width: 1280, height: 720, rate, background: '#000000' }));
   const seq = d.getSnapshot().sequences[d.getSnapshot().activeSequenceId];
@@ -65,7 +65,8 @@ test('Hardware Fallback: Neighbor kernel FX & custom crop route cleanly to Canva
 
   const plan = planFrame(d.getSnapshot(), asTick(secondsToTicks(0.5)));
   const mapped = buildGpuLayerUniforms(plan.layers[0], plan.width);
-  assert.equal(mapped.supported, false);
+  assert.equal(mapped.supported, true);
+  assert.ok(mapped.extraPasses.some((p) => p.shader === 'optics'));
 
   const bridge = new ExcatCompositorBridge();
   await bridge.ensureInitialized();

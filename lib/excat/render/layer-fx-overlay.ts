@@ -15,6 +15,7 @@ export interface RenderLayerExtras {
   readonly temporalStore?: TemporalEffectStateStore;
   readonly frameIndex?: number;
   readonly spectrumCache?: AudioSpectrumCache;
+  readonly targetLongSide?: number;
 }
 
 const defaultTemporalStore = new TemporalEffectStateStore();

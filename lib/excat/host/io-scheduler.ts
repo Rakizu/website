@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { getTierBudget } from '../core/device-tier';
+import { getCoreExecutionProfile } from '../core/device-tier';
 
 interface Waiter {
   readonly resolve: () => void;
@@ -27,7 +27,7 @@ export class ExcatIoScheduler {
   }
 
   private flushWaiters(): void {
-    const cap = Math.max(1, getTierBudget().backgroundJobs);
+    const cap = Math.max(1, getCoreExecutionProfile().warmWorkerCount);
     while (!this.paused && this.active < cap && this.waiters.length > 0) {
       const next = this.waiters.shift();
       next?.resolve();
@@ -36,7 +36,7 @@ export class ExcatIoScheduler {
 
   async whenIdle(signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) return;
-    const cap = Math.max(1, getTierBudget().backgroundJobs);
+    const cap = Math.max(1, getCoreExecutionProfile().warmWorkerCount);
     if (!this.paused && this.active < cap) return;
     await new Promise<void>((resolve) => {
       let done = false;

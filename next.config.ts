@@ -29,16 +29,16 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
-      ...(process.env.NODE_ENV === 'production'
-        ? [
-            {
-              source: '/(_next/static/.*)',
-              headers: [
-                { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
-              ],
-            },
-          ]
-        : []),
+      {
+        source: '/_next/static/:path*',
+        headers: [
+          { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+          ...(process.env.NODE_ENV === 'production'
+            ? [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
+            : []),
+        ],
+      },
       {
         source: '/admin/studio-video/:path*',
         headers: [

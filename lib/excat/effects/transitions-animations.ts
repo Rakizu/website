@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { evalCameraWiggle1D } from '../core/noise-and-curves';
+import { evalSpringDamped } from './animations/easing-physics';
 import { evalExtendedAnimation } from './catalog-animations-ext';
 import { evalExtendedTransition } from './catalog-transitions-ext';
 import type { EffectDescriptor, ResolvedEffect } from './effect-registry';
@@ -122,8 +123,9 @@ export function evaluateClipMotion(
       dy += (1 - smooth(inU)) * 0.25 * intensity;
       opacityMul *= smooth(inU);
     } else if (fx.effectId === 'anim:pop-in') {
-      scaleMul *= 0.65 + 0.35 * smooth(inU);
-      opacityMul *= Math.min(1, inU * 2);
+      const s = evalSpringDamped(inU, 0.38, 14);
+      scaleMul *= Math.max(0.05, 0.65 + 0.35 * s);
+      opacityMul *= Math.min(1, inU * 2.5);
     } else if (fx.effectId === 'anim:zoom-pulse') {
       scaleMul *= 1 + Math.sin(tInClipSec * 4) * 0.06 * intensity;
     } else if (fx.effectId === 'anim:float-loop') {
@@ -138,7 +140,7 @@ export function evaluateClipMotion(
       rotationDelta += rotDeg;
       scaleMul *= Math.max(Number(fx.params.auto_zoom ?? 1.02), computeRotationAwareAutoZoom(ampPct, (rotDeg * Math.PI) / 180, 16, 9));
     } else {
-      const ext = evalExtendedTransition(fx, tProgress) ?? evalExtendedAnimation(fx, tInClipSec, inU, intensity);
+      const ext: Partial<MotionModifier> | null = evalExtendedTransition(fx, tProgress) ?? evalExtendedAnimation(fx, tInClipSec, inU, outU, intensity);
       if (ext) {
         if (ext.opacityMul !== undefined) opacityMul *= ext.opacityMul;
         if (ext.dx !== undefined) dx += ext.dx;

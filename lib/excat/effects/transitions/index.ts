@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 
 import { AFTER_EFFECTS_TRANSITIONS } from './after-effects';
-import { TRANSITIONS_BASIC_CAMERA } from './basic-camera';
 import { CAPCUT_PRO_TRANSITIONS } from './capcut-pro';
 import { TRANSITIONS_GLITCH_3D_MASK } from './glitch-3d-mask';
 import { TRANSITIONS_LIGHT_OVERLAY } from './light-overlay';
@@ -10,7 +9,6 @@ import { PREMIERE_PRO_TRANSITIONS } from './premiere-pro';
 export { CAPCUT_PRO_TRANSITIONS, PREMIERE_PRO_TRANSITIONS, AFTER_EFFECTS_TRANSITIONS };
 
 export const ALL_TRANSITION_SPEC_DESCRIPTORS = [
-  ...TRANSITIONS_BASIC_CAMERA,
   ...TRANSITIONS_LIGHT_OVERLAY,
   ...TRANSITIONS_GLITCH_3D_MASK,
   ...CAPCUT_PRO_TRANSITIONS,

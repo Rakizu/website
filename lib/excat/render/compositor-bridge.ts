@@ -1,30 +1,37 @@
 // SPDX-License-Identifier: MIT
 
+import { getCoreExecutionProfile } from '../core/device-tier';
+import { SUBCOMP_PREFIX } from '../core/sequence-dag';
 import { excatHardwareChannel } from '../host/hardware-channel';
-import {
-  COMPOSITE_MAP,
-  renderFramePlanCanvas2D,
-  renderSingleLayerCanvas2D,
-  type SourceFrameResolver,
-} from './canvas2d-compositor';
-import type { FramePlan } from './frame-planner';
-import { buildGpuLayerUniforms } from './gpu-layer-params';
+import { COMPOSITE_MAP, renderFramePlanCanvas2D, renderSingleLayerCanvas2D, type SourceFrameResolver } from './canvas2d-compositor';
+import type { FramePlan, PlannedLayer } from './frame-planner';
+import { GpuMultipassRunner } from './gpu-multipass-runner';
+import { planLayerGpuPasses } from './gpu-pass-planner';
+import { GpuSubcompCache, type GpuTextureSourceRef } from './gpu-subcomp-cache';
+import { GpuTransitionRunner } from './gpu-transition-runner';
 import { renderBodyEffectsOverlay, type RenderLayerExtras } from './layer-fx-overlay';
 import { renderNatureParticlesCanvas2D } from './particle-renderer';
 import { ExcatWebGpuCompositor } from './webgpu-compositor';
 
 export type CompositorBackendKind = 'webgpu' | 'canvas2d';
 
+function getDims(src: CanvasImageSource | GpuTextureSourceRef, fw: number, fh: number): [number, number] {
+  if ('gpuTextureView' in src) return [src.width, src.height];
+  const s = src as { videoWidth?: number; naturalWidth?: number; width?: number; videoHeight?: number; naturalHeight?: number; height?: number };
+  return [s.videoWidth || s.naturalWidth || (typeof s.width === 'number' ? s.width : fw), s.videoHeight || s.naturalHeight || (typeof s.height === 'number' ? s.height : fh)];
+}
+
 export class ExcatCompositorBridge {
   private gpuSurface: OffscreenCanvas | null = null;
   private gpu: ExcatWebGpuCompositor | null = null;
-  private initStarted = false;
+  private readonly mpRunner = new GpuMultipassRunner();
+  private readonly trRunner = new GpuTransitionRunner();
+  private readonly subCache = new GpuSubcompCache();
   private initPromise: Promise<CompositorBackendKind> | null = null;
   private gen = 0;
   public backend: CompositorBackendKind = 'canvas2d';
 
   __setGpuForTest(gpu: ExcatWebGpuCompositor, surface: OffscreenCanvas): void {
-    this.initStarted = true;
     this.initPromise = null;
     this.gpu = gpu;
     this.gpuSurface = surface;
@@ -34,7 +41,6 @@ export class ExcatCompositorBridge {
   async ensureInitialized(): Promise<CompositorBackendKind> {
     if (this.gpu && this.gpuSurface) return this.backend;
     if (this.initPromise) return this.initPromise;
-    this.initStarted = true;
     if (!ExcatWebGpuCompositor.isAvailable() || typeof OffscreenCanvas === 'undefined') {
       this.backend = 'canvas2d';
       return this.backend;
@@ -43,69 +49,91 @@ export class ExcatCompositorBridge {
     this.initPromise = (async () => {
       const surface = new OffscreenCanvas(640, 360);
       const gpu = await ExcatWebGpuCompositor.create(surface);
-      if (myGen !== this.gen) {
-        gpu?.dispose();
-        return 'canvas2d' as const;
-      }
+      if (myGen !== this.gen) { gpu?.dispose(); return 'canvas2d' as const; }
       this.gpuSurface = gpu ? surface : null;
       this.gpu = gpu;
       this.backend = gpu ? 'webgpu' : 'canvas2d';
+      if (gpu) { this.mpRunner.prewarm(gpu); this.trRunner.prewarm(gpu); }
       this.initPromise = null;
       return this.backend;
     })();
     return this.initPromise;
   }
 
-  render(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    plan: FramePlan,
-    resolveSource: SourceFrameResolver,
-    extras?: RenderLayerExtras
-  ): void {
-    if (!this.gpu || !this.gpuSurface || plan.activeTransition || (plan.subPlans && Object.keys(plan.subPlans).length > 0)) {
+  private resolveGpuSource(
+    plan: FramePlan, layer: PlannedLayer, resolveSource: SourceFrameResolver, lod: 0 | 1 | 2, visited: Map<string, GpuTextureSourceRef>
+  ): CanvasImageSource | GpuTextureSourceRef | null {
+    if (layer.mediaId?.startsWith(SUBCOMP_PREFIX) && plan.subPlans && this.gpu) {
+      return this.subCache.renderSubcompTexture(
+        this.gpu, this.mpRunner, this.trRunner, plan, `${layer.mediaId.slice(SUBCOMP_PREFIX.length)}@${layer.sourceTime}`, resolveSource, lod, 0, visited
+      );
+    }
+    return resolveSource(layer);
+  }
+
+  render(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, plan: FramePlan, resolveSource: SourceFrameResolver, extras?: RenderLayerExtras): void {
+    if (!this.gpu || !this.gpuSurface || this.gpu.isDeviceLost) {
       excatHardwareChannel.recordRenderPath('canvas2d');
       renderFramePlanCanvas2D(ctx, plan, resolveSource, extras);
       return;
     }
+    const profile = getCoreExecutionProfile();
+    const capLong = extras?.targetLongSide && extras.targetLongSide > 0 ? extras.targetLongSide : Math.round(Math.max(plan.width, plan.height) * profile.internalScale);
+    const rtScale = Math.min(1, capLong / Math.max(1, Math.max(plan.width, plan.height)));
+    const rtW = Math.max(160, Math.round((plan.width * rtScale) / 2) * 2);
+    const rtH = Math.max(90, Math.round((plan.height * rtScale) / 2) * 2);
+    if (this.gpuSurface.width !== rtW) this.gpuSurface.width = rtW;
+    if (this.gpuSurface.height !== rtH) this.gpuSurface.height = rtH;
 
-    if (this.gpuSurface.width !== plan.width) this.gpuSurface.width = plan.width;
-    if (this.gpuSurface.height !== plan.height) this.gpuSurface.height = plan.height;
-
+    const dstW = ctx.canvas?.width || plan.width;
+    const dstH = ctx.canvas?.height || plan.height;
     ctx.save();
+    ctx.clearRect(0, 0, dstW, dstH);
     ctx.fillStyle = plan.background || '#000000';
-    ctx.fillRect(0, 0, plan.width, plan.height);
+    ctx.fillRect(0, 0, dstW, dstH);
+    const visitedSub = new Map<string, GpuTextureSourceRef>();
+    const seam = plan.activeTransition;
+    let skipBId: string | null = null;
+    const fmt = this.gpu.getCanvasFormat();
 
     for (const layer of plan.layers) {
-      if (layer.transform.opacity <= 0.001) continue;
+      if (layer.clipId === skipBId || layer.transform.opacity <= 0.001) continue;
+      if (seam && layer.clipId === seam.clipAId) {
+        const layerB = plan.layers.find((x) => x.clipId === seam.clipBId);
+        const srcA = this.resolveGpuSource(plan, layer, resolveSource, profile.shaderLod, visitedSub);
+        const srcB = layerB ? this.resolveGpuSource(plan, layerB, resolveSource, profile.shaderLod, visitedSub) : null;
+        if (layerB && srcA && srcB) {
+          this.trRunner.renderTransition(this.gpu, this.mpRunner, seam, layer, layerB, srcA, srcB, rtW, rtH, profile.shaderLod, this.gpu.getSwapchainView(), fmt);
+          ctx.drawImage(this.gpuSurface, 0, 0, dstW, dstH);
+          skipBId = layerB.clipId;
+          continue;
+        }
+      }
       if (layer.kind === 'media') {
-        const src = resolveSource(layer);
+        const src = this.resolveGpuSource(plan, layer, resolveSource, profile.shaderLod, visitedSub);
         if (!src) continue;
-        const s = src as { videoWidth?: number; naturalWidth?: number; width?: number; videoHeight?: number; naturalHeight?: number; height?: number };
-        const srcW = s.videoWidth || s.naturalWidth || (typeof s.width === 'number' ? s.width : plan.width);
-        const srcH = s.videoHeight || s.naturalHeight || (typeof s.height === 'number' ? s.height : plan.height);
-        const mapped = buildGpuLayerUniforms(layer, plan.width, plan.height, srcW, srcH);
+        const [srcW, srcH] = getDims(src, rtW, rtH);
+        const mapped = planLayerGpuPasses(layer, rtW, rtH, srcW, srcH, profile.shaderLod);
         if (mapped.supported) {
-          try {
-            if (mapped.lutKey && mapped.lutAtlas) this.gpu.uploadLut17(mapped.lutKey, mapped.lutAtlas);
+          if (mapped.lutKey && mapped.lutAtlas) this.gpu.uploadLut17(mapped.lutKey, mapped.lutAtlas);
+          if (mapped.curveLut256) this.gpu.uploadCurveLut1D(mapped.curveLut256);
+          if (mapped.extraPasses.length === 0 && !('gpuTextureView' in src)) {
             this.gpu.renderLayerUniforms(src, mapped.uniforms);
-            ctx.save();
-            ctx.globalCompositeOperation = COMPOSITE_MAP[layer.blend] ?? 'source-over';
-            ctx.drawImage(this.gpuSurface, 0, 0, plan.width, plan.height);
-            ctx.restore();
-            if (layer.bodyEffects.length > 0) renderBodyEffectsOverlay(ctx, plan.width, plan.height, layer, src, extras);
-            for (const pFx of layer.particleEffects) {
-              renderNatureParticlesCanvas2D(ctx, plan.width, plan.height, Number(layer.tInClip) / 705_600_000, {
-                effectId: pFx.effectId,
-                density: Number(pFx.params.density ?? 40),
-                speed: Number(pFx.params.speed ?? 50),
-                particleSize: Number(pFx.params.particle_size ?? 35),
-                windAngleDeg: Number(pFx.params.wind_angle ?? 10),
-              });
-            }
-            continue;
-          } catch {
-            // Fallback gracefully to single-layer Canvas2D if GPU upload throws.
+          } else {
+            this.mpRunner.renderPasses(this.gpu, src, mapped.uniforms, mapped.extraPasses, rtW, rtH, profile.shaderLod === 2, this.gpu.getSwapchainView(), fmt);
           }
+          ctx.save();
+          ctx.globalCompositeOperation = COMPOSITE_MAP[layer.blend] ?? 'source-over';
+          ctx.drawImage(this.gpuSurface, 0, 0, dstW, dstH);
+          ctx.restore();
+          if (layer.bodyEffects.length > 0 && !('gpuTextureView' in src)) renderBodyEffectsOverlay(ctx, plan.width, plan.height, layer, src, extras);
+          for (const pFx of layer.particleEffects) {
+            renderNatureParticlesCanvas2D(ctx, plan.width, plan.height, Number(layer.tInClip) / 705_600_000, {
+              effectId: pFx.effectId, density: Number(pFx.params.density ?? 40), speed: Number(pFx.params.speed ?? 50),
+              particleSize: Number(pFx.params.particle_size ?? 35), windAngleDeg: Number(pFx.params.wind_angle ?? 10), densityScale: profile.particleScale,
+            });
+          }
+          continue;
         }
       }
       renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource, extras);
@@ -116,8 +144,8 @@ export class ExcatCompositorBridge {
   dispose(): void {
     this.gen += 1;
     this.initPromise = null;
-    this.initStarted = false;
     this.backend = 'canvas2d';
+    this.subCache.dispose();
     this.gpu?.dispose();
     this.gpu = null;
     this.gpuSurface = null;
