@@ -31,11 +31,24 @@ const EXT_TRANSITIONS: readonly [string, string, string][] = [
   ['transition:light-sweep', 'Light Sweep', 'Bright diagonal highlight pass'],
 ];
 
+const EXT_ALIAS: Readonly<Record<string, string>> = {
+  'transition:blur-dissolve': 'transition:mix-blur',
+  'transition:flash-glare': 'transition:dip-white',
+  'transition:flash-white': 'transition:dip-white',
+  'transition:flash-black': 'transition:dip-black',
+  'transition:burn': 'transition:dip-white',
+  'transition:iris': 'transition:zoom-in',
+  'transition:page-slide': 'transition:slide-left',
+  'transition:shake-cut': 'transition:glitch-cut',
+  'transition:light-sweep': 'transition:dip-white',
+};
+
 export const EXTENDED_TRANSITION_DESCRIPTORS: readonly EffectDescriptor[] = EXT_TRANSITIONS.map(([id, name, description]) => ({
   id,
   name,
   category: 'transition',
   description,
+  ...(EXT_ALIAS[id] ? { aliasOf: EXT_ALIAS[id] } : {}),
   params: [
     {
       kind: 'select',

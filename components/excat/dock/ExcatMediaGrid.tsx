@@ -25,7 +25,10 @@ export function ExcatMediaGrid({ assets, t, onPlaceAsset }: ExcatMediaGridProps)
             {m.kind}
           </div>
           <div className="font-medium text-white truncate text-[11px] pr-6">{m.name}</div>
-          <div className="text-[10px] text-[#A1A1AA]">{m.width ? `${m.width}x${m.height}` : 'PCM'}</div>
+          <div className="text-[10px] text-[#A1A1AA]">{m.width ? `${m.width}x${m.height}` : 'PCM'}{m.videoCodec ? ` · ${m.videoCodec}` : ''}</div>
+          {m.kind === 'video' && m.videoCodec && !m.videoCodec.toLowerCase().startsWith('avc') && (
+            <div className="text-[9px] text-amber-300 leading-tight">{t.dock.nonH264Warning}</div>
+          )}
           <button
             type="button"
             onClick={() => onPlaceAsset(m)}

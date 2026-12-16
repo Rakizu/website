@@ -28,7 +28,9 @@ registerEffects([
 export {
   getEffectDescriptor,
   listEffects,
+  listVisibleEffects,
   registerEffects,
+  resolveAliasedEffect,
   resolveEffectParams,
   type EffectCategory,
   type EffectDescriptor,

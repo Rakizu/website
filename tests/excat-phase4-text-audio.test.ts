@@ -146,3 +146,20 @@ test('ExcatPlaybackClock advances accurately with shuttle, stepFrame, max clamp,
   assert.equal(endSnap.playhead, maxDur);
   assert.equal(endSnap.playing, false);
 });
+
+test('ExcatPlaybackClock handles fractional sub-ms performance.now deltas without RangeError', () => {
+  let fakeNow = 1000.123456;
+  let audioSec = 0.004219;
+  const clock = new ExcatPlaybackClock({ now: () => fakeNow, audioTimeSecProvider: () => audioSec });
+  const maxDur = asLen(secondsToTicks(10));
+  clock.play();
+  fakeNow += 16.666789;
+  audioSec += 0.016667;
+  const snap = clock.advance(maxDur);
+  assert.ok(snap.playhead > 0);
+  const noAudioClock = new ExcatPlaybackClock({ now: () => fakeNow });
+  noAudioClock.play();
+  fakeNow += 2906.1500000059605;
+  const snap2 = noAudioClock.advance(maxDur);
+  assert.ok(snap2.playhead > 0);
+});

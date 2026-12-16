@@ -53,25 +53,31 @@ export async function extractAndCacheWaveform(
     const audioTrack = await input.getPrimaryAudioTrack();
     if (!audioTrack) return new Float32Array(safeBins);
 
+    const durationSec = await audioTrack.computeDuration().catch(() => 0);
+    const peaks = new Float32Array(safeBins);
     const sink = new AudioBufferSink(audioTrack);
-    const chunks: Float32Array[] = [];
-    let totalSamples = 0;
+    let sampleOffset = 0;
+    let estTotal = 0;
+    const coarseMax: number[] = [];
     for await (const wrapped of sink.buffers()) {
       const ch0 = wrapped.buffer.getChannelData(0);
-      const copy = new Float32Array(ch0.length);
-      copy.set(ch0);
-      chunks.push(copy);
-      totalSamples += copy.length;
+      if (durationSec > 0 && estTotal === 0) estTotal = Math.max(safeBins, Math.round(durationSec * wrapped.buffer.sampleRate));
+      if (estTotal > 0) {
+        for (let i = 0; i < ch0.length; i += 1) {
+          const bin = Math.min(safeBins - 1, Math.floor(((sampleOffset + i) / estTotal) * safeBins));
+          const abs = Math.abs(ch0[i]);
+          if (abs > peaks[bin]) peaks[bin] = Math.min(1, abs);
+        }
+      } else {
+        const step = Math.max(1, Math.floor(ch0.length / 64));
+        for (let i = 0; i < ch0.length; i += step) coarseMax.push(Math.min(1, Math.abs(ch0[i])));
+      }
+      sampleOffset += ch0.length;
     }
 
-    const merged = new Float32Array(totalSamples);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.length;
+    if (estTotal === 0 && coarseMax.length > 0) {
+      peaks.set(computeWaveformPeaks(Float32Array.from(coarseMax), safeBins));
     }
-
-    const peaks = computeWaveformPeaks(merged, safeBins);
     const rawBytes = new Uint8Array(peaks.buffer, peaks.byteOffset, peaks.byteLength);
     await writeAtomic(storage, cachePath, new Uint8Array(rawBytes));
     return peaks;

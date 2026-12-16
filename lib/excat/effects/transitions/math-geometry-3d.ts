@@ -6,7 +6,7 @@ import { smoothstep } from './transitions-physics';
 export type SdfMaskKind =
   | 'linear-angle' | 'iris-round' | 'iris-diamond' | 'cc-jaws'
   | 'camera-shutter' | 'clock' | 'heart' | 'star'
-  | 'split-quad' | 'barn-doors-v' | 'doors-open' | 'blinds-h' | 'blinds-v';
+  | 'split-quad' | 'barn-doors-v' | 'doors-open' | 'doors-close' | 'blinds-h' | 'blinds-v';
 
 /** Signed distance / mask evaluator returning [0..1] alpha revealing Clip B; strict 0 at e<=0, 1 at e>=1. */
 export function evalSdfMaskAlpha(
@@ -35,8 +35,9 @@ export function evalSdfMaskAlpha(
   } else if (kind === 'iris-diamond') {
     dist = Math.abs(ax) + Math.abs(ay);
     maxDist = 0.5 * aspect + 0.5;
-  } else if (kind === 'barn-doors-v' || kind === 'doors-open') {
-    dist = Math.abs(kind === 'barn-doors-v' ? v - 0.5 : u - 0.5);
+  } else if (kind === 'barn-doors-v' || kind === 'doors-open' || kind === 'doors-close') {
+    const raw = Math.abs(kind === 'barn-doors-v' ? v - 0.5 : u - 0.5);
+    dist = kind === 'doors-close' ? 0.5 - raw : raw;
     maxDist = 0.5;
   } else if (kind === 'split-quad') {
     dist = Math.min(Math.abs(u - 0.5), Math.abs(v - 0.5));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { excatIoScheduler } from '@/lib/excat/host/io-scheduler';
 import type { ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import {
   computeWaveformPeaks,
@@ -41,12 +42,12 @@ export async function populateAssetVisualCache(params: {
   if (pcm && pcm.length > 0) {
     visualCache.waveforms.set(asset.id, computeWaveformPeaks(pcm, 96));
   } else if (asset.hasAudio) {
-    const peaks = await extractAndCacheWaveform(storage, projectId, blob, asset.fingerprint, 96).catch(() => null);
+    const peaks = await excatIoScheduler.runScheduled(() => extractAndCacheWaveform(storage, projectId, blob, asset.fingerprint, 96)).catch(() => null);
     if (peaks) visualCache.waveforms.set(asset.id, peaks);
   }
 
   if (asset.kind === 'video') {
-    const frames = await extractFilmstripFrames(blob, 8, 44).catch(() => []);
+    const frames = await excatIoScheduler.runScheduled(() => extractFilmstripFrames(blob, 8, 44)).catch(() => []);
     if (frames.length > 0) {
       const oldUrls = visualCache.filmstrips.get(asset.id) ?? [];
       for (const u of oldUrls) URL.revokeObjectURL(u);

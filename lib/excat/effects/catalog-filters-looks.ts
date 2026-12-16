@@ -74,20 +74,67 @@ function clamp255(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
+/** Smooth S-curve contrast + complementary split-tone shadow/highlight grading (one source of truth for CPU & baked 17^3 LUT). */
+export function evalPresetFilterRgb(
+  rIn: number,
+  gIn: number,
+  bIn: number,
+  recipe: ColorPresetRecipe,
+  strength: number
+): readonly [number, number, number] {
+  const s = Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0.85));
+  const rm = 1 + (recipe.r - 1) * s;
+  const gm = 1 + (recipe.g - 1) * s;
+  const bm = 1 + (recipe.b - 1) * s;
+  const conAmt = recipe.con * s;
+  const sat = 1 + recipe.sat * s;
+  const lift = recipe.lift * s;
+
+  const soft01 = (v: number) => v >= 0.85
+    ? 0.85 + 0.15 * Math.tanh((v - 0.85) / 0.15)
+    : v <= 0.15
+      ? 0.15 - 0.15 * Math.tanh((0.15 - v) / 0.15)
+      : v;
+  let nr = soft01((rIn * rm + lift) / 255);
+  let ng = soft01((gIn * gm + lift) / 255);
+  let nb = soft01((bIn * bm + lift) / 255);
+
+  const scurve = (x: number) => {
+    const sc = x * x * (3 - 2 * x);
+    return conAmt >= 0
+      ? x + (sc - x) * Math.min(1.4, conAmt * 2.2)
+      : x + (0.5 + (x - 0.5) * (1 + conAmt * 0.85) - x);
+  };
+  nr = scurve(nr) * 255;
+  ng = scurve(ng) * 255;
+  nb = scurve(nb) * 255;
+
+  const chromaKeep = Math.max(0, Math.min(1, 1 + recipe.sat));
+  const bias = (recipe.r - recipe.b) * chromaKeep * s;
+  const lumNorm = Math.max(0, Math.min(1, (0.299 * nr + 0.587 * ng + 0.114 * nb) / 255));
+  const wSh = 1 - lumNorm;
+  const wHi = lumNorm;
+  nr += (-10 * bias * wSh) + (10 * bias * wHi);
+  ng += (2 * bias * wSh) + (3 * bias * wHi);
+  nb += (12 * bias * wSh) - (10 * bias * wHi);
+
+  const l = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+  return [
+    clamp255(soft01((l + (nr - l) * sat) / 255) * 255),
+    clamp255(soft01((l + (ng - l) * sat) / 255) * 255),
+    clamp255(soft01((l + (nb - l) * sat) / 255) * 255),
+  ];
+}
+
 export function applyPresetFilterToRgba(rgba: Uint8ClampedArray, fx: ResolvedEffect): boolean {
   const recipe = RECIPE_MAP.get(fx.effectId);
   if (!recipe) return false;
   const s = Math.max(0, Math.min(1, Number(fx.params.strength ?? 0.85)));
-  const rm = 1 + (recipe.r - 1) * s, gm = 1 + (recipe.g - 1) * s, bm = 1 + (recipe.b - 1) * s;
-  const con = 1 + recipe.con * s, sat = 1 + recipe.sat * s, lift = recipe.lift * s;
   for (let i = 0; i < rgba.length; i += 4) {
-    const r0 = (rgba[i] * rm + lift - 127.5) * con + 127.5;
-    const g0 = (rgba[i + 1] * gm + lift - 127.5) * con + 127.5;
-    const b0 = (rgba[i + 2] * bm + lift - 127.5) * con + 127.5;
-    const l = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
-    rgba[i] = clamp255(l + (r0 - l) * sat);
-    rgba[i + 1] = clamp255(l + (g0 - l) * sat);
-    rgba[i + 2] = clamp255(l + (b0 - l) * sat);
+    const [r, g, b] = evalPresetFilterRgb(rgba[i], rgba[i + 1], rgba[i + 2], recipe, s);
+    rgba[i] = r;
+    rgba[i + 1] = g;
+    rgba[i + 2] = b;
   }
   return true;
 }

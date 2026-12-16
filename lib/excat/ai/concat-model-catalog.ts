@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import { getTierBudget } from '../core/device-tier';
+
 export type PermissiveSpdxLicense = 'MIT' | 'Apache-2.0' | 'BSD-3-Clause';
 
 export interface ConcatModelEntry {
@@ -25,9 +27,16 @@ export const CONCAT_PERMISSIVE_MODELS: readonly ConcatModelEntry[] = [
   { id: 'cutout-slimsam-encoder', family: 'cutout', label: 'SlimSAM-77 Brush Encoder', file: 'slimsam-77-encoder.onnx', bytes: 23_276_014, sha256: '9f8433273a6750b587779baa0cf5508111001bf7e7acfcf585d370139fd366d0', license: 'Apache-2.0', sourceUrl: 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/5850ab45f587c112167512ffef949107115e26a0/onnx/vision_encoder.onnx', bundledLocal: false, runtime: 'onnx-webgpu' },
   { id: 'cutout-isnet', family: 'cutout', label: 'IS-Net General Segmentation', file: 'isnet-general-use.onnx', bytes: 178_648_008, sha256: '60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a', license: 'Apache-2.0', sourceUrl: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx', bundledLocal: false, runtime: 'onnx-webgpu' },
   { id: 'kokoro-82m-v1', family: 'tts', label: 'Kokoro-82M v1.0 Neural TTS', file: 'kokoro-82m-v1.0-model.onnx', bytes: 325_532_232, sha256: '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb', license: 'Apache-2.0', sourceUrl: 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model.onnx', bundledLocal: false, runtime: 'onnx-webgpu' },
-  { id: 'depth-anything-v2-small', family: 'depth', label: 'Depth Anything V2 Small (Z-Depth Map)', file: 'depth-anything-v2-small-q8.onnx', bytes: 27_258_801, sha256: 'fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d', license: 'Apache-2.0', sourceUrl: 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model_quantized.onnx', bundledLocal: false, runtime: 'onnx-webgpu' },
   { id: 'whisper-tiny-ggml', family: 'whisper', label: 'Whisper Tiny (Multi-lang)', file: 'ggml-tiny.bin', bytes: 77_691_713, sha256: 'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21', license: 'MIT', sourceUrl: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin', bundledLocal: false, runtime: 'whisper-ggml' },
 ];
+
+export function isModelAllowed(entry: ConcatModelEntry): { readonly allowed: boolean; readonly reason?: string } {
+  const budget = getTierBudget();
+  if (entry.bundledLocal || entry.bytes <= budget.maxModelBytes) return { allowed: true };
+  const mb = Math.round(entry.bytes / (1024 * 1024));
+  const maxMb = Math.round(budget.maxModelBytes / (1024 * 1024));
+  return { allowed: false, reason: `${mb} MB exceeds ${budget.tier} limit (${maxMb} MB)` };
+}
 
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
   if (typeof crypto === 'undefined' || !crypto.subtle) return '';
@@ -48,6 +57,8 @@ export async function isConcatModelCachedInOpfs(file: string): Promise<boolean> 
 }
 
 export async function fetchAndVerifyModelToOpfs(entry: ConcatModelEntry, onProgress?: (pct: number) => void): Promise<ArrayBuffer> {
+  const gate = isModelAllowed(entry);
+  if (!gate.allowed) throw new Error(gate.reason ?? 'Model blocked on low device tier');
   const safeName = entry.file.replace(/\//g, '__');
   if (typeof navigator !== 'undefined' && navigator.storage?.getDirectory) {
     try {

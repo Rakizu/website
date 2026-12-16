@@ -1,20 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-import { isolateVocalPcm } from '../ai/voice-isolation';
 import { ticksToSeconds } from '../core/ticks';
-import type { ExcatDocument } from '../core/types';
-import { dbToLinearGain } from './audio-loudness';
-import { timeStretchPcm } from './pitch-stretch';
-import {
-  applyStudioVoiceChainOffline,
-  computeAutoDuckGain,
-  parseVoiceEffectKind,
-  resolveVoiceProfile,
-  type SpeechTimeRange,
-  type VoiceEffectKind,
-} from './voice-fx-presets';
+import type { ExcatDocument, SpeedSpec } from '../core/types';
+import { mixAudioRange } from './audio-range-mix';
+import { applySeamCrossfadeSpecs } from './audio-speed-map';
+import { parseVoiceEffectKind, type VoiceEffectKind } from './voice-fx-presets';
 
 export type { VoiceEffectKind };
+export { mixAudioRange };
 
 export interface AudioClipRenderSpec {
   readonly clipId: string;
@@ -29,6 +22,8 @@ export interface AudioClipRenderSpec {
   readonly fadeInSec: number;
   readonly fadeOutSec: number;
   readonly rate: number;
+  readonly speed?: SpeedSpec;
+  readonly reversed?: boolean;
   readonly voiceCleanup: boolean;
   readonly autoDuck: boolean;
   readonly voiceIsolation?: { readonly vocalGain: number; readonly backgroundGain: number } | null;
@@ -68,6 +63,8 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       fadeInSec: ticksToSeconds(clip.fadeIn),
       fadeOutSec: ticksToSeconds(clip.fadeOut),
       rate,
+      speed: clip.speed,
+      reversed: clip.reversed,
       voiceCleanup: Boolean(cleanupFx),
       autoDuck: Boolean(duckFx),
       voiceIsolation: isolateFx
@@ -77,7 +74,7 @@ export function collectAudioClipSpecs(doc: ExcatDocument, sequenceId?: string): 
       voiceEffectRaw: voiceRaw,
     });
   }
-  return specs.sort((a, b) => a.startSec - b.startSec);
+  return applySeamCrossfadeSpecs(seq, specs.sort((a, b) => a.startSec - b.startSec));
 }
 
 export function mixAudioBuffersOffline(
@@ -86,54 +83,5 @@ export function mixAudioBuffersOffline(
   totalDurationSec: number,
   sampleRate = 48_000
 ): { readonly left: Float32Array; readonly right: Float32Array; readonly peakLinear: number; readonly peakDb: number } {
-  const totalSamples = Math.max(1, Math.round(Math.max(0.01, totalDurationSec) * sampleRate));
-  const left = new Float32Array(totalSamples);
-  const right = new Float32Array(totalSamples);
-  const speechRanges: SpeechTimeRange[] = specs
-    .filter((s) => !s.autoDuck)
-    .map((s) => ({ startSec: s.startSec, endSec: s.startSec + s.durationSec }));
-
-  for (const spec of specs) {
-    const src = pcmByMediaId[spec.mediaId];
-    if (!src || src.length === 0) continue;
-    const srcStartIdx = Math.max(0, Math.floor(spec.sourceInSec * sampleRate));
-    const consumedSamples = Math.max(1, Math.round(spec.durationSec * spec.rate * sampleRate));
-    const slice = src.slice(srcStartIdx, Math.min(src.length, srcStartIdx + consumedSamples));
-    if (slice.length === 0) continue;
-
-    const prof = resolveVoiceProfile(spec.voiceEffectRaw);
-    const semiMul = prof.pitchSemitones ? Math.pow(2, prof.pitchSemitones / 12) : 1;
-    const effRate = spec.rate * semiMul;
-    let stretched = Math.abs(effRate - 1) > 1e-4 ? timeStretchPcm(slice, effRate, sampleRate) : slice;
-    if (spec.voiceIsolation) stretched = isolateVocalPcm(stretched, sampleRate, spec.voiceIsolation);
-    stretched = applyStudioVoiceChainOffline(stretched, sampleRate, spec.voiceEffectRaw, spec.voiceCleanup);
-
-    const outStartIdx = Math.max(0, Math.floor(spec.startSec * sampleRate));
-    const drySamples = Math.round(spec.durationSec * sampleRate);
-    const outSamples = Math.min(stretched.length, totalSamples - outStartIdx);
-    const fadeInSamples = Math.round(spec.fadeInSec * sampleRate);
-    const fadeOutSamples = Math.round(spec.fadeOutSec * sampleRate);
-    const lufsMul = dbToLinearGain(spec.cachedLufsGainDb);
-    const panAngle = ((spec.pan + 1) * 0.25) * Math.PI;
-    const panL = Math.cos(panAngle) * 1.4142;
-    const panR = Math.sin(panAngle) * 1.4142;
-
-    for (let i = 0; i < outSamples; i += 1) {
-      let gain = spec.volume * lufsMul;
-      if (fadeInSamples > 0 && i < fadeInSamples) gain *= i / fadeInSamples;
-      if (fadeOutSamples > 0 && i < drySamples && drySamples - 1 - i < fadeOutSamples) gain *= (drySamples - 1 - i) / fadeOutSamples;
-      if (spec.autoDuck && speechRanges.length > 0) gain *= computeAutoDuckGain(spec.startSec + i / sampleRate, speechRanges);
-      const s = stretched[i] * gain;
-      left[outStartIdx + i] += s * panL;
-      right[outStartIdx + i] += s * panR;
-    }
-  }
-
-  let peakLinear = 0;
-  for (let i = 0; i < totalSamples; i += 1) {
-    left[i] = Math.tanh(left[i]);
-    right[i] = Math.tanh(right[i]);
-    peakLinear = Math.max(peakLinear, Math.abs(left[i]), Math.abs(right[i]));
-  }
-  return { left, right, peakLinear, peakDb: 20 * Math.log10(Math.max(1e-6, peakLinear)) };
+  return mixAudioRange(specs, pcmByMediaId, 0, totalDurationSec, totalDurationSec, sampleRate);
 }

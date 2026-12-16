@@ -44,6 +44,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
   const seq = session.doc.sequences[session.doc.activeSequenceId];
   const selectedClip = session.selectedClipId ? seq.clips[session.selectedClipId] ?? null : null;
   const selectedVisualClip = selectedClip && seq.lanes[selectedClip.laneId]?.kind !== 'audio' && !selectedClip.disabled ? selectedClip : null;
+  const selectedVisualMedia = selectedVisualClip?.mediaId ? session.doc.media[selectedVisualClip.mediaId] ?? null : null;
   const clipProgress = selectedClip && selectedClip.length > 0 ? Math.max(0, Math.min(1, (transport.playhead - selectedClip.start) / selectedClip.length)) : 0;
 
   useEffect(() => attachExcatRuntimeBridge(session.dispatcher), [session.dispatcher]);
@@ -84,7 +85,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
         </div>
 
         <div className={`${mobilePane === 'monitor' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0`}>
-          <ExcatPreviewMonitor canvasRef={canvasRef} fps={seq.frame.rate} width={seq.frame.width} height={seq.frame.height} playhead={transport.playhead} subscribePlayhead={transport.subscribePlayhead} durationTicks={transport.durationTicks} playing={transport.playing} resting={transport.resting} shuttleRate={transport.shuttleRate} stereoLevels={transport.stereoLevels} previewQuality={transport.previewQuality} gpuBackend={transport.gpuBackend} selectedVisualClip={selectedVisualClip} dispatcher={session.dispatcher} notice={session.notice} locale={locale} t={t} maskBrushOpen={maskBrushOpen} onCommitMaskStroke={(stroke) => { if (selectedVisualClip) void aiTasks.paintMaskStroke(selectedVisualClip, ticksToSeconds(asLen(Math.max(0, transport.getPlayhead() - selectedVisualClip.start))), stroke); }} onCloseMaskBrush={() => setMaskBrushOpen(false)} onChangeQuality={transport.setPreviewQuality} onDismissNotice={() => session.setNotice(null)} onTogglePlay={transport.toggle} onSeek={transport.seek} onStepFrame={transport.stepFrame} onCaptureStill={() => { void handleCaptureStill(); }} />
+          <ExcatPreviewMonitor canvasRef={canvasRef} fps={seq.frame.rate} width={seq.frame.width} height={seq.frame.height} playhead={transport.playhead} getPlayhead={transport.getPlayhead} subscribePlayhead={transport.subscribePlayhead} durationTicks={transport.durationTicks} playing={transport.playing} resting={transport.resting} shuttleRate={transport.shuttleRate} stereoLevels={transport.stereoLevels} previewQuality={transport.previewQuality} gpuBackend={transport.gpuBackend} selectedVisualClip={selectedVisualClip} selectedVisualMedia={selectedVisualMedia} dispatcher={session.dispatcher} notice={session.notice} locale={locale} t={t} maskBrushOpen={maskBrushOpen} onCommitMaskStroke={(stroke) => { if (selectedVisualClip) void aiTasks.paintMaskStroke(selectedVisualClip, ticksToSeconds(asLen(Math.max(0, transport.getPlayhead() - selectedVisualClip.start))), stroke); }} onCloseMaskBrush={() => setMaskBrushOpen(false)} onChangeQuality={transport.setPreviewQuality} onDismissNotice={() => session.setNotice(null)} onTogglePlay={transport.toggle} onSeek={transport.seek} onStepFrame={transport.stepFrame} onCaptureStill={() => { void handleCaptureStill(); }} />
         </div>
 
         <div className={`${mobilePane === 'inspector' ? 'flex' : 'hidden'} lg:flex min-h-0`}>

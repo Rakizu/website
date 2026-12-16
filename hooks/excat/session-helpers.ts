@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 
+import { CONCAT_PERMISSIVE_MODELS, isModelAllowed } from '@/lib/excat/ai/concat-model-catalog';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import { excatIoScheduler } from '@/lib/excat/host/io-scheduler';
 import type { SingleFlightRunner, JobProgress } from '@/lib/excat/host/job-runner';
 import { runProxyInWorker } from '@/lib/excat/workers/worker-client';
 import { MemoryStorageAdapter, OpfsStorageAdapter, type ExcatStorageAdapter } from '@/lib/excat/host/storage';
@@ -95,25 +97,15 @@ export async function importSingleMediaFile(params: {
 
   if (asset.kind === 'video' && typeof VideoEncoder !== 'undefined') {
     void runner
-      .run(`proxy:${asset.id}`, async ({ signal, report }) => {
-        const res = await runProxyInWorker({
-          storage,
-          projectId,
-          sourceBlob: file,
-          fingerprint: asset.fingerprint,
-          signal,
-          onProgress: (pct) => report(pct, `Membuat proxy ${asset.name}`),
-        });
+      .run(`proxy:${asset.id}`, ({ signal, report }) => excatIoScheduler.runScheduled(async () => {
+        const res = await runProxyInWorker({ storage, projectId, sourceBlob: file, fingerprint: asset.fingerprint, signal, onProgress: (pct) => report(pct, `Membuat proxy ${asset.name}`) });
         const pBytes = await storage.readBytes(res.cachePath);
         if (pBytes) {
-          const copy = new Uint8Array(pBytes.byteLength);
-          copy.set(pBytes);
+          const copy = new Uint8Array(pBytes.byteLength); copy.set(pBytes);
           framePool.attachProxy(asset.id, new Blob([copy], { type: 'video/mp4' }));
         }
         return res.cachePath;
-      }, onJob)
-      .catch(() => undefined)
-      .finally(() => onJob(null));
+      }, signal), onJob).catch(() => undefined).finally(() => onJob(null));
   }
 
   return batchRes.changes.clipsAdded[0] ?? null;
@@ -135,6 +127,8 @@ export async function runAutoCaptionsTask(params: {
 }): Promise<string> {
   const firstPcm = params.pcmMap.values().next().value;
   if (!firstPcm) return 'Tambahkan video/audio terlebih dahulu untuk Auto-Caption.';
+  const wEntry = CONCAT_PERMISSIVE_MODELS.find((m) => m.id === 'whisper-tiny-ggml');
+  if (wEntry && !isModelAllowed(wEntry).allowed) return `Model >50 MB diblokir di mode rendah (${isModelAllowed(wEntry).reason}).`;
   const { layoutWordsIntoCaptionCues, transcribePcmWithWhisper } = await import('@/lib/excat/ai/whisper-captions');
   const { cuesToCaptionCommands } = await import('@/lib/excat/host/srt-codec');
   return params.runner

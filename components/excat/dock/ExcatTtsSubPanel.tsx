@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Play, Volume2 } from 'lucide-react';
+import { CONCAT_PERMISSIVE_MODELS, isModelAllowed } from '@/lib/excat/ai/concat-model-catalog';
 import { buildLocalTtsWavFile, isKokoroNeuralReady, LOCAL_TTS_VOICES, speakWithSystemVoice } from '@/lib/excat/ai/local-tts';
 import type { ExcatLocale } from '@/lib/excat/i18n/index';
 
@@ -16,9 +17,12 @@ export function ExcatTtsSubPanel({ locale, onInsertAudioFile }: ExcatTtsSubPanel
   const [voiceId, setVoiceId] = useState(LOCAL_TTS_VOICES[0].id);
   const [kokoroReady, setKokoroReady] = useState(false);
 
+  const kokoroEntry = CONCAT_PERMISSIVE_MODELS.find((m) => m.id === 'kokoro-82m-v1');
+  const kokoroAllowed = kokoroEntry ? isModelAllowed(kokoroEntry).allowed : true;
   useEffect(() => {
+    if (!kokoroAllowed) return;
     void isKokoroNeuralReady().then(setKokoroReady).catch(() => undefined);
-  }, []);
+  }, [kokoroAllowed]);
 
   const generateSpeech = () => {
     if (!text.trim()) return;
@@ -33,7 +37,7 @@ export function ExcatTtsSubPanel({ locale, onInsertAudioFile }: ExcatTtsSubPanel
           <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{locale === 'en' ? 'Local Text-to-Speech' : 'Text-to-Speech Lokal'}</span>
         </span>
-        <span className="text-[9px] font-mono text-[#34D399]">{kokoroReady ? 'Kokoro ONNX' : 'OS / Formant'}</span>
+        <span className="text-[9px] font-mono text-[#34D399]">{kokoroReady && kokoroAllowed ? 'Kokoro ONNX' : 'OS / Formant'}</span>
       </div>
       <textarea
         rows={2}

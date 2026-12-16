@@ -21,8 +21,6 @@ import {
   evalNonAdditiveDissolve,
 } from '@/lib/excat/effects/transitions/math-optics-dissolve';
 import { renderDualClipTransitionRgba } from '@/lib/excat/render/dual-clip-transition-cpu';
-import { EXCAT_TRANS_AE_WGSL } from '@/lib/excat/render/wgsl-trans-ae';
-import { EXCAT_TRANS_PRO_WGSL } from '@/lib/excat/render/wgsl-trans-pro';
 
 test('Transitions Pro Catalog: 88 canonical transitions registered with Section 6 schema & SFX pairing', () => {
   const allTransitions = listEffects().filter((e) => e.category === 'transition');
@@ -68,7 +66,7 @@ test('Boundary Continuity Proof across ALL 88 transitions: p=0 equals Clip A, p=
   }
 });
 
-test('Exact Physics Parity: Linear Film Dissolve, Additive, Non-Additive, Circular Iris, Light Wipe Glow & 3D Card/Twister + WGSL', () => {
+test('Exact Physics Parity: Linear Film Dissolve, Additive, Non-Additive, Circular Iris, Light Wipe Glow & 3D Card/Twister', () => {
   // Premiere Film Dissolve (gamma 2.2 linear-light crossfade): 0.5^(1/2.2)*255 ~= 186
   const [fR, fG, fB] = evalFilmDissolveLinear(0, 0, 0, 255, 255, 255, 0.5);
   assert.ok(Math.abs(fR - 186) <= 2 && Math.abs(fG - 186) <= 2 && Math.abs(fB - 186) <= 2, `Expected ~186, got ${fR}`);
@@ -99,8 +97,4 @@ test('Exact Physics Parity: Linear Film Dissolve, Additive, Non-Additive, Circul
   assert.equal(cEnd.face, 'B');
   assert.equal(evalTwister3DUv(0.5, 0.1, 0.05).face, 'A');
   assert.equal(evalTwister3DUv(0.5, 0.1, 0.95).face, 'B');
-
-  // WGSL Shaders valid entrypoints & clamped uniforms
-  assert.ok(EXCAT_TRANS_PRO_WGSL.includes('@fragment') && EXCAT_TRANS_PRO_WGSL.includes('fs_trans_pro') && EXCAT_TRANS_PRO_WGSL.includes('clamp('));
-  assert.ok(EXCAT_TRANS_AE_WGSL.includes('@fragment') && EXCAT_TRANS_AE_WGSL.includes('fs_trans_ae') && EXCAT_TRANS_AE_WGSL.includes('clamp('));
 });

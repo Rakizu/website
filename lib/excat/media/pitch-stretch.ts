@@ -58,3 +58,21 @@ export function timeStretchPcm(input: Float32Array, rawRate: number, sampleRate 
   }
   return out;
 }
+
+export function pitchShiftPcm(input: Float32Array, semitones: number, sampleRate = 48_000): Float32Array {
+  if (input.length < 2 || !Number.isFinite(semitones) || Math.abs(semitones) < 1e-4) return input;
+  const st = Math.max(-12, Math.min(12, semitones));
+  const f = Math.pow(2, st / 12);
+  const stretched = timeStretchPcm(input, 1 / f, sampleRate);
+  const out = new Float32Array(input.length);
+  const step = (stretched.length - 1) / Math.max(1, input.length - 1);
+  for (let i = 0; i < out.length; i += 1) {
+    const pos = i * step;
+    const i0 = Math.floor(pos);
+    const frac = pos - i0;
+    const s0 = stretched[i0] ?? 0;
+    const s1 = stretched[Math.min(stretched.length - 1, i0 + 1)] ?? s0;
+    out[i] = s0 + (s1 - s0) * frac;
+  }
+  return out;
+}

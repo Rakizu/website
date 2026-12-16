@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import { getTierBudget } from '../core/device-tier';
+import { resolveAliasedEffect } from '../effects/effect-registry';
 import { evalDualClipPixel } from './dual-clip-pixel-eval';
 import type { FramePlan, PlannedLayer } from './frame-planner';
 import { acquirePooledSurface } from './surface-pool';
@@ -22,6 +24,9 @@ export function renderDualClipTransitionRgba(
   pRaw: number,
   params: Readonly<Record<string, number | string | boolean>> = {}
 ): void {
+  const eff = resolveAliasedEffect({ instanceId: 'tr', effectId: transitionId, category: 'transition', params });
+  const rId = eff.effectId;
+  const rParams = eff.params === params ? params : { ...eff.params, ...params };
   const p = Math.max(0, Math.min(1, Number.isFinite(pRaw) ? pRaw : 0));
   if (p <= 0.0005) { out.set(bufA); return; }
   if (p >= 0.9995) { out.set(bufB); return; }
@@ -30,7 +35,7 @@ export function renderDualClipTransitionRgba(
     const v = y / hm1;
     for (let x = 0; x < w; x += 1) {
       const u = x / wm1;
-      const [r, g, b] = evalDualClipPixel(bufA, bufB, w, h, u, v, transitionId, p, params);
+      const [r, g, b] = evalDualClipPixel(bufA, bufB, w, h, u, v, rId, p, rParams);
       const o = (y * w + x) * 4;
       out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
     }
@@ -52,6 +57,12 @@ export function renderDualClipSeamOnCanvas2D(
   const ctxB = surfB?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   const ctxOut = surfOut?.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!surfA || !surfB || !surfOut || !ctxA || !ctxB || !ctxOut) return false;
+  if (getTierBudget().tier === 'low') {
+    ctxA.imageSmoothingQuality = 'low';
+    ctxB.imageSmoothingQuality = 'low';
+    ctxOut.imageSmoothingQuality = 'low';
+    ctx.imageSmoothingQuality = 'low';
+  }
 
   const stripMotion = (l: PlannedLayer): PlannedLayer => ({
     ...l, wipeLeft: 0, dipAmount: 0, dipColor: null,

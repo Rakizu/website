@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 import { ticksToSeconds } from '../core/ticks';
-import { getFilterColorRecipe } from '../effects/catalog-filters-looks';
+import { getFilterColorRecipe, type ColorPresetRecipe } from '../effects/catalog-filters-looks';
+import { composeFilterAndCubeLut17 } from '../effects/catalog-filters-lut';
 import { buildLut17Atlas2D, decodeLut17Base64 } from '../effects/lut-bridge';
 import type { PlannedLayer } from './frame-planner';
 
@@ -28,13 +29,26 @@ const GPU_COLOR_IDS = new Set(['color:adjust', 'color:vignette', 'color:mono', '
 export function buildGpuLayerUniforms(layer: PlannedLayer, planWidth: number): GpuLayerMapping {
   const unsupportedColor = layer.colorEffects.some((e) => !GPU_COLOR_IDS.has(e.effectId) && !getFilterColorRecipe(e.effectId));
   const unsupportedStylize = layer.stylizeEffects.some((e) => e.effectId !== 'key:chroma' && !(e.effectId in GPU_FX_MODE_MAP));
-  const noSpecialComposite = layer.crop.left === 0 && layer.crop.top === 0 && layer.crop.right === 1 && layer.crop.bottom === 1 && layer.wipeLeft === 0 && layer.dipAmount === 0;
-  if (layer.kind !== 'media' || unsupportedColor || unsupportedStylize || !noSpecialComposite) {
+  const gpuStylizeCount = layer.stylizeEffects.filter((e) => e.effectId in GPU_FX_MODE_MAP).length;
+  const unsupportedMask = layer.masks.length > 1 || layer.masks.some((m) => {
+    const p = m.params;
+    return (p.cx !== undefined && Math.abs(Number(p.cx) - 0.5) > 0.01)
+      || (p.cy !== undefined && Math.abs(Number(p.cy) - 0.5) > 0.01)
+      || p.invert === true || Number(p.invert) > 0
+      || (p.width !== undefined && Math.abs(Number(p.width) - 0.6) > 0.01)
+      || (p.radius !== undefined && Math.abs(Number(p.radius) - 0.35) > 0.01)
+      || (p.feather !== undefined && Math.abs(Number(p.feather) - 0.1) > 0.01)
+      || (p.angle !== undefined && Math.abs(Number(p.angle)) > 0.1);
+  });
+  const noSpecialComposite = layer.crop.left === 0 && layer.crop.top === 0 && layer.crop.right === 1 && layer.crop.bottom === 1 && layer.wipeLeft === 0 && layer.dipAmount === 0 && !unsupportedMask;
+  if (layer.kind !== 'media' || unsupportedColor || unsupportedStylize || gpuStylizeCount > 1 || !noSpecialComposite) {
     return { supported: false, uniforms: new Float32Array(24) };
   }
 
   let exposure = 0, contrast = 0, saturation = 0, temperature = 0, vignette = 0, lutStrength = 0;
-  let fR = 1, fG = 1, fB = 1, fLift = 0, lutKey: string | undefined, lutAtlas: Uint8Array | undefined;
+  let lutKey: string | undefined, lutAtlas: Uint8Array | undefined;
+  const filterSteps: { readonly recipe: ColorPresetRecipe; readonly strength: number }[] = [];
+  let userLut: { readonly table: Uint8Array; readonly strength: number; readonly sig: string } | null = null;
 
   for (const fx of layer.colorEffects) {
     if (fx.effectId === 'color:adjust') {
@@ -50,23 +64,18 @@ export function buildGpuLayerUniforms(layer: PlannedLayer, planWidth: number): G
     } else if (fx.effectId === 'lut:cube17') {
       const b64 = typeof fx.params.lutBase64 === 'string' ? fx.params.lutBase64 : '';
       const decoded = b64 ? decodeLut17Base64(b64) : null;
-      if (decoded) {
-        lutKey = b64.slice(0, 32);
-        lutAtlas = buildLut17Atlas2D(decoded).data;
-        lutStrength = Number(fx.params.strength ?? 1);
-      }
+      if (decoded) userLut = { table: decoded, strength: Number(fx.params.strength ?? 1), sig: b64.slice(0, 24) };
     } else {
       const recipe = getFilterColorRecipe(fx.effectId);
-      if (recipe) {
-        const s = Math.max(0, Math.min(1, Number(fx.params.strength ?? 0.85)));
-        fR *= 1 + (recipe.r - 1) * s;
-        fG *= 1 + (recipe.g - 1) * s;
-        fB *= 1 + (recipe.b - 1) * s;
-        contrast += recipe.con * s;
-        saturation += recipe.sat * s;
-        fLift += (recipe.lift * s) / 255;
-      }
+      if (recipe) filterSteps.push({ recipe, strength: Math.max(0, Math.min(1, Number(fx.params.strength ?? 0.85))) });
     }
+  }
+
+  const composed = composeFilterAndCubeLut17(filterSteps, userLut);
+  if (composed) {
+    lutKey = `${composed.key}:${userLut?.sig ?? ''}`;
+    lutAtlas = buildLut17Atlas2D(composed.table).data;
+    lutStrength = 1;
   }
 
   const chrFx = layer.stylizeEffects.find((e) => e.effectId === 'stylize:chromatic');
@@ -83,7 +92,7 @@ export function buildGpuLayerUniforms(layer: PlannedLayer, planWidth: number): G
     vignette, lutStrength, layer.transform.opacity, chrFx ? Number(chrFx.params.shift ?? 2) / Math.max(320, planWidth) : 0,
     layer.transform.x, layer.transform.y, 1 / Math.max(0.05, layer.transform.scale), Math.cos(rad),
     Math.sin(rad), layer.transform.flipX ? -1 : 1, layer.transform.flipY ? -1 : 1, ticksToSeconds(layer.tInClip),
-    fR, fG, fB, fLift,
+    1, 1, 1, 0,
     fxMode, fxIntensity, chromaKey ? Number(chromaKey.params.similarity ?? 0.32) : 0, maskKind,
   ]);
   return { supported: true, uniforms, lutKey, lutAtlas };

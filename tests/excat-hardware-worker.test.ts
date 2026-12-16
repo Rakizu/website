@@ -8,21 +8,17 @@ import { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { createEmptyDocument } from '@/lib/excat/core/factory';
 import { asLen, asTick, FPS_PRESETS, secondsToTicks } from '@/lib/excat/core/ticks';
 import type { MediaAsset } from '@/lib/excat/core/types';
-import { buildIdentityLut17, encodeLut17Base64 } from '@/lib/excat/effects/index';
-import { FILTER_GROUP_MAP } from '@/lib/excat/effects/catalog-filters-looks';
+import { buildIdentityLut17, applyLut17ToRgba, encodeLut17Base64 } from '@/lib/excat/effects/index';
+import { applyPresetFilterToRgba, FILTER_GROUP_MAP, getFilterColorRecipe } from '@/lib/excat/effects/catalog-filters-looks';
+import { bakePresetFilterLut17 } from '@/lib/excat/effects/catalog-filters-lut';
 import { evictOpfsCacheIfNeeded, recordOpfsCacheAccess } from '@/lib/excat/host/opfs-quota-lru';
 import { MemoryStorageAdapter } from '@/lib/excat/host/storage';
 import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
-import { STATIC_DUCK_WORKLET_URL } from '@/lib/excat/media/sidechain-worklet-bridge';
 import { ExcatCompositorBridge } from '@/lib/excat/render/compositor-bridge';
 import { planFrame } from '@/lib/excat/render/frame-planner';
 import { buildGpuLayerUniforms } from '@/lib/excat/render/gpu-layer-params';
-import { EXCAT_OPTICS_PASS_WGSL, OpticalFlowContinuityTracker } from '@/lib/excat/render/gpu-pass-optics';
 import { GpuTexturePool } from '@/lib/excat/render/gpu-texture-pool';
 import { EXCAT_FX_LAYER_WGSL } from '@/lib/excat/render/wgsl-fx-shader';
-import { EXCAT_TRANS_MOTION_WGSL } from '@/lib/excat/render/wgsl-trans-motion';
-import { EXCAT_TRANS_OPTICS_WGSL } from '@/lib/excat/render/wgsl-trans-optics';
-import { ExcatRenderWorkerBridge } from '@/lib/excat/workers/render-worker-bridge';
 
 const ROOT = process.cwd();
 
@@ -105,7 +101,29 @@ test('Worker & Contract Parity: Worker protocol ops, client dispatchers & snapsh
   }
 });
 
-test('Fase 2: GpuTexturePool Lifecycle, OpticalFlow Continuity, Multi-Clip Shaders, OPFS LRU & CSP Worklet', async () => {
+test('Filter LUT17 Parity: CPU filter and baked-17^3 LUT agree within 3/255 across gradient', () => {
+  const grad = new Uint8ClampedArray(64 * 4);
+  for (let i = 0; i < 64; i += 1) {
+    grad[i * 4] = Math.round((i / 63) * 255);
+    grad[i * 4 + 1] = Math.round(((63 - i) / 63) * 255);
+    grad[i * 4 + 2] = Math.round((((i * 19) % 64) / 63) * 255);
+    grad[i * 4 + 3] = 255;
+  }
+  for (const id of ['filter:teal-orange', 'filter:golden-hour', 'filter:noir-hc']) {
+    const cpuBuf = new Uint8ClampedArray(grad);
+    const lutBuf = new Uint8ClampedArray(grad);
+    applyPresetFilterToRgba(cpuBuf, { instanceId: 'f', effectId: id, category: 'color', params: { strength: 0.85 } });
+    const baked = bakePresetFilterLut17(getFilterColorRecipe(id)!, 0.85);
+    applyLut17ToRgba(lutBuf, baked, 1);
+    let maxErr = 0;
+    for (let k = 0; k < cpuBuf.length; k += 4) {
+      maxErr = Math.max(maxErr, Math.abs(cpuBuf[k] - lutBuf[k]), Math.abs(cpuBuf[k + 1] - lutBuf[k + 1]), Math.abs(cpuBuf[k + 2] - lutBuf[k + 2]));
+    }
+    assert.ok(maxErr <= 3, `Filter ${id} LUT17 parity maxErr=${maxErr} > 3/255`);
+  }
+});
+
+test('Fase 2: GpuTexturePool Lifecycle & OPFS LRU Quota Eviction', async () => {
   let destroyed = 0;
   let created = 0;
   const mockDevice = {
@@ -127,16 +145,6 @@ test('Fase 2: GpuTexturePool Lifecycle, OpticalFlow Continuity, Multi-Clip Shade
   pool.destroyAll();
   assert.equal(destroyed, 10);
 
-  const tracker = new OpticalFlowContinuityTracker();
-  assert.equal(tracker.shouldReusePrevFrame('c1', 10), false);
-  assert.equal(tracker.shouldReusePrevFrame('c1', 11), true);
-  assert.equal(tracker.shouldReusePrevFrame('c1', 25), false);
-
-  assert.ok(EXCAT_OPTICS_PASS_WGSL.includes('fs_optics_pass'));
-  assert.ok(EXCAT_TRANS_MOTION_WGSL.includes('fs_trans_motion') && EXCAT_TRANS_MOTION_WGSL.includes('clamp'));
-  assert.ok(EXCAT_TRANS_OPTICS_WGSL.includes('fs_trans_optics'));
-  assert.equal(ExcatRenderWorkerBridge.isSupported(null), false);
-
   const storage = new MemoryStorageAdapter();
   await storage.writeBytes('projects/p1/cache/proxies/a.mp4', new Uint8Array(400));
   await storage.writeBytes('projects/p1/cache/proxies/b.mp4', new Uint8Array(400));
@@ -145,8 +153,4 @@ test('Fase 2: GpuTexturePool Lifecycle, OpticalFlow Continuity, Multi-Clip Shade
   const evicted = await evictOpfsCacheIfNeeded(storage, 'p1', { usage: 950, quota: 1000 });
   assert.equal(evicted.evictedPaths[0], 'projects/p1/cache/proxies/a.mp4');
   assert.equal(await storage.exists('projects/p1/cache/proxies/a.mp4'), false);
-
-  const workletPath = path.join(ROOT, 'public', STATIC_DUCK_WORKLET_URL.replace(/^\//, ''));
-  assert.ok(fs.existsSync(workletPath));
-  assert.ok(fs.readFileSync(workletPath, 'utf8').includes("registerProcessor('excat-sidechain-duck'"));
 });

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 
+import { getTierBudget } from '../core/device-tier';
 import type { ClipItem, Sequence } from '../core/types';
+import { excatIoScheduler } from './io-scheduler';
 import { evictOpfsCacheIfNeeded, recordOpfsCacheAccess } from './opfs-quota-lru';
 import type { ExcatStorageAdapter } from './storage';
 
@@ -65,10 +67,11 @@ export class SmartRenderCacheManager {
     projectId: string,
     nowMs = Date.now()
   ): Promise<number> {
-    if (!this.isIdle(nowMs)) return 0;
+    if (!getTierBudget().smartCache || !this.isIdle(nowMs) || excatIoScheduler.isPaused()) return 0;
+    await excatIoScheduler.whenIdle();
     let cachedCount = 0;
     for (const clip of Object.values(seq.clips)) {
-      if (!this.isIdle(nowMs)) break;
+      if (!getTierBudget().smartCache || !this.isIdle(nowMs) || excatIoScheduler.isPaused()) break;
       if (!isHeavyRenderClip(clip)) continue;
       if (this.getStatus(clip) === 'cached') continue;
       const buf = await renderClipFrame(clip);

@@ -19,6 +19,7 @@ const mediaSchema = z.object({
   rate: rateSchema.nullable(),
   duration: lenSchema,
   hasAudio: z.boolean(),
+  videoCodec: z.string().optional(),
 });
 
 const easeSchema = z.union([

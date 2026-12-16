@@ -67,6 +67,7 @@ export const MESSAGES_ID: ExcatMessages = {
     filtersHint: 'Pilih filter warna atau LUT studio di bawah untuk klip aktif.',
     adjustHint: 'Terapkan penyesuaian warna (Color Adjust / Vignette / Mono) pada klip.',
     addToTimelineTip: 'Tambahkan klip ke posisi playhead di timeline',
+    nonH264Warning: 'Format non-H.264: di luar target perangkat minimum, preview bisa lebih berat.',
   },
   monitor: {
     proxyScrub: 'Proxy Scrub',
@@ -142,6 +143,7 @@ export const MESSAGES_ID: ExcatMessages = {
     qualityHigh: 'VBR Tinggi',
     qualityMaster: 'VBR Master',
     qualityCbr: 'CBR Custom Mbps',
+    heavyModelBlocked: 'Tidak tersedia di perangkat ini (butuh RAM lebih besar) — memakai versi ringan.',
   },
   guide: {
     modalTitle: 'Panduan Cepat & Pintasan CapCut -> EXCat',

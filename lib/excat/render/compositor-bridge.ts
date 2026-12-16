@@ -20,6 +20,13 @@ export class ExcatCompositorBridge {
   private initStarted = false;
   public backend: CompositorBackendKind = 'canvas2d';
 
+  __setGpuForTest(gpu: ExcatWebGpuCompositor, surface: OffscreenCanvas): void {
+    this.initStarted = true;
+    this.gpu = gpu;
+    this.gpuSurface = surface;
+    this.backend = 'webgpu';
+  }
+
   async ensureInitialized(): Promise<CompositorBackendKind> {
     if (this.initStarted) return this.backend;
     this.initStarted = true;
@@ -27,7 +34,7 @@ export class ExcatCompositorBridge {
       this.backend = 'canvas2d';
       return this.backend;
     }
-    this.gpuSurface = new OffscreenCanvas(1920, 1080);
+    this.gpuSurface = new OffscreenCanvas(640, 360);
     this.gpu = await ExcatWebGpuCompositor.create(this.gpuSurface);
     this.backend = this.gpu ? 'webgpu' : 'canvas2d';
     return this.backend;
@@ -39,7 +46,7 @@ export class ExcatCompositorBridge {
     resolveSource: SourceFrameResolver,
     extras?: RenderLayerExtras
   ): void {
-    if (!this.gpu || !this.gpuSurface) {
+    if (!this.gpu || !this.gpuSurface || plan.activeTransition || (plan.subPlans && Object.keys(plan.subPlans).length > 0)) {
       renderFramePlanCanvas2D(ctx, plan, resolveSource, extras);
       return;
     }

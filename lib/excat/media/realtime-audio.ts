@@ -4,6 +4,7 @@ import type { ExcatDocument } from '../core/types';
 import { collectAudioClipSpecs, type AudioClipRenderSpec } from './audio-graph';
 import { dbToLinearGain } from './audio-loudness';
 import { AudioReactiveEngine } from './audio-reactive';
+import { applyRealtimeClipFades, prepareRealtimeClipPcm } from './audio-speed-map';
 import { resolveVoiceProfile } from './voice-fx-presets';
 import { buildWebAudioVoiceChain } from './web-audio-chain';
 
@@ -17,7 +18,7 @@ export class ExcatRealtimeAudioEngine {
   private analyserL: AnalyserNode | null = null;
   private analyserR: AnalyserNode | null = null;
   private reactiveEngine: AudioReactiveEngine | null = null;
-  private bufferCache = new WeakMap<Float32Array, AudioBuffer>();
+  private bufferCache = new WeakMap<Float32Array, Map<string, AudioBuffer>>();
   private irCache = new Map<string, AudioBuffer>();
   private activeNodes: AudioNode[] = [];
   private activeOscs: OscillatorNode[] = [];
@@ -45,12 +46,16 @@ export class ExcatRealtimeAudioEngine {
     return this.ctx;
   }
 
-  private getAudioBuffer(ctx: AudioContext, pcm: Float32Array): AudioBuffer {
-    const cached = this.bufferCache.get(pcm);
+  private getAudioBuffer(ctx: AudioContext, raw: Float32Array, key: string, makePcm: () => Float32Array): AudioBuffer {
+    let map = this.bufferCache.get(raw);
+    if (!map) { map = new Map(); this.bufferCache.set(raw, map); }
+    const cached = map.get(key);
     if (cached) return cached;
+    const pcm = makePcm();
     const buf = ctx.createBuffer(1, pcm.length, 48_000);
     buf.copyToChannel(new Float32Array(pcm), 0);
-    this.bufferCache.set(pcm, buf);
+    if (map.size >= 8) map.clear();
+    map.set(key, buf);
     return buf;
   }
 
@@ -66,20 +71,22 @@ export class ExcatRealtimeAudioEngine {
     if (spec.startSec + spec.durationSec <= playheadSec) return;
     const whenOffset = Math.max(0, spec.startSec - playheadSec) / shuttleAbs;
     const alreadyInSec = Math.max(0, playheadSec - spec.startSec);
-    const offsetSec = spec.sourceInSec + alreadyInSec * spec.rate;
-    const remSec = Math.max(0.01, (spec.durationSec - alreadyInSec) * spec.rate);
-    const buf = this.getAudioBuffer(ctx, pcm);
+    const prof = resolveVoiceProfile(spec.voiceEffectRaw);
+    const prep = prepareRealtimeClipPcm(pcm, spec, prof.pitchSemitones ?? 0);
+    const offsetSec = prep.curveBaked ? alreadyInSec : spec.sourceInSec + alreadyInSec * spec.rate;
+    const remSec = Math.max(0.01, (spec.durationSec - alreadyInSec) * (prep.curveBaked ? 1 : spec.rate));
+    const buf = this.getAudioBuffer(ctx, pcm, prep.key, () => prep.pcm);
     if (offsetSec >= buf.duration) return;
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = spec.loop;
-    const prof = resolveVoiceProfile(spec.voiceEffectRaw);
-    const semiMul = prof.pitchSemitones ? Math.pow(2, prof.pitchSemitones / 12) : 1;
-    src.playbackRate.value = Math.max(0.25, Math.min(4, spec.rate * shuttleAbs * semiMul));
+    src.playbackRate.value = Math.max(0.25, Math.min(4, (prep.curveBaked ? 1 : spec.rate) * shuttleAbs));
 
+    const baseGain = Math.max(0, Math.min(3, spec.volume * dbToLinearGain(spec.cachedLufsGainDb)));
     const gainNode = ctx.createGain();
-    gainNode.gain.value = Math.max(0, Math.min(3, spec.volume * dbToLinearGain(spec.cachedLufsGainDb)));
+    gainNode.gain.value = baseGain;
+    applyRealtimeClipFades(gainNode.gain, baseGain, ctx.currentTime + whenOffset, alreadyInSec, spec.durationSec, spec.fadeInSec, spec.fadeOutSec, shuttleAbs);
     const chain = buildWebAudioVoiceChain(ctx, src, spec.voiceEffectRaw, spec.voiceCleanup, this.irCache, spec.pan);
     chain.tail.connect(gainNode);
     gainNode.connect(ctx.destination);

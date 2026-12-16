@@ -3,7 +3,7 @@
 import { evaluateKeyframes, mapTimelineToSource } from '../core/keyframes';
 import { asLen, ticksToSeconds, type TickLen } from '../core/ticks';
 import type { ClipItem } from '../core/types';
-import { evaluateClipMotion, getEffectDescriptor, resolveEffectParams, type ResolvedEffect } from '../effects/index';
+import { evaluateClipMotion, getEffectDescriptor, resolveAliasedEffect, resolveEffectParams, type ResolvedEffect } from '../effects/index';
 import { computeStickerAnimationState } from '../text/stickers/sticker-motion';
 import type { PlannedLayer } from './frame-planner';
 
@@ -22,7 +22,7 @@ export function evalClipEffects(clip: ClipItem, progress: number): ResolvedEffec
         overrides[spec.key] = evaluateKeyframes(track, progress, base);
       }
     }
-    out.push({ instanceId: fx.id, effectId: fx.effectId, category: desc.category, params: resolveEffectParams(desc, fx.params, overrides) });
+    out.push(resolveAliasedEffect({ instanceId: fx.id, effectId: fx.effectId, category: desc.category, params: resolveEffectParams(desc, fx.params, overrides) }));
   }
   return out;
 }

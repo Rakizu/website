@@ -7,6 +7,7 @@ import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import type { Sequence } from '@/lib/excat/core/types';
 import type { JobProgress } from '@/lib/excat/host/job-runner';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
+import { ExcatPerfBadge } from './ui/ExcatPerfBadge';
 import { ExcatTooltipButton } from './ui/ExcatTooltipButton';
 
 interface ExcatTopBarProps {
@@ -124,6 +125,7 @@ export function ExcatTopBar({
             <Cpu className="w-3.5 h-3.5 text-[#00D4DA]" aria-hidden="true" />
           </ExcatTooltipButton>
         )}
+        <ExcatPerfBadge />
         <button
           type="button"
           onClick={onToggleLocale}

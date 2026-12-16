@@ -3,6 +3,7 @@
 
 import { useCallback } from 'react';
 import { beatsToMarkerCommands, detectAudioBeats } from '@/lib/excat/ai/beat-detector';
+import { CONCAT_PERMISSIVE_MODELS, isModelAllowed } from '@/lib/excat/ai/concat-model-catalog';
 import { applyFractionalStrokesToMask, ExcatMaskStore, type FractionalStroke } from '@/lib/excat/ai/mask-store';
 import { smoothCameraTrajectory } from '@/lib/excat/ai/motion-stabilizer';
 import { runCutoutInWorker } from '@/lib/excat/workers/worker-client';
@@ -42,6 +43,8 @@ export function useExcatAiTasks(params: {
   const runClipCutout = useCallback(async (clip: ClipItem) => {
     const asset = clip.mediaId ? doc.media[clip.mediaId] : undefined;
     if (!asset) { onNotice('Pilih klip media video terlebih dahulu.'); return; }
+    const isnet = CONCAT_PERMISSIVE_MODELS.find((m) => m.id === 'cutout-isnet');
+    if (isnet && !isModelAllowed(isnet).allowed) { onNotice(`Model AI >50 MB diblokir pada mode perangkat rendah.`); return; }
     const saved = await runner.run(`cutout:${clip.id}`, async ({ report }) =>
       runCutoutInWorker({ storage, projectId, asset, clip, framePool, onProgress: (pct) => report(pct, 'AI Cutout') }),
     onJob).finally(() => onJob(null));

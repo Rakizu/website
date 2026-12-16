@@ -67,6 +67,7 @@ export const MESSAGES_EN: ExcatMessages = {
     filtersHint: 'Pick a color filter or imported LUT below for the selected clip.',
     adjustHint: 'Apply tonal Color Adjust, Vignette, or Monochrome to the selected clip.',
     addToTimelineTip: 'Add clip to timeline at playhead',
+    nonH264Warning: 'Non-H.264 codec: outside minimum-spec hardware target, preview may lag.',
   },
   monitor: {
     proxyScrub: 'Proxy Scrub',
@@ -142,6 +143,7 @@ export const MESSAGES_EN: ExcatMessages = {
     qualityHigh: 'VBR High',
     qualityMaster: 'VBR Master',
     qualityCbr: 'CBR Custom Mbps',
+    heavyModelBlocked: 'Unavailable on this device (needs more RAM) — using lightweight fallback.',
   },
   guide: {
     modalTitle: 'Quick Guide & CapCut -> EXCat Shortcuts',

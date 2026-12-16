@@ -68,6 +68,7 @@ export interface ExcatMessages {
     readonly filtersHint: string;
     readonly adjustHint: string;
     readonly addToTimelineTip: string;
+    readonly nonH264Warning: string;
   };
   readonly monitor: {
     readonly proxyScrub: string;
@@ -143,6 +144,7 @@ export interface ExcatMessages {
     readonly qualityHigh: string;
     readonly qualityMaster: string;
     readonly qualityCbr: string;
+    readonly heavyModelBlocked: string;
   };
   readonly guide: {
     readonly modalTitle: string;

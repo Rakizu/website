@@ -15,10 +15,10 @@ const SDF_MAP: Readonly<Record<string, SdfMaskKind>> = {
   'transition:iris-round': 'iris-round', 'transition:iris-diamond': 'iris-diamond', 'transition:ae-cc-jaws': 'cc-jaws',
   'transition:camera-shutter': 'camera-shutter', 'transition:clock-wipe': 'clock', 'transition:heart-mask': 'heart',
   'transition:star-mask': 'star', 'transition:split-quad': 'split-quad', 'transition:barn-doors-v': 'barn-doors-v',
-  'transition:doors-open': 'doors-open', 'transition:doors-close': 'doors-open',
+  'transition:doors-open': 'doors-open', 'transition:doors-close': 'doors-close',
   'transition:blinds-h': 'blinds-h', 'transition:blinds-v': 'blinds-v',
   'transition:ae-linear-wipe': 'linear-angle', 'transition:ae-cc-light-wipe': 'linear-angle',
-  'transition:wipe-left': 'linear-angle', 'transition:luma-wipe': 'linear-angle', 'transition:curtain': 'linear-angle',
+  'transition:wipe-left': 'linear-angle', 'transition:curtain': 'linear-angle',
 };
 
 function sampleNearest(buf: Uint8ClampedArray, w: number, h: number, u: number, v: number): readonly [number, number, number] {
@@ -75,7 +75,7 @@ export function evalDualClipPixel(
     return mixRgb(sampleNearest(bufA, w, h, m.uA, m.vA), sampleNearest(bufB, w, h, m.uB, m.vB), smoothstep(0.35, 0.65, p));
   }
   if (id === 'transition:ripple-dissolve' || id === 'transition:liquid-warp') {
-    const rUv = evalRippleUv(u, v, p, aspect, 0.05, 18);
+    const rUv = evalRippleUv(u, v, p, aspect, 0.14, 24);
     return mixRgb(sampleNearest(bufA, w, h, rUv.u, rUv.v), sampleNearest(bufB, w, h, rUv.u, rUv.v), e);
   }
   if (id === 'transition:chromatic-zoom' || id === 'transition:vr-chroma-leaks') {
@@ -119,13 +119,27 @@ export function evalDualClipPixel(
     const sh = evalVoronoiShatter(u, v, e, Number(params.cols ?? 5), Number(params.rows ?? 4));
     return sh.showB ? [rB, gB, bB] : sampleNearest(bufA, w, h, sh.uA, sh.vA);
   }
+  if (id === 'transition:luma-wipe') {
+    const luma = (0.2126 * rA + 0.7152 * gA + 0.0722 * bA) / 255;
+    const f = Math.max(0.02, Math.min(0.4, Number(params.feather ?? 0.12)));
+    const alpha = Math.max(0, Math.min(1, (e + f - luma) / (2 * f)));
+    return mixRgb([rA, gA, bA], [rB, gB, bB], alpha * alpha * (3 - 2 * alpha));
+  }
   if (id === 'transition:pull-left' || id === 'transition:whip-left' || id === 'transition:slide-left' || id === 'transition:page-slide' || id === 'transition:pull-right' || id === 'transition:whip-right' || id === 'transition:slide-right' || id === 'transition:push-up' || id === 'transition:whip-up' || id === 'transition:push-down' || id === 'transition:whip-down') {
     const isH = id.includes('left') || id.includes('right') || id.includes('slide');
     const dir = id.includes('right') || id.includes('down') ? -1 : 1;
     const coord = (isH ? u : v) + dir * e;
     const showB = coord < 0 || coord > 1;
     const sc = showB ? coord - dir : coord;
-    return sampleNearest(showB ? bufB : bufA, w, h, isH ? sc : u, isH ? v : sc);
+    const src = showB ? bufB : bufA;
+    if (!id.startsWith('transition:whip-')) return sampleNearest(src, w, h, isH ? sc : u, isH ? v : sc);
+    const blur = 0.065 * Math.sin(Math.PI * p);
+    let sr = 0, sg = 0, sb = 0;
+    for (let k = -3; k <= 3; k += 1) {
+      const c = sampleNearest(src, w, h, (isH ? sc : u) + (isH ? k * 0.35 * blur : k * 0.1 * blur), (isH ? v : sc) + (isH ? k * 0.1 * blur : k * 0.35 * blur));
+      sr += c[0]; sg += c[1]; sb += c[2];
+    }
+    return [Math.round(sr / 7), Math.round(sg / 7), Math.round(sb / 7)];
   }
   if (id in SDF_MAP) {
     const sdf = evalSdfMaskAlpha(SDF_MAP[id], u, v, e, aspect, Number(params.feather ?? 0.06), id === 'transition:curtain' ? 90 : Number(params.angleDeg ?? 35), Number(params.blades ?? params.teeth ?? 6));
@@ -135,7 +149,9 @@ export function evalDualClipPixel(
     return [Math.min(255, Math.round(mixed[0] + 255 * glow)), Math.min(255, Math.round(mixed[1] + 230 * glow)), Math.min(255, Math.round(mixed[2] + 190 * glow))];
   }
   if (id === 'transition:rotate-zoom' || id === 'transition:spin-cw' || id === 'transition:spin-ccw' || id === 'transition:pull-in' || id === 'transition:pull-out' || id === 'transition:hyperzoom' || id === 'transition:crash-zoom' || id === 'transition:dolly-zoom' || id === 'transition:zoom-in' || id === 'transition:zoom-out' || id === 'transition:iris' || id === 'transition:ae-cc-radial-scale') {
-    const sA = evalSeamlessZoomScale(e, 1.5, 'out'), sB = evalSeamlessZoomScale(e, 1.5, 'in');
+    const zoomOut = id === 'transition:zoom-out' || id === 'transition:pull-out';
+    const sA = zoomOut ? Math.exp(-1.5 * e) : Math.exp(1.5 * e);
+    const sB = zoomOut ? Math.exp(1.5 * (1 - e)) : evalSeamlessZoomScale(e, 1.5, 'in');
     const th = id.includes('rotate') || id.includes('spin') ? e * Math.PI * (id.includes('ccw') ? -1 : 1) : 0;
     const ct = Math.cos(th), st = Math.sin(th);
     const dx = u - 0.5, dy = v - 0.5;

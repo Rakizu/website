@@ -109,8 +109,7 @@ export function useExcatSession() {
           file, projectId, playhead, storage: rt.storage, dispatcher,
           framePool: rt.framePool, runner: rt.runner, pcmMap: rt.pcmMap, visualCache: rt.visualCache, onJob: setJobProgress,
         });
-        if (added) lastId = added;
-        else setNotice(`Gagal menambahkan "${file.name}" ke timeline.`);
+        if (added) { lastId = added; const m = Object.values(dispatcher.getSnapshot().media).find((x) => x.name === file.name && x.videoCodec && !x.videoCodec.toLowerCase().startsWith('avc')); if (m) setNotice(`"${file.name}" (${m.videoCodec}): di luar target H.264.`); } else setNotice(`Gagal menambahkan "${file.name}" ke timeline.`);
       } catch (err) { setNotice(`Gagal impor "${file.name}": ${err instanceof Error ? err.message : 'Format tidak didukung'}`); }
     }
     if (lastId) setSelectedClipId(lastId);

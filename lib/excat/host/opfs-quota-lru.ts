@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { getTierBudget } from '../core/device-tier';
 import type { ExcatStorageAdapter } from './storage';
 
 export interface OpfsCacheEntry {
@@ -65,11 +66,12 @@ export async function evictOpfsCacheIfNeeded(
     }
   }
 
+  const maxCacheBytes = Math.min(OPFS_MAX_CACHE_BYTES, getTierBudget().opfsMaxBytes);
   let totalBytes = idx.entries.reduce((s, e) => s + e.bytes, 0);
   const sorted = [...idx.entries].sort((a, b) => a.lastAccessMs - b.lastAccessMs);
   const evictedPaths: string[] = [];
 
-  while (sorted.length > 1 && (totalBytes > OPFS_MAX_CACHE_BYTES || freeRatio < OPFS_MIN_FREE_RATIO)) {
+  while (sorted.length > 1 && (totalBytes > maxCacheBytes || freeRatio < OPFS_MIN_FREE_RATIO)) {
     const victim = sorted.shift();
     if (!victim) break;
     await storage.deletePath(victim.path).catch(() => undefined);
@@ -78,7 +80,7 @@ export async function evictOpfsCacheIfNeeded(
     if (estimateOverride && estimateOverride.quota > 0) {
       const reclaimedUsage = Math.max(0, estimateOverride.usage - evictedPaths.length * victim.bytes);
       freeRatio = Math.max(0, (estimateOverride.quota - reclaimedUsage) / estimateOverride.quota);
-    } else if (totalBytes <= OPFS_MAX_CACHE_BYTES * 0.7) {
+    } else if (totalBytes <= maxCacheBytes * 0.7) {
       freeRatio = OPFS_MIN_FREE_RATIO;
     }
   }

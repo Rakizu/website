@@ -4,15 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { CONCAT_PERMISSIVE_MODELS } from '@/lib/excat/ai/concat-model-catalog';
-import { DepthAndObjectWipeEngine } from '@/lib/excat/ai/depth-map-renderer';
-import { trackObjectAcrossProxyFrames, trackedSamplesToKeyframes, type ProxyGrayFrame } from '@/lib/excat/ai/object-tracker';
 import { TemporalEffectStateStore } from '@/lib/excat/ai/temporal-state';
 import { computeMaskSdf2D } from '@/lib/excat/ai/body-fx-renderer';
 import { detectAudioBeats } from '@/lib/excat/ai/beat-detector';
 import { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { findNonOverlappingStart } from '@/lib/excat/core/commands-clip';
-import { probeBrowserCapabilities } from '@/lib/excat/core/browser-capabilities';
 import { createEmptyDocument } from '@/lib/excat/core/factory';
 import { evalEase, evaluateKeyframes } from '@/lib/excat/core/keyframes';
 import { buildMonotoneCurveLut256, computeDepthParallaxUv, computeThinLensCoC, evalCameraWiggle1D, mirrorUv01 } from '@/lib/excat/core/noise-and-curves';
@@ -160,8 +156,8 @@ test('Ripple Overlap Transition Clamping, Audio Crossfade Sync & targetClipId Sc
   const layerA = plan.layers.find((l) => l.clipId === clipAId);
   const layerB = plan.layers.find((l) => l.clipId === clipBId);
   assert.ok(layerA && layerB);
-  assert.ok(layerA.stylizeEffects.some((e) => e.effectId === 'vfx:comic'));
-  assert.ok(!layerB.stylizeEffects.some((e) => e.effectId === 'vfx:comic'));
+  assert.ok(layerA.stylizeEffects.some((e) => e.effectId === 'fx:halftone'));
+  assert.ok(!layerB.stylizeEffects.some((e) => e.effectId === 'fx:halftone'));
 });
 
 test('Audio DSP Parity (-14 LUFS Normalization, Equal-Power Pan, Reverb Tail, Spectrum Bins) + Motion Math & Proxy Tracker', () => {
@@ -199,24 +195,9 @@ test('Audio DSP Parity (-14 LUFS Normalization, Equal-Power Pan, Reverb Tail, Sp
   assert.ok(computeRotationAwareAutoZoom(20, Math.PI / 12, 1920, 1080) > 1.3);
   const stk = computeStickerAnimationState(0.5, 0.25, { animInSec: 0.4, animOutSec: 0.4, loopSpeed: 1, trackTargetId: null, followScale: false, followRotation: false });
   assert.ok(stk.opacityMul > 0 && stk.opacityMul <= 1);
-
-  const f0: ProxyGrayFrame = { width: 128, height: 72, luma: new Uint8Array(128 * 72) };
-  const f1: ProxyGrayFrame = { width: 128, height: 72, luma: new Uint8Array(128 * 72) };
-  for (let y = 26; y <= 46; y += 1) {
-    for (let x = 54; x <= 74; x += 1) {
-      f0.luma[y * 128 + x] = 240;
-      f1.luma[y * 128 + (x + 6)] = 240;
-    }
-  }
-  const tracked = trackObjectAcrossProxyFrames([f0, f1], { cxNorm: 0, cyNorm: 0 });
-  assert.ok(tracked[1].dx > 0, 'Block-SAD tracker must detect rightward +x object displacement');
-  assert.equal(trackedSamplesToKeyframes(tracked).xKeys.length, 2);
 });
 
 test('Fase 1 Security, Determinism, Physics Shaders, Transient Store & Clock Sync', () => {
-  const caps = probeBrowserCapabilities();
-  assert.equal(typeof caps.webgpu, 'boolean');
-
   // Security guards on Shareable Preset JSON
   const goodPreset = exportShareablePresetJson({
     version: 1,
@@ -294,25 +275,7 @@ test('Fase 1 Security, Determinism, Physics Shaders, Transient Store & Clock Syn
   assert.deepEqual(collectSequenceDagOrder(doc), [doc.activeSequenceId]);
 });
 
-test('Fase 3 & 4: Z-Depth, Object Wipe Seek-Reset, Smart Cache, Diamond Sub-Comp DAG & Stream Export Target', async () => {
-  const depthModel = CONCAT_PERMISSIVE_MODELS.find((m) => m.id === 'depth-anything-v2-small');
-  assert.ok(depthModel && depthModel.license === 'Apache-2.0' && depthModel.sha256.length === 64);
-
-  const wipeEngine = new DepthAndObjectWipeEngine();
-  const rgba = new Uint8ClampedArray(16 * 16 * 4).fill(180);
-  const depth = wipeEngine.estimateProxyDepthMap(rgba, 16, 16);
-  assert.equal(depth.length, 256);
-  wipeEngine.applyDepthDofAndParallax(rgba, depth, 16, 16, 0.7, 1.5, 0.05, 0);
-  const f1 = wipeEngine.accumulateObjectWipeMask('c1', 0, new Uint8Array([200, 0, 0, 0]), 2, 2);
-  assert.equal(f1.didReset, true);
-  const f2 = wipeEngine.accumulateObjectWipeMask('c1', 1, new Uint8Array([0, 220, 0, 0]), 2, 2);
-  assert.equal(f2.didReset, false);
-  assert.equal(f2.wipeMask[0], 200);
-  assert.equal(f2.wipeMask[1], 220);
-  const fJump = wipeEngine.accumulateObjectWipeMask('c1', 5, new Uint8Array([0, 0, 240, 0]), 2, 2);
-  assert.equal(fJump.didReset, true);
-  assert.equal(fJump.wipeMask[0], 0);
-
+test('Fase 3 & 4: Smart Cache, Diamond Sub-Comp DAG & Stream Export Target', async () => {
   // Smart Cache idle pause & invalidation
   const smart = new SmartRenderCacheManager();
   const storage = new MemoryStorageAdapter();

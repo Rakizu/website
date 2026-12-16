@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output } from 'mediabunny';
+import { getTierBudget } from '../core/device-tier';
 import { evictOpfsCacheIfNeeded, recordOpfsCacheAccess } from './opfs-quota-lru';
 import { hashStringHex, writeAtomic, type ExcatStorageAdapter } from './storage';
 
@@ -35,7 +36,9 @@ export async function ensureVideoProxy(
   fingerprint: string,
   opts?: { readonly onProgress?: (percent: number) => void; readonly signal?: AbortSignal }
 ): Promise<{ readonly cachePath: string; readonly cached: boolean }> {
-  const cachePath = proxyCachePath(projectId, fingerprint, 1);
+  const keyFrameSec = getTierBudget().proxyKeyFrameSec;
+  const recipeVersion = Math.round(100 + keyFrameSec * 100);
+  const cachePath = proxyCachePath(projectId, fingerprint, recipeVersion);
   if (await storage.exists(cachePath)) {
     opts?.onProgress?.(100);
     return { cachePath, cached: true };
@@ -58,7 +61,7 @@ export async function ensureVideoProxy(
         width: proxyDims.width,
         height: proxyDims.height,
         // Dense keyframe spacing keeps scrub seek latency down to a few ms per frame.
-        keyFrameInterval: 0.05,
+        keyFrameInterval: keyFrameSec,
         forceTranscode: true,
       },
       audio: { discard: true },

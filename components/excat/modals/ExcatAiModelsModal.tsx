@@ -3,8 +3,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Cpu, Download, ShieldCheck, Trash2, X } from 'lucide-react';
-import { CONCAT_PERMISSIVE_MODELS, fetchAndVerifyModelToOpfs, isConcatModelCachedInOpfs, type ConcatModelEntry } from '@/lib/excat/ai/concat-model-catalog';
-import type { ExcatLocale } from '@/lib/excat/i18n/index';
+import { CONCAT_PERMISSIVE_MODELS, fetchAndVerifyModelToOpfs, isConcatModelCachedInOpfs, isModelAllowed, type ConcatModelEntry } from '@/lib/excat/ai/concat-model-catalog';
+import { getExcatMessages, type ExcatLocale } from '@/lib/excat/i18n/index';
 
 interface ExcatAiModelsModalProps {
   readonly open: boolean;
@@ -14,6 +14,7 @@ interface ExcatAiModelsModalProps {
 }
 
 export function ExcatAiModelsModal({ open, locale, onClose, onClearAiCache }: ExcatAiModelsModalProps) {
+  const msg = getExcatMessages(locale);
   const [cachedIds, setCachedIds] = useState<Record<string, boolean>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pct, setPct] = useState(0);
@@ -66,11 +67,15 @@ export function ExcatAiModelsModal({ open, locale, onClose, onClearAiCache }: Ex
             {CONCAT_PERMISSIVE_MODELS.map((m) => {
               const ready = Boolean(cachedIds[m.id]);
               const isBusy = busyId === m.id;
+              const gate = isModelAllowed(m);
               return (
                 <div key={m.id} className="p-2 rounded-lg bg-[#202026] border border-white/10 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-semibold text-white truncate">{m.label}</div>
-                    <div className="text-[10px] text-[#A1A1AA]">{(m.bytes / 1_048_576).toFixed(1)} MB · {m.license} · {m.runtime}</div>
+                    <div className="text-[10px] text-[#A1A1AA]">
+                      {(m.bytes / 1_048_576).toFixed(1)} MB · {m.license} · {m.runtime}
+                      {!gate.allowed && !ready && <span className="ml-1.5 text-amber-300">· {msg.modals.heavyModelBlocked}</span>}
+                    </div>
                   </div>
                   {ready ? (
                     <span className="px-2 py-0.5 rounded bg-[#34D399]/15 text-[#34D399] font-mono text-[10px] inline-flex items-center gap-1 shrink-0">
@@ -78,9 +83,9 @@ export function ExcatAiModelsModal({ open, locale, onClose, onClearAiCache }: Ex
                       <span>{m.bundledLocal ? 'Bundled' : 'Cached'}</span>
                     </span>
                   ) : (
-                    <button type="button" disabled={Boolean(busyId)} onClick={() => { void downloadModel(m); }} className="h-7 px-2 rounded bg-[#00D4DA]/15 hover:bg-[#00D4DA]/25 text-[#00D4DA] font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0">
+                    <button type="button" disabled={Boolean(busyId) || !gate.allowed} title={!gate.allowed ? msg.modals.heavyModelBlocked : undefined} onClick={() => { void downloadModel(m); }} className="h-7 px-2 rounded bg-[#00D4DA]/15 hover:bg-[#00D4DA]/25 text-[#00D4DA] font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0">
                       <Download className="w-3 h-3" aria-hidden="true" />
-                      <span>{isBusy ? `${pct}%` : 'Fetch'}</span>
+                      <span>{isBusy ? `${pct}%` : gate.allowed ? 'Fetch' : '50MB+'}</span>
                     </button>
                   )}
                 </div>

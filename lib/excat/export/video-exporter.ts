@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { AudioSample, CanvasSource, Output } from 'mediabunny';
+import { CanvasSource, Output } from 'mediabunny';
 import { asLen, frameToTicks, ticksPerFrame, ticksToSeconds, type TickLen } from '../core/ticks';
 import type { ExcatDocument } from '../core/types';
 import { TemporalEffectStateStore } from '../ai/temporal-state';
@@ -10,7 +10,7 @@ import type { MediaFramePool } from '../media/frame-decoder';
 import { ExcatCompositorBridge } from '../render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '../render/frame-planner';
 import { estimateVideoBitrateBps, type ExportVideoSpec } from './export-capabilities';
-import { createExportCanvas, createOutputFormat, setupOfflineExportAudio } from './export-surface';
+import { createExportCanvas, createOutputFormat, feedStreamingExportAudio, setupOfflineExportAudio } from './export-surface';
 import { createExportTarget, probeBestEncoderMode, type ExportEncoderMode, type ExportSinkMode, type FileSystemFileHandleLike } from './stream-target';
 
 export interface ExportProgressEvent {
@@ -78,7 +78,7 @@ export async function exportTimelineVideo(params: {
   output.addVideoTrack(videoSource, { frameRate: fpsVal });
 
   const temporalStore = new TemporalEffectStateStore();
-  const { audioSource, audioPlanar, spectrumCache } = setupOfflineExportAudio({ output, doc, sequenceId, spec, pcmByMediaId, durSec, fpsVal });
+  const { audioSource, audioSpecs, spectrumCache } = setupOfflineExportAudio({ output, doc, sequenceId, spec, pcmByMediaId, durSec, fpsVal });
 
   await output.start();
   let lastPct = 0;
@@ -120,11 +120,9 @@ export async function exportTimelineVideo(params: {
       onProgress?.({ frame: f + 1, totalFrames, percent: pct, stage: 'video', fps: exportFps, etaSec: (totalFrames - f - 1) / Math.max(0.1, exportFps), encoderMode: probe.mode, sinkMode: targetHandle.sinkMode });
     }
 
-    if (audioSource && audioPlanar) {
+    if (audioSource && pcmByMediaId && audioSpecs.length > 0) {
       onProgress?.({ frame: totalFrames, totalFrames, percent: 95, stage: 'audio' });
-      const sample = new AudioSample({ data: audioPlanar, format: 'f32-planar', numberOfChannels: 2, sampleRate: 48_000, timestamp: 0 });
-      await audioSource.add(sample);
-      sample.close();
+      await feedStreamingExportAudio({ audioSource, audioSpecs, pcmByMediaId, durSec });
     }
 
     onProgress?.({ frame: totalFrames, totalFrames, percent: 98, stage: 'mux' });

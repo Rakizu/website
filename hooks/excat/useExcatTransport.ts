@@ -2,15 +2,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ticksToSeconds, type FrameRate, type Tick } from '@/lib/excat/core/ticks';
+import { TemporalEffectStateStore } from '@/lib/excat/ai/temporal-state';
+import { startMemoryPressureMonitor } from '@/lib/excat/core/memory-pressure';
+import { ticksToFrame, ticksToSeconds, type FrameRate, type Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument } from '@/lib/excat/core/types';
 import { computeSequenceDuration } from '@/lib/excat/export/video-exporter';
+import { excatIoScheduler } from '@/lib/excat/host/io-scheduler';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { ExcatPlaybackClock, type PlaybackSnapshot } from '@/lib/excat/media/playback-clock';
 import { ExcatRealtimeAudioEngine, type StereoLevels } from '@/lib/excat/media/realtime-audio';
 import type { TransientPlayheadListener } from '@/lib/excat/media/transient-store';
 import { ExcatCompositorBridge, type CompositorBackendKind } from '@/lib/excat/render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '@/lib/excat/render/frame-planner';
+import { clearSurfacePool } from '@/lib/excat/render/surface-pool';
+import { RenderTelemetryReporter, resolveAdaptiveLongSide, scaleDimensionsToLongSide, startLongTaskDownstepMonitor, stepDownQualityMode } from './transport-adaptive';
 
 export type PreviewQualityMode = 'auto' | 'full' | 'half' | 'proxy';
 
@@ -24,6 +29,8 @@ export function useExcatTransport(
     const audio = new ExcatRealtimeAudioEngine();
     const clock = new ExcatPlaybackClock({ restingDelayMs: 180, audioTimeSecProvider: () => audio.getOutputTimestampSec() });
     const compositor = new ExcatCompositorBridge();
+    const temporalStore = new TemporalEffectStateStore();
+    const telemetry = new RenderTelemetryReporter();
     let cached: PlaybackSnapshot = clock.getSnapshot();
     const getStableSnapshot = (): PlaybackSnapshot => {
       const next = clock.getSnapshot();
@@ -33,12 +40,17 @@ export function useExcatTransport(
       cached = next;
       return cached;
     };
-    return { clock, audio, compositor, getStableSnapshot };
+    return { clock, audio, compositor, temporalStore, telemetry, getStableSnapshot };
   });
 
   const [stereoLevels, setStereoLevels] = useState<StereoLevels>({ leftNorm: 0, rightNorm: 0 });
-  const [previewQuality, setPreviewQuality] = useState<PreviewQualityMode>('auto');
+  const [previewQuality, setPreviewQualityState] = useState<PreviewQualityMode>('auto');
   const [gpuBackend, setGpuBackend] = useState<CompositorBackendKind>('canvas2d');
+  const autoDownstepRef = useRef(0);
+  const setPreviewQuality = useCallback((mode: PreviewQualityMode) => {
+    autoDownstepRef.current = 0;
+    setPreviewQualityState(mode);
+  }, []);
 
   const snap = useSyncExternalStore(store.clock.subscribe, store.getStableSnapshot, store.getStableSnapshot);
   const durationTicks = computeSequenceDuration(doc);
@@ -58,10 +70,12 @@ export function useExcatTransport(
         state.pending = null;
         const canvas = canvasRef.current;
         if (!canvas) continue;
+        const tRender0 = performance.now();
         const { doc: curDoc, framePool: pool, previewQuality: pq, snap: curSnap } = latestRef.current;
         const rawPlan = planFrame(curDoc, target);
-        const scale = pq === 'half' ? 0.5 : 1;
-        const plan = { ...rawPlan, width: Math.max(160, Math.round(rawPlan.width * scale)), height: Math.max(90, Math.round(rawPlan.height * scale)) };
+        const capLongSide = resolveAdaptiveLongSide(pq, curSnap.playing, autoDownstepRef.current);
+        const scaled = scaleDimensionsToLongSide(rawPlan.width, rawPlan.height, capLongSide);
+        const plan = { ...rawPlan, width: scaled.width, height: scaled.height };
         if (canvas.width !== plan.width) canvas.width = plan.width;
         if (canvas.height !== plan.height) canvas.height = plan.height;
         const ctx = canvas.getContext('2d');
@@ -74,12 +88,14 @@ export function useExcatTransport(
           if (layer.kind === 'media' && layer.mediaId) {
             const clip = seq?.clips[layer.clipId];
             const tSec = ticksToSeconds(layer.sourceTime);
-            const img = await pool.getFrame(layer.mediaId, tSec, mode, { reversed: Boolean(clip?.reversed) });
+            const img = await pool.getFrame(layer.mediaId, tSec, mode, { reversed: Boolean(clip?.reversed), maxLongSide: capLongSide > 0 ? capLongSide : undefined });
             if (img) sources.set(layer.clipId, img);
-            if (curSnap.playing) pool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08, tSec + 0.12], mode);
+            if (curSnap.playing) pool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08], mode);
           }
         }
-        store.compositor.render(ctx, plan, (layer: PlannedLayer) => sources.get(layer.clipId) ?? null);
+        const frameIndex = seq ? ticksToFrame(target, seq.frame.rate) : 0;
+        store.compositor.render(ctx, plan, (layer: PlannedLayer) => sources.get(layer.clipId) ?? null, { temporalStore: store.temporalStore, frameIndex });
+        store.telemetry.recordFrame(performance.now() - tRender0, Math.max(plan.width, plan.height), store.clock.getDroppedFrameCount());
       }
     } finally {
       state.busy = false;
@@ -88,11 +104,26 @@ export function useExcatTransport(
 
   useEffect(() => {
     void store.compositor.ensureInitialized().then(setGpuBackend);
+    const stopMem = startMemoryPressureMonitor((lvl) => {
+      latestRef.current.framePool.trimCache(lvl === 'critical' ? 0.25 : 0.5);
+      if (lvl === 'critical') clearSurfacePool();
+    });
+    const stopLong = startLongTaskDownstepMonitor(() => {
+      autoDownstepRef.current = Math.min(2, autoDownstepRef.current + 1);
+      setPreviewQualityState((cur) => stepDownQualityMode(cur));
+    });
     return () => {
+      stopLong();
+      stopMem();
       store.audio.dispose();
       store.compositor.dispose();
     };
   }, [store]);
+
+  useEffect(() => {
+    if (snap.playing || !snap.resting) excatIoScheduler.pauseBackground();
+    else excatIoScheduler.resumeBackground();
+  }, [snap.playing, snap.resting]);
 
   useEffect(() => {
     let rafId = 0;
@@ -133,21 +164,8 @@ export function useExcatTransport(
   const shuttle = useCallback((dir: -1 | 0 | 1) => store.clock.shuttle(dir), [store]);
 
   return {
-    ...snap,
-    durationTicks,
-    stereoLevels,
-    previewQuality,
-    setPreviewQuality,
-    gpuBackend,
-    clock: store.clock,
-    transient: store.clock.transient,
-    getPlayhead,
-    subscribePlayhead,
-    play,
-    pause,
-    toggle,
-    seek,
-    stepFrame,
-    shuttle,
+    ...snap, durationTicks, stereoLevels, previewQuality, setPreviewQuality, gpuBackend,
+    clock: store.clock, transient: store.clock.transient,
+    getPlayhead, subscribePlayhead, play, pause, toggle, seek, stepFrame, shuttle,
   };
 }

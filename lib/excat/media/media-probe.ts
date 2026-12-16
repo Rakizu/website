@@ -69,6 +69,7 @@ export async function probeMediaBlob(
       const avgFps = metrics && 'averageFrameRate' in metrics && typeof metrics.averageFrameRate === 'number'
         ? metrics.averageFrameRate
         : 30;
+      const videoCodec = videoTrack.codec ?? undefined;
       return {
         id: meta.id,
         name: meta.name,
@@ -79,6 +80,7 @@ export async function probeMediaBlob(
         rate: snapFloatFpsToFrameRate(avgFps),
         duration: asLen(Math.max(1, secondsToTicks(Math.max(0.05, durationSec)))),
         hasAudio: Boolean(audioTrack),
+        ...(videoCodec ? { videoCodec } : {}),
       };
     }
 

@@ -14,6 +14,7 @@ export interface MediaAsset {
   readonly rate: FrameRate | null;
   readonly duration: TickLen;
   readonly hasAudio: boolean;
+  readonly videoCodec?: string;
 }
 
 export interface CanvasFrameSpec {
