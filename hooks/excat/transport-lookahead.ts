@@ -3,7 +3,7 @@
 
 import { getCoreExecutionProfile } from '@/lib/excat/core/device-tier';
 import { sampleSpeedAt } from '@/lib/excat/core/keyframes';
-import { asLen, secondsToTicks, ticksToSeconds, type Tick } from '@/lib/excat/core/ticks';
+import { secondsToTicks, ticksToSeconds, type Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument } from '@/lib/excat/core/types';
 import type { DecodeQualityMode, MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import type { LiveVideoPool } from '@/lib/excat/media/live-video-pool';
@@ -53,22 +53,22 @@ export function prewarmUpcomingTimelineWindow(
   doc: ExcatDocument,
   playhead: Tick,
   pool: MediaFramePool,
-  liveVideos: LiveVideoPool
+  liveVideos: LiveVideoPool,
+  preferProxy = true
 ): void {
   const seq = doc.sequences[doc.activeSequenceId];
   if (!seq) return;
   const profile = getCoreExecutionProfile();
   const horizonEnd = playhead + secondsToTicks(profile.lookaheadSec);
   const candidates = Object.values(seq.clips)
-    .filter((c) => !c.disabled && c.kind === 'media' && c.mediaId && !c.reversed && c.start + c.length > playhead && c.start <= horizonEnd)
+    .filter((c) => !c.disabled && c.kind === 'media' && c.mediaId && !c.reversed && c.start > playhead && c.start <= horizonEnd)
     .sort((a, b) => a.start - b.start)
     .slice(0, profile.maxLiveVideoSlots);
 
   for (const clip of candidates) {
     if (!clip.mediaId || doc.media[clip.mediaId]?.kind !== 'video') continue;
-    const blob = pool.getMediaBlob(clip.mediaId, false);
+    const blob = pool.getMediaBlob(clip.mediaId, preferProxy);
     if (!blob) continue;
-    const startSec = ticksToSeconds(clip.sourceIn) + (playhead > clip.start ? ticksToSeconds(asLen(playhead - clip.start)) : 0);
-    liveVideos.prewarmAt(clip.id, clip.mediaId, blob, Math.max(0, startSec));
+    liveVideos.prewarmAt(clip.id, clip.mediaId, blob, Math.max(0, ticksToSeconds(clip.sourceIn)));
   }
 }

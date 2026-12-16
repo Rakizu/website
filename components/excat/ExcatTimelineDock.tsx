@@ -15,8 +15,10 @@ import { ExcatClipContextMenu } from './timeline/ExcatClipContextMenu';
 import { ExcatSequenceTabs } from './timeline/ExcatSequenceTabs';
 import { ExcatTimelineCanvas } from './timeline/ExcatTimelineCanvas';
 import { ExcatTimelineClipCard } from './timeline/ExcatTimelineClipCard';
+import { ExcatTimelineRuler } from './timeline/ExcatTimelineRuler';
 import { ExcatTimelineToolbar } from './timeline/ExcatTimelineToolbar';
 import { ExcatTimelineTrackHeaders } from './timeline/ExcatTimelineTrackHeaders';
+import { useTimelineScrollViewport } from './timeline/useTimelineScrollViewport';
 
 interface ExcatTimelineDockProps {
   readonly doc: ExcatDocument;
@@ -45,6 +47,7 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; clip: ClipItem } | null>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
+  const { scrollLeft, viewportWidth } = useTimelineScrollViewport(trackScrollRef);
 
   const sequence = p.doc.sequences[p.doc.activeSequenceId];
   const labels = getTimelineToolLabels(p.locale);
@@ -116,23 +119,16 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
           className="flex-1 min-w-0 overflow-auto relative bg-[#0E0E11]"
         >
           <div style={{ width: timelineWidthPx }} className="relative min-h-full">
-            <div
+            <ExcatTimelineRuler
+              scrollLeft={scrollLeft} viewportWidth={viewportWidth} totalSec={totalSec} pxPerSec={pxPerSec} markers={sequence.markers}
               onPointerDown={touchG.onRulerPointerDown} onPointerMove={touchG.onRulerPointerMove}
               onPointerUp={touchG.onRulerPointerEnd} onPointerCancel={touchG.onRulerPointerEnd}
-              className="h-6 border-b border-white/10 bg-[#161619] relative cursor-ew-resize select-none touch-none"
-            >
-              {Array.from({ length: Math.ceil(totalSec) + 1 }, (_, s) => (
-                <div key={s} style={{ left: s * pxPerSec }} className="absolute top-0 bottom-0 border-l border-white/15 pl-1 text-[9px] font-mono text-[#71717A]">{s}s</div>
-              ))}
-              {sequence.markers.map((m) => (
-                <div key={m.id} style={{ left: Math.round(ticksToSeconds(m.at) * pxPerSec) }} title={m.label} className="absolute bottom-0 w-1.5 h-2.5 bg-[#00D4DA]" />
-              ))}
-            </div>
+            />
 
             <div className="relative">
               <ExcatTimelineCanvas
                 doc={p.doc} visualLanes={visualLanes} selectedClipId={p.selectedClipId} pxPerSec={pxPerSec} widthPx={timelineWidthPx}
-                toolMode={p.toolMode} visualCache={p.visualCache} onSelectClip={p.onSelectClip}
+                scrollLeft={scrollLeft} viewportWidth={viewportWidth} toolMode={p.toolMode} visualCache={p.visualCache} onSelectClip={p.onSelectClip}
                 onBladeSplit={(clipId, at) => p.dispatcher.dispatch({ op: 'clipSplit', clipIds: [clipId], at })}
                 onOpenContextMenu={(x, y, clip) => setCtxMenu({ x, y, clip })}
                 onLongPressStart={touchG.startLongPress} onLongPressMove={touchG.moveLongPress} onLongPressEnd={touchG.cancelLongPress}

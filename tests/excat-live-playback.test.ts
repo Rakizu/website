@@ -132,14 +132,12 @@ test('ExcatWebGpuCompositor uses zero-copy importExternalTexture for external vi
     }),
   };
   const mockCtx = { configure() {}, getCurrentTexture: () => ({ createView: () => ({}) }) };
-  const CompClass = ExcatWebGpuCompositor as unknown as {
-    new (d: unknown, c: unknown, p: unknown, ep: unknown, s: unknown, ub: unknown, lt: unknown): ExcatWebGpuCompositor;
-  };
-  const comp = new CompClass(mockDevice, mockCtx, { getBindGroupLayout: () => ({}) }, { getBindGroupLayout: () => ({}) }, {}, {}, { createView: () => ({}), destroy() {} });
+  const comp = ExcatWebGpuCompositor.createForTest(mockDevice as never, mockCtx);
   const uniforms = new Float32Array(24);
 
   const extSrc = { __isExternalVideo: true, readyState: 4, videoWidth: 1280, videoHeight: 720 } as unknown as CanvasImageSource;
   comp.renderLayerUniforms(extSrc, uniforms);
+  comp.flushFrame();
   assert.equal(importCalls, 1);
   assert.equal(copyTexCalls, 0);
   assert.equal(excatHardwareChannel.getStats().activeRenderPath, 'webgpu-external-0copy');

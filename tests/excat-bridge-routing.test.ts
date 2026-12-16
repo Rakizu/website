@@ -36,8 +36,12 @@ function makeFakeCtx() {
 
 function makeBridgeWithFullTestGpu() {
   let passSubmits = 0;
+  let renderPasses = 0;
+  let writeTexCalls = 0;
+  let triggerLost: (() => void) | null = null;
+  const lostPromise = new Promise<{ reason?: string }>((resolve) => { triggerLost = () => resolve({ reason: 'destroyed' }); });
   const mockDevice: GpuDeviceLike = {
-    queue: { writeBuffer() {}, writeTexture() {}, copyExternalImageToTexture() {}, submit() { passSubmits += 1; } },
+    queue: { writeBuffer() {}, writeTexture() { writeTexCalls += 1; }, copyExternalImageToTexture() {}, submit() { passSubmits += 1; } },
     createShaderModule: () => ({}),
     createBuffer: () => ({}),
     createSampler: () => ({}),
@@ -46,23 +50,24 @@ function makeBridgeWithFullTestGpu() {
     createBindGroup: () => ({}),
     importExternalTexture: () => ({}),
     createCommandEncoder: () => ({
-      beginRenderPass: () => ({ setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }),
+      beginRenderPass: () => { renderPasses += 1; return { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }; },
       finish: () => ({}),
     }),
+    lost: lostPromise,
   };
   const mockCtx = { configure() {}, getCurrentTexture: () => ({ createView: () => ({}) }) };
   const gpu = ExcatWebGpuCompositor.createForTest(mockDevice, mockCtx, 'bgra8unorm', true);
   const fakeSurface = { width: 320, height: 180 } as unknown as OffscreenCanvas;
   const bridge = new ExcatCompositorBridge();
   bridge.__setGpuForTest(gpu, fakeSurface);
-  return { bridge, getPassSubmits: () => passSubmits };
+  return { bridge, gpu, getPassSubmits: () => passSubmits, getRenderPasses: () => renderPasses, getWriteTexCalls: () => writeTexCalls, triggerLost: () => triggerLost?.() };
 }
 
 test('Bridge Routing: activeTransition runs native WebGPU dual-clip transition pass (zero Canvas2D fallback)', () => {
   excatHardwareChannel.resetForTest();
   setTierOverride('high');
   try {
-    const { bridge, getPassSubmits } = makeBridgeWithFullTestGpu();
+    const { bridge, getPassSubmits, getRenderPasses } = makeBridgeWithFullTestGpu();
     const lA = makeLayer({ clipId: 'a', mediaId: 'ma' });
     const lB = makeLayer({ clipId: 'b', mediaId: 'mb' });
     const plan: FramePlan = {
@@ -73,8 +78,10 @@ test('Bridge Routing: activeTransition runs native WebGPU dual-clip transition p
     const fakeSrc = { __isExternalVideo: true, readyState: 4, videoWidth: 320, videoHeight: 180 } as unknown as CanvasImageSource;
     const { ctx } = makeFakeCtx();
     bridge.render(ctx, plan, () => fakeSrc);
-    assert.ok(getPassSubmits() >= 3, `Expected ClipA + ClipB + Transition WebGPU submits, got ${getPassSubmits()}`);
+    assert.equal(getPassSubmits(), 1, `Expected single queue.submit for A+B+Transition, got ${getPassSubmits()}`);
+    assert.ok(getRenderPasses() >= 3, `Expected ClipA + ClipB + Transition passes >= 3, got ${getRenderPasses()}`);
     assert.equal(excatHardwareChannel.getStats().activeRenderPath, 'webgpu-transition');
+    assert.equal(excatHardwareChannel.getStats().lastFrameSubmits, 1);
   } finally {
     setTierOverride(null);
   }
@@ -84,7 +91,7 @@ test('Bridge Routing: nested subPlans execute directly inside WebGPU texture cac
   excatHardwareChannel.resetForTest();
   setTierOverride('mid');
   try {
-    const { bridge, getPassSubmits } = makeBridgeWithFullTestGpu();
+    const { bridge, getPassSubmits, getRenderPasses } = makeBridgeWithFullTestGpu();
     const childPlan: FramePlan = {
       sequenceId: 'sub', at: 0 as FramePlan['at'], width: 320, height: 180, background: '#000',
       layers: [makeLayer({ clipId: 'childMedia', mediaId: 'mChild' })],
@@ -96,7 +103,8 @@ test('Bridge Routing: nested subPlans execute directly inside WebGPU texture cac
     };
     const fakeSrc = { width: 320, height: 180 } as unknown as CanvasImageSource;
     bridge.render(makeFakeCtx().ctx, plan, () => fakeSrc);
-    assert.ok(getPassSubmits() >= 2, `Expected subcomp + parent WebGPU submits, got ${getPassSubmits()}`);
+    assert.equal(getPassSubmits(), 1, `Expected single queue.submit for subcomp+parent, got ${getPassSubmits()}`);
+    assert.ok(getRenderPasses() >= 2, `Expected subcomp + parent render passes >= 2, got ${getRenderPasses()}`);
   } finally {
     setTierOverride(null);
   }
@@ -116,18 +124,58 @@ test('Bridge Routing: stacked stylize, parameterized masks & crop run in webgpu-
   assert.equal(mapped.supported, true, 'Multi-pass WebGPU must support stacked stylize + parameterized mask + crop');
   assert.ok(mapped.extraPasses.length >= 3);
 
-  const { bridge, getPassSubmits } = makeBridgeWithFullTestGpu();
+  const { bridge, getPassSubmits, getRenderPasses } = makeBridgeWithFullTestGpu();
   const plan: FramePlan = {
     sequenceId: 'main', at: 0 as FramePlan['at'], width: 640, height: 360, background: '#000',
     layers: [stacked],
   };
   const fakeSrc = { width: 640, height: 360 } as unknown as CanvasImageSource;
   bridge.render(makeFakeCtx().ctx, plan, () => fakeSrc);
-  assert.ok(getPassSubmits() >= 4);
+  assert.equal(getPassSubmits(), 1);
+  assert.ok(getRenderPasses() >= 4);
   assert.equal(excatHardwareChannel.getStats().activeRenderPath, 'webgpu-multipass');
 
   // Verify Canvas2D fallback engages ONLY when GPU is absent
   const cpuOnly = new ExcatCompositorBridge();
   cpuOnly.render(makeFakeCtx().ctx, plan, () => fakeSrc);
   assert.equal(excatHardwareChannel.getStats().activeRenderPath, 'canvas2d');
+});
+
+test('F3: uploadCurveLut1D skips identical curves, beforeWrite prevents W-a-R hazard, and device.lost falls back cleanly', async () => {
+  excatHardwareChannel.resetForTest();
+  const { bridge, gpu, getPassSubmits, getRenderPasses, getWriteTexCalls, triggerLost } = makeBridgeWithFullTestGpu();
+
+  const curve = new Uint8Array(256);
+  for (let i = 0; i < 256; i += 1) curve[i] = i;
+  gpu.uploadCurveLut1D(curve);
+  const wAfterFirst = getWriteTexCalls();
+  gpu.uploadCurveLut1D(new Uint8Array(curve));
+  assert.equal(getWriteTexCalls(), wAfterFirst, 'Identical curve should not re-upload');
+  curve[10] = 200;
+  gpu.uploadCurveLut1D(curve);
+  assert.equal(getWriteTexCalls(), wAfterFirst + 1, 'Changed curve must upload once');
+
+  // Queue W-a-R hazard: two tex2d renders using shared sourceTex in one un-flushed frame must auto-flush
+  gpu.encoder.beginFrame();
+  const u = new Float32Array(24);
+  const fakeImg = { width: 100, height: 100 } as unknown as CanvasImageSource;
+  gpu.renderBaseToView(fakeImg, u, gpu.getSwapchainView(), 'bgra8unorm');
+  assert.equal(getPassSubmits(), 0);
+  gpu.renderBaseToView(fakeImg, u, gpu.getSwapchainView(), 'bgra8unorm');
+  assert.equal(getPassSubmits(), 1, 'beforeWrite must flush prior reader pass before copyExternalImageToTexture');
+  gpu.flushFrame();
+  assert.equal(getPassSubmits(), 2);
+  assert.equal(getRenderPasses(), 2);
+
+  // device.lost fallback
+  const events: string[] = [];
+  bridge.setBackendListener((b) => events.push(b));
+  triggerLost();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(events[0], 'canvas2d');
+  const plan: FramePlan = { sequenceId: 'm', at: 0 as FramePlan['at'], width: 320, height: 180, background: '#000', layers: [makeLayer()] };
+  const fakeCtx = makeFakeCtx();
+  bridge.render(fakeCtx.ctx, plan, () => fakeImg);
+  assert.equal(excatHardwareChannel.getStats().activeRenderPath, 'canvas2d');
+  assert.ok(fakeCtx.getDrawCalls() >= 1);
 });

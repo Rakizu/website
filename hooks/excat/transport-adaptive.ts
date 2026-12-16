@@ -88,14 +88,14 @@ export function buildAdaptiveFramePlan(
   return { plan: rawPlan, mode, capLongSide };
 }
 
-export function prewarmActiveVideoLayers(doc: ExcatDocument, target: Tick, pool: MediaFramePool, liveVideos: LiveVideoPool): void {
+export function prewarmActiveVideoLayers(doc: ExcatDocument, target: Tick, pool: MediaFramePool, liveVideos: LiveVideoPool, preferProxy = true): void {
   const seq = doc.sequences[doc.activeSequenceId];
   const plan = planFrame(doc, target);
   for (const layer of plan.layers) {
     if (layer.kind !== 'media' || !layer.mediaId) continue;
     const clip = seq?.clips[layer.clipId];
     if (doc.media[layer.mediaId]?.kind !== 'video' || clip?.reversed) continue;
-    const blob = pool.getMediaBlob(layer.mediaId, false);
+    const blob = pool.getMediaBlob(layer.mediaId, preferProxy);
     if (blob) liveVideos.prewarmAt(layer.clipId, layer.mediaId, blob, ticksToSeconds(layer.sourceTime));
   }
 }

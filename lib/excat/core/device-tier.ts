@@ -73,7 +73,7 @@ function notify(): void {
   const budget = getTierBudget();
   const profile = getCoreExecutionProfile();
   excatHardwareChannel.recordCoreStats({ logicalCores: profile.logicalCores, shaderLod: profile.shaderLod, targetFps: profile.targetFps });
-  if (typeof globalThis !== 'undefined') (globalThis as Record<string, unknown>).__EXCAT_TIER__ = { budget, profile, benchMs: lastBenchMs, override: userOverride };
+  if (typeof globalThis !== 'undefined') (globalThis as Record<string, unknown>).__EXCAT_TIER__ = { budget, profile, benchMs: lastBenchMs, override: userOverride, telemetry: getPerfTelemetry() };
   for (const fn of listeners) fn();
 }
 

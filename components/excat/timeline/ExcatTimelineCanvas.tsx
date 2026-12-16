@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { isHeavyRenderClip, type SmartSegmentStatus } from '@/lib/excat/host/smart-render-cache';
 import { asTick, secondsToTicks, ticksToSeconds, type Tick } from '@/lib/excat/core/ticks';
 import type { ClipItem, ExcatDocument, Lane } from '@/lib/excat/core/types';
 import type { MediaVisualCache } from '@/hooks/excat/media-visual-cache';
 import type { TimelineToolMode } from '@/hooks/excat/useTimelinePointer';
+import { getTimelineThumbnail } from './timeline-image-cache';
+import { computeTimelineViewportWindow, findHitClipAtOffset, offsetTimelinePointerToPx } from './timeline-viewport-math';
 
 interface ExcatTimelineCanvasProps {
   readonly doc: ExcatDocument;
@@ -14,6 +16,8 @@ interface ExcatTimelineCanvasProps {
   readonly selectedClipId: string | null;
   readonly pxPerSec: number;
   readonly widthPx: number;
+  readonly scrollLeft?: number;
+  readonly viewportWidth?: number;
   readonly toolMode: TimelineToolMode;
   readonly visualCache?: MediaVisualCache;
   readonly smartStatuses?: ReadonlyMap<string, SmartSegmentStatus>;
@@ -29,50 +33,56 @@ const LANE_COLORS: Readonly<Record<Lane['kind'], string>> = {
   video: '#1B3A6B', audio: '#0F4C3A', title: '#3B2854', caption: '#523418', sticker: '#4A2442', effect: '#133D48',
 };
 
-const imgCache = new Map<string, HTMLImageElement>();
-
-function getOrLoadImg(url: string, onLoad: () => void): HTMLImageElement | null {
-  if (typeof Image === 'undefined') return null;
-  const hit = imgCache.get(url);
-  if (hit) return hit.complete && hit.naturalWidth > 0 ? hit : null;
-  const img = new Image();
-  img.onload = onLoad;
-  img.src = url;
-  if (imgCache.size >= 120) imgCache.clear();
-  imgCache.set(url, img);
-  return null;
-}
-
 export function ExcatTimelineCanvas(p: ExcatTimelineCanvasProps) {
   const { doc, visualLanes, selectedClipId, pxPerSec, widthPx, toolMode, visualCache, smartStatuses, onSelectClip, onBladeSplit, onOpenContextMenu } = p;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const paintRafRef = useRef<number>(0);
   const seq = doc.sequences[doc.activeSequenceId];
   const heightPx = Math.max(48, visualLanes.length * 48);
+  const win = useMemo(
+    () => computeTimelineViewportWindow(p.scrollLeft ?? 0, p.viewportWidth ?? 1280, widthPx, pxPerSec),
+    [p.scrollLeft, p.viewportWidth, widthPx, pxPerSec]
+  );
 
   useEffect(() => {
+    const winStart = win.offsetX;
+    const winEnd = win.offsetX + win.canvasWidth;
     const paint = () => {
+      paintRafRef.current = 0;
       const cvs = canvasRef.current;
       if (!cvs) return;
       const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
-      cvs.width = Math.max(1, Math.round(widthPx * dpr));
-      cvs.height = Math.max(1, Math.round(heightPx * dpr));
+      const tw = Math.max(1, Math.round(win.canvasWidth * dpr));
+      const th = Math.max(1, Math.round(heightPx * dpr));
+      if (cvs.width !== tw || cvs.height !== th) { cvs.width = tw; cvs.height = th; }
       const ctx = cvs.getContext('2d');
       if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, widthPx, heightPx);
+      ctx.setTransform(dpr, 0, 0, dpr, -winStart * dpr, 0);
+      ctx.clearRect(winStart, 0, win.canvasWidth, heightPx);
+
+      const scheduleRepaint = () => {
+        if (!paintRafRef.current) paintRafRef.current = window.requestAnimationFrame(paint);
+      };
 
       const seamBadges: number[] = [];
+      const clipsAll = Object.values(seq.clips);
       visualLanes.forEach((lane, laneIdx) => {
         const y = laneIdx * 48;
         ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-        ctx.beginPath(); ctx.moveTo(0, y + 48); ctx.lineTo(widthPx, y + 48); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(winStart, y + 48); ctx.lineTo(winEnd, y + 48); ctx.stroke();
 
-        const clips = Object.values(seq.clips).filter((c) => c.laneId === lane.id);
-        for (const clip of clips) {
-          if (clip.kind === 'transition') seamBadges.push(Math.round(ticksToSeconds(asTick(clip.start + clip.length * 0.5)) * pxPerSec));
+        for (let i = 0; i < clipsAll.length; i += 1) {
+          const clip = clipsAll[i];
+          if (clip.laneId !== lane.id) continue;
+          if (clip.kind === 'transition') {
+            const bx = Math.round(ticksToSeconds(asTick(clip.start + clip.length * 0.5)) * pxPerSec);
+            if (bx + 12 >= winStart && bx - 12 <= winEnd) seamBadges.push(bx);
+          }
           if (clip.id === selectedClipId) continue;
           const left = Math.round(ticksToSeconds(clip.start) * pxPerSec);
           const w = Math.max(24, Math.round(ticksToSeconds(clip.length) * pxPerSec));
+          if (left + w < winStart || left > winEnd) continue;
+
           ctx.fillStyle = clip.disabled ? '#27272A' : LANE_COLORS[lane.kind];
           ctx.strokeStyle = 'rgba(255,255,255,0.16)';
           ctx.lineWidth = 1;
@@ -85,7 +95,7 @@ export function ExcatTimelineCanvas(p: ExcatTimelineCanvasProps) {
             const tileW = w / tiles;
             for (let t = 0; t < tiles; t += 1) {
               const url = filmUrls[Math.min(filmUrls.length - 1, Math.floor((t / tiles) * filmUrls.length))];
-              const im = getOrLoadImg(url, paint);
+              const im = getTimelineThumbnail(url, scheduleRepaint);
               if (im) { ctx.globalAlpha = 0.65; ctx.drawImage(im, left + t * tileW, y + 4, tileW + 1, 40); }
             }
             ctx.restore();
@@ -114,7 +124,7 @@ export function ExcatTimelineCanvas(p: ExcatTimelineCanvasProps) {
       });
 
       const videoIdx = visualLanes.findIndex((l) => l.kind === 'video');
-      if (videoIdx >= 0) {
+      if (videoIdx >= 0 && seamBadges.length > 0) {
         const cy = videoIdx * 48 + 24;
         for (const bx of seamBadges) {
           ctx.fillStyle = '#071316'; ctx.strokeStyle = '#00D4DA'; ctx.lineWidth = 1.5;
@@ -124,44 +134,42 @@ export function ExcatTimelineCanvas(p: ExcatTimelineCanvasProps) {
         }
       }
     };
-    paint();
-  }, [doc.media, heightPx, pxPerSec, selectedClipId, seq.clips, smartStatuses, visualCache, visualLanes, widthPx]);
+    paintRafRef.current = window.requestAnimationFrame(paint);
+    return () => { if (paintRafRef.current) { window.cancelAnimationFrame(paintRafRef.current); paintRafRef.current = 0; } };
+  }, [doc.media, heightPx, pxPerSec, selectedClipId, seq.clips, smartStatuses, visualCache, visualLanes, win.canvasWidth, win.offsetX]);
 
   const hitTest = (clientX: number, clientY: number): { readonly clip: ClipItem; readonly tick: Tick } | null => {
     const cvs = canvasRef.current;
     if (!cvs) return null;
     const rect = cvs.getBoundingClientRect();
-    const x = Math.max(0, clientX - rect.left), y = Math.max(0, clientY - rect.top);
-    const lane = visualLanes[Math.floor(y / 48)];
+    const x = offsetTimelinePointerToPx(clientX, rect.left, win.offsetX);
+    const lane = visualLanes[Math.floor(Math.max(0, clientY - rect.top) / 48)];
     if (!lane) return null;
-    const clickTick = secondsToTicks(x / pxPerSec);
-    const hit = Object.values(seq.clips).find((c) => {
-      if (c.laneId !== lane.id) return false;
-      const left = Math.round(ticksToSeconds(c.start) * pxPerSec);
-      return x >= left && x <= left + Math.max(24, Math.round(ticksToSeconds(c.length) * pxPerSec));
-    });
-    return hit ? { clip: hit, tick: clickTick } : null;
+    const hit = findHitClipAtOffset(Object.values(seq.clips), lane.id, x, pxPerSec, ticksToSeconds);
+    return hit ? { clip: hit, tick: secondsToTicks(x / pxPerSec) } : null;
   };
 
   return (
-    <canvas
-      ref={canvasRef} style={{ width: widthPx, height: heightPx }} className="block"
-      onPointerDown={(e) => { if (e.pointerType !== 'mouse') { const r = hitTest(e.clientX, e.clientY); if (r) p.onLongPressStart?.(e.clientX, e.clientY, r.clip); } }}
-      onPointerMove={(e) => { p.onLongPressMove?.(e.clientX, e.clientY); }}
-      onPointerUp={() => p.onLongPressEnd?.()} onPointerCancel={() => p.onLongPressEnd?.()}
-      onClick={(e) => {
-        e.stopPropagation();
-        const res = hitTest(e.clientX, e.clientY);
-        if (!res) { onSelectClip(null); return; }
-        onSelectClip(res.clip.id);
-        if (toolMode === 'blade') onBladeSplit(res.clip.id, res.tick);
-      }}
-      onContextMenu={(e) => {
-        const res = hitTest(e.clientX, e.clientY);
-        if (!res) return;
-        e.preventDefault(); e.stopPropagation();
-        onSelectClip(res.clip.id); onOpenContextMenu(e.clientX, e.clientY, res.clip);
-      }}
-    />
+    <div style={{ position: 'relative', width: widthPx, height: heightPx }}>
+      <canvas
+        ref={canvasRef} style={{ position: 'absolute', left: win.offsetX, top: 0, width: win.canvasWidth, height: heightPx }} className="block"
+        onPointerDown={(e) => { if (e.pointerType !== 'mouse') { const r = hitTest(e.clientX, e.clientY); if (r) p.onLongPressStart?.(e.clientX, e.clientY, r.clip); } }}
+        onPointerMove={(e) => { p.onLongPressMove?.(e.clientX, e.clientY); }}
+        onPointerUp={() => p.onLongPressEnd?.()} onPointerCancel={() => p.onLongPressEnd?.()}
+        onClick={(e) => {
+          e.stopPropagation();
+          const res = hitTest(e.clientX, e.clientY);
+          if (!res) { onSelectClip(null); return; }
+          onSelectClip(res.clip.id);
+          if (toolMode === 'blade') onBladeSplit(res.clip.id, res.tick);
+        }}
+        onContextMenu={(e) => {
+          const res = hitTest(e.clientX, e.clientY);
+          if (!res) return;
+          e.preventDefault(); e.stopPropagation();
+          onSelectClip(res.clip.id); onOpenContextMenu(e.clientX, e.clientY, res.clip);
+        }}
+      />
+    </div>
   );
 }

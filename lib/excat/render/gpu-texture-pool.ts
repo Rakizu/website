@@ -21,6 +21,8 @@ export interface WorkTexturePair {
   readonly format: 'rgba16float' | 'rgba8unorm';
   readonly rtA: GpuTextureLike;
   readonly rtB: GpuTextureLike;
+  readonly viewA: unknown;
+  readonly viewB: unknown;
 }
 
 /** Pooled multi-level ping-pong GPUTexture allocator with adaptive scrub scaling & device-lost cleanup. */
@@ -59,12 +61,16 @@ export class GpuTexturePool {
     this.workPair?.rtA.destroy?.();
     this.workPair?.rtB.destroy?.();
     const usage = 0x0004 | 0x0010 | 0x0002;
+    const rtA = device.createTexture({ size: [w, h], format: fmt, usage });
+    const rtB = device.createTexture({ size: [w, h], format: fmt, usage });
     this.workPair = {
       width: w,
       height: h,
       format: fmt,
-      rtA: device.createTexture({ size: [w, h], format: fmt, usage }),
-      rtB: device.createTexture({ size: [w, h], format: fmt, usage }),
+      rtA,
+      rtB,
+      viewA: rtA.createView(),
+      viewB: rtB.createView(),
     };
     this.generation += 1;
     return this.workPair;
@@ -78,7 +84,9 @@ export class GpuTexturePool {
     this.transPair?.rtA.destroy?.();
     this.transPair?.rtB.destroy?.();
     const usage = 0x0004 | 0x0010 | 0x0002;
-    this.transPair = { width: w, height: h, format: fmt, rtA: device.createTexture({ size: [w, h], format: fmt, usage }), rtB: device.createTexture({ size: [w, h], format: fmt, usage }) };
+    const rtA = device.createTexture({ size: [w, h], format: fmt, usage });
+    const rtB = device.createTexture({ size: [w, h], format: fmt, usage });
+    this.transPair = { width: w, height: h, format: fmt, rtA, rtB, viewA: rtA.createView(), viewB: rtB.createView() };
     this.generation += 1;
     return this.transPair;
   }

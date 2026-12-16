@@ -8,9 +8,11 @@ import type { PlannedLayer } from './frame-planner';
 import { EXCAT_TRANS_GEOM_3D_WGSL } from './shaders/wgsl-trans-geom-3d';
 import { EXCAT_TRANS_OPTICS_MOTION_WGSL } from './shaders/wgsl-trans-optics-motion';
 import { resolveTransitionShaderSpec } from './transition-shader-spec';
-import type { ExcatWebGpuCompositor } from './webgpu-compositor';
+import type { ExcatWebGpuCompositor, FinalPassTargetOpts } from './webgpu-compositor';
 
 export { resolveTransitionShaderSpec, type TransitionShaderSpec } from './transition-shader-spec';
+
+const TR_UNIFORM_SCRATCH = new Float32Array(12);
 
 function srcDims(src: CanvasImageSource | { readonly width: number; readonly height: number }, fw: number, fh: number): [number, number] {
   const s = src as { videoWidth?: number; naturalWidth?: number; width?: number; videoHeight?: number; naturalHeight?: number; height?: number };
@@ -18,8 +20,6 @@ function srcDims(src: CanvasImageSource | { readonly width: number; readonly hei
 }
 
 export class GpuTransitionRunner {
-  private uniformBuf: unknown = null;
-
   prewarm(gpu: ExcatWebGpuCompositor): void {
     const fmt = gpu.getCanvasFormat();
     gpu.getOrCreatePipeline('trOptics', EXCAT_TRANS_OPTICS_MOTION_WGSL, 'fs_trans_optics', fmt);
@@ -38,7 +38,8 @@ export class GpuTransitionRunner {
     height: number,
     lod: 0 | 1 | 2,
     finalTargetView: unknown,
-    finalTargetFormat: string
+    finalTargetFormat: string,
+    finalPassOpts?: FinalPassTargetOpts
   ): void {
     const dev = gpu.getDevice();
     const pair = gpu.texPool.ensureTransitionPair(dev, width, height, lod === 2);
@@ -49,25 +50,29 @@ export class GpuTransitionRunner {
     const pB = planLayerGpuPasses(strip(layerB), width, height, wB, hB, lod);
     if (pA.lutKey && pA.lutAtlas) gpu.uploadLut17(pA.lutKey, pA.lutAtlas);
     if (pA.curveLut256) gpu.uploadCurveLut1D(pA.curveLut256);
-    mpRunner.renderPasses(gpu, srcA, pA.uniforms, pA.extraPasses, width, height, lod === 2, pair.rtA.createView(), pair.format, false);
+    mpRunner.renderPasses(gpu, srcA, pA.uniforms, pA.extraPasses, width, height, lod === 2, pair.viewA, pair.format, false);
     if (pB.lutKey && pB.lutAtlas) gpu.uploadLut17(pB.lutKey, pB.lutAtlas);
     if (pB.curveLut256) gpu.uploadCurveLut1D(pB.curveLut256);
-    mpRunner.renderPasses(gpu, srcB, pB.uniforms, pB.extraPasses, width, height, lod === 2, pair.rtB.createView(), pair.format, false);
+    mpRunner.renderPasses(gpu, srcB, pB.uniforms, pB.extraPasses, width, height, lod === 2, pair.viewB, pair.format, false);
 
-    if (!this.uniformBuf) this.uniformBuf = dev.createBuffer({ size: 48, usage: 0x0040 | 0x0008 });
     const spec = resolveTransitionShaderSpec(seam.effectId, seam.params);
     const p = Math.max(0, Math.min(1, seam.progress));
     const e = p * p * (3 - 2 * p);
-    dev.queue.writeBuffer(this.uniformBuf, 0, new Float32Array([spec.mode, p, e, width / Math.max(1, height), spec.p0, spec.p1, spec.p2, spec.p3, lod, 0, 0, 0]) as unknown as BufferSource);
+    TR_UNIFORM_SCRATCH[0] = spec.mode; TR_UNIFORM_SCRATCH[1] = p; TR_UNIFORM_SCRATCH[2] = e;
+    TR_UNIFORM_SCRATCH[3] = width / Math.max(1, height);
+    TR_UNIFORM_SCRATCH[4] = spec.p0; TR_UNIFORM_SCRATCH[5] = spec.p1; TR_UNIFORM_SCRATCH[6] = spec.p2; TR_UNIFORM_SCRATCH[7] = spec.p3;
+    TR_UNIFORM_SCRATCH[8] = lod;
+    const uBuf = gpu.encoder.allocUniformBuffer(TR_UNIFORM_SCRATCH);
 
+    const blendMode = finalPassOpts?.blendMode ?? 'none';
     const pipe = spec.family === 'optics'
-      ? gpu.getOrCreatePipeline('trOptics', EXCAT_TRANS_OPTICS_MOTION_WGSL, 'fs_trans_optics', finalTargetFormat)
-      : gpu.getOrCreatePipeline('trGeom3d', EXCAT_TRANS_GEOM_3D_WGSL, 'fs_trans_geom3d', finalTargetFormat);
+      ? gpu.getOrCreatePipeline('trOptics', EXCAT_TRANS_OPTICS_MOTION_WGSL, 'fs_trans_optics', finalTargetFormat, blendMode)
+      : gpu.getOrCreatePipeline('trGeom3d', EXCAT_TRANS_GEOM_3D_WGSL, 'fs_trans_geom3d', finalTargetFormat, blendMode);
     const bg = dev.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: gpu.getSampler() }, { binding: 1, resource: pair.rtA.createView() }, { binding: 2, resource: pair.rtB.createView() }, { binding: 3, resource: { buffer: this.uniformBuf } }],
+      entries: [{ binding: 0, resource: gpu.getSampler() }, { binding: 1, resource: pair.viewA }, { binding: 2, resource: pair.viewB }, { binding: 3, resource: { buffer: uBuf } }],
     });
-    gpu.submitPassToView(pipe, bg, finalTargetView);
+    gpu.encodePassToView(pipe, bg, finalTargetView, { loadOp: finalPassOpts?.loadOp, clearColor: finalPassOpts?.clearColor });
     excatHardwareChannel.recordRenderPath('webgpu-transition');
   }
 }

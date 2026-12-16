@@ -16,7 +16,7 @@ export interface GpuTextureSourceRef {
 
 /** Per-frame diamond-safe WebGPU texture cache for nested sequences (subPlans). */
 export class GpuSubcompCache {
-  private readonly textures = new Map<string, { readonly tex: GpuTextureLike; readonly w: number; readonly h: number }>();
+  private readonly textures = new Map<string, { readonly tex: GpuTextureLike; readonly view: unknown; readonly w: number; readonly h: number }>();
 
   renderSubcompTexture(
     gpu: ExcatWebGpuCompositor,
@@ -38,10 +38,14 @@ export class GpuSubcompCache {
     const h = Math.max(16, Math.round(childPlan.height));
     const fmt = gpu.getCanvasFormat();
     const prev = this.textures.get(key);
-    const tex = (prev && prev.w === w && prev.h === h)
-      ? prev.tex
-      : (() => { prev?.tex.destroy?.(); const t = dev.createTexture({ size: [w, h], format: fmt, usage: 0x0004 | 0x0010 | 0x0002 }); this.textures.set(key, { tex: t, w, h }); return t; })();
-    const view = tex.createView();
+    let entry = prev && prev.w === w && prev.h === h ? prev : null;
+    if (!entry) {
+      prev?.tex.destroy?.();
+      const tex = dev.createTexture({ size: [w, h], format: fmt, usage: 0x0004 | 0x0010 | 0x0002 });
+      entry = { tex, view: tex.createView(), w, h };
+      this.textures.set(key, entry);
+    }
+    const { view } = entry;
 
     const resolveAny = (l: PlannedLayer): CanvasImageSource | GpuTextureSourceRef | null => {
       if (l.mediaId?.startsWith(SUBCOMP_PREFIX) && childPlan.subPlans) {
@@ -67,6 +71,7 @@ export class GpuSubcompCache {
         const dims = 'gpuTextureView' in s0 ? [s0.width, s0.height] : [w, h];
         const p = planLayerGpuPasses(l0, w, h, dims[0], dims[1], lod);
         if (p.lutKey && p.lutAtlas) gpu.uploadLut17(p.lutKey, p.lutAtlas);
+        if (p.curveLut256) gpu.uploadCurveLut1D(p.curveLut256);
         mpRunner.renderPasses(gpu, s0, p.uniforms, p.extraPasses, w, h, lod === 2, view, fmt, false);
       }
     }

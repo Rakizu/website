@@ -1,26 +1,29 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Upload } from 'lucide-react';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { findNonOverlappingStart } from '@/lib/excat/core/commands-clip';
 import { asLen, secondsToTicks, type Tick } from '@/lib/excat/core/ticks';
 import { applySmartTransitionToTimeline } from '@/lib/excat/core/transition-seam-helper';
 import type { ExcatDocument, LaneKind, MediaAsset, TitleSpec } from '@/lib/excat/core/types';
-import { listEffects, type EffectDescriptor } from '@/lib/excat/effects/index';
+import type { EffectDescriptor } from '@/lib/excat/effects/index';
 import type { ExcatCanonicalAsset } from '@/lib/excat/host/asset-naming-contract';
 import type { ExcatDockTabId, ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import type { MediaVisualCache } from '@/hooks/excat/media-visual-cache';
 import { useHybridThumbPair } from '@/hooks/excat/useThumbnailPosterQueue';
-import { ExcatAudioTab } from './dock/ExcatAudioTab';
-import { ExcatCloudAssetBrowser } from './dock/ExcatCloudAssetBrowser';
+import { filterEffectsForDockTab } from './dock/effect-tab-filter';
 import { ExcatDockTabBar } from './dock/ExcatDockTabBar';
 import { ExcatEffectCardGrid } from './dock/ExcatEffectCardGrid';
 import { ExcatMediaGrid } from './dock/ExcatMediaGrid';
-import { ExcatTemplateTab } from './dock/ExcatTemplateTab';
 import { ExcatTextDockTab } from './dock/ExcatTextDockTab';
 import { EXCAT_BTN_ACCENT_SOFT, EXCAT_BTN_SECONDARY, EXCAT_CHIP_ACTIVE, EXCAT_CHIP_IDLE } from './ui/button-styles';
+
+const ExcatAudioTab = dynamic(() => import('./dock/ExcatAudioTab').then((m) => ({ default: m.ExcatAudioTab })), { ssr: false });
+const ExcatCloudAssetBrowser = dynamic(() => import('./dock/ExcatCloudAssetBrowser').then((m) => ({ default: m.ExcatCloudAssetBrowser })), { ssr: false });
+const ExcatTemplateTab = dynamic(() => import('./dock/ExcatTemplateTab').then((m) => ({ default: m.ExcatTemplateTab })), { ssr: false });
 
 export interface ExternalLutPreset { readonly id: string; readonly name: string; readonly lutBase64: string; }
 
@@ -28,8 +31,7 @@ interface ExcatLeftDockProps {
   readonly doc: ExcatDocument;
   readonly dispatcher: ExcatDispatcher;
   readonly selectedClipId: string | null;
-  readonly playhead: Tick;
-  readonly getPlayhead?: () => Tick;
+  readonly getPlayhead: () => Tick;
   readonly locale: ExcatLocale;
   readonly t: ExcatMessages;
   readonly externalLuts?: readonly ExternalLutPreset[];
@@ -48,7 +50,7 @@ interface ExcatLeftDockProps {
   readonly onNotify: (msg: string) => void;
 }
 
-export function ExcatLeftDock(p: ExcatLeftDockProps) {
+function ExcatLeftDockInner(p: ExcatLeftDockProps) {
   const [innerTab, setInnerTab] = useState<ExcatDockTabId>('media');
   const tab = p.externalTab ?? innerTab;
   const setTab = (next: ExcatDockTabId) => { setInnerTab(next); p.onTabChange?.(next); };
@@ -68,11 +70,11 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
   };
   const placeAsset = (asset: MediaAsset) => {
     const laneId = ensureLane(asset.kind === 'audio' ? 'audio' : 'video');
-    if (laneId && seq) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: findNonOverlappingStart(seq, laneId, p.getPlayhead?.() ?? p.playhead, asset.duration), length: asset.duration });
+    if (laneId && seq) p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: 'media', mediaId: asset.id, start: findNonOverlappingStart(seq, laneId, p.getPlayhead(), asset.duration), length: asset.duration });
   };
   const applyFx = (effectId: string, params: Record<string, number | string | boolean> = {}) => {
     if (effectId.startsWith('transition:')) {
-      const res = applySmartTransitionToTimeline(p.doc, p.dispatcher, p.selectedClipId, p.getPlayhead?.() ?? p.playhead, effectId, params);
+      const res = applySmartTransitionToTimeline(p.doc, p.dispatcher, p.selectedClipId, p.getPlayhead(), effectId, params);
       if (res.mode === 'seam') p.onNotify(p.locale === 'en' ? 'Transition placed at clip seam' : 'Transisi dipasang di sambungan klip');
       else if (res.mode === 'none') p.onNotify(p.t.dock.selectClipForFx);
       return;
@@ -94,7 +96,7 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     const laneId = ensureLane(kind === 'caption' ? 'caption' : kind === 'shape' ? 'sticker' : 'title');
     if (!laneId) return;
     const baseTitle: TitleSpec = { text: label, font: 'Inter', size: 0.055, color: '#FFFFFF', align: 'center', wordStyles: [], ...titlePatch };
-    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind, mediaId: null, start: p.getPlayhead?.() ?? p.playhead, length: asLen(secondsToTicks(3)), ...(kind === 'shape' ? {} : { title: baseTitle }) });
+    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind, mediaId: null, start: p.getPlayhead(), length: asLen(secondsToTicks(3)), ...(kind === 'shape' ? {} : { title: baseTitle }) });
     if (res.ok && kind === 'shape' && shapeId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: 'lut:cube17', params: { name: shapeId, strength: 0 } });
     if (res.ok && animationId) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: animationId, params: {} });
   };
@@ -102,17 +104,12 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     const laneId = ensureLane('effect');
     if (!laneId) return;
     const clipKind = desc.category === 'transition' ? 'transition' : 'effect';
-    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: clipKind, mediaId: null, start: p.getPlayhead?.() ?? p.playhead, length: asLen(secondsToTicks(clipKind === 'transition' ? 1 : 3)) });
+    const res = p.dispatcher.dispatch({ op: 'clipAdd', laneId, kind: clipKind, mediaId: null, start: p.getPlayhead(), length: asLen(secondsToTicks(clipKind === 'transition' ? 1 : 3)) });
     if (res.ok) p.dispatcher.dispatch({ op: 'effectAdd', clipId: res.changes.clipsAdded[0], effectId: desc.id, params: {} });
   };
 
-  const mediaAssets = Object.values(p.doc.media).filter((m) => mediaFilter === 'all' || m.kind === mediaFilter);
-  const effectsList = listEffects().filter((d) => {
-    if (tab === 'transitions') return d.category === 'transition' || d.category === 'animation';
-    if (tab === 'filters') return d.id === 'color:cinematic' || d.id === 'color:mono' || d.id === 'lut:cube17' || d.id.startsWith('filter:');
-    if (tab === 'adjust') return d.category === 'color' && !d.id.startsWith('filter:');
-    return d.category === 'stylize' || d.category === 'key' || d.category === 'mask' || d.category === 'body' || d.category === 'particle';
-  });
+  const mediaAssets = useMemo(() => Object.values(p.doc.media).filter((m) => mediaFilter === 'all' || m.kind === mediaFilter), [p.doc.media, mediaFilter]);
+  const effectsList = useMemo(() => filterEffectsForDockTab(tab), [tab]);
 
   return (
     <div className={`${p.fullWidth ? 'w-full flex-1' : 'w-[336px] xl:w-[368px] border-r border-white/10'} flex flex-col min-h-0 shrink-0 bg-[#161619] text-[#F4F4F5]`}>
@@ -175,3 +172,5 @@ export function ExcatLeftDock(p: ExcatLeftDockProps) {
     </div>
   );
 }
+
+export const ExcatLeftDock = React.memo(ExcatLeftDockInner);

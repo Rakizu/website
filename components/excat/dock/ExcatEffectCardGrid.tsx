@@ -115,6 +115,7 @@ export function ExcatEffectCardGrid({
               key={desc.id}
               onMouseEnter={!isTouchLayout ? () => setActivePreviewId(desc.id) : undefined}
               onMouseLeave={!isTouchLayout ? () => setActivePreviewId((prev) => (prev === desc.id ? null : prev)) : undefined}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 112px' }}
               className={`group p-1.5 rounded-lg border bg-[#202026] space-y-1.5 transition-colors ${isLive ? 'border-[#00D4DA]/75' : 'border-white/10 hover:border-[#00D4DA]/50'}`}
             >
               <ExcatEffectThumbBox

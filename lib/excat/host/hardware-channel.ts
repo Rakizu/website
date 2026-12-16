@@ -26,6 +26,7 @@ export interface HostHardwareStats {
   readonly busyWorkers: number;
   readonly shaderLod: 0 | 1 | 2;
   readonly targetFps: number;
+  readonly lastFrameSubmits: number;
 }
 
 export interface NativeHostBridge {
@@ -38,7 +39,7 @@ const DEFAULT_CAPS: HostHardwareCapabilities = {
 
 const DEFAULT_STATS: HostHardwareStats = {
   activeRenderPath: 'canvas2d', hwDecodedFrames: 0, hwDroppedFrames: 0, activeVideoSlots: 0,
-  logicalCores: 4, warmWorkers: 0, busyWorkers: 0, shaderLod: 1, targetFps: 60,
+  logicalCores: 4, warmWorkers: 0, busyWorkers: 0, shaderLod: 1, targetFps: 60, lastFrameSubmits: 0,
 };
 
 function getNativeBridge(): NativeHostBridge | null {
@@ -63,6 +64,8 @@ export class ExcatHostHardwareChannel {
   private caps: HostHardwareCapabilities = DEFAULT_CAPS;
   private probePromise: Promise<HostHardwareCapabilities> | null = null;
   private stats: HostHardwareStats = DEFAULT_STATS;
+  private lastQualityPublishMs = -Infinity;
+  private lastSubmitsPublishMs = -Infinity;
 
   private publish(): void {
     (globalThis as unknown as Record<string, unknown>).__EXCAT_HW_CHANNEL__ = { capabilities: this.caps, stats: this.stats };
@@ -100,7 +103,12 @@ export class ExcatHostHardwareChannel {
   }
 
   recordVideoQuality(hwDecodedFrames: number, hwDroppedFrames: number, activeVideoSlots: number): void {
-    this.stats = { ...this.stats, hwDecodedFrames, hwDroppedFrames, activeVideoSlots };
+    const s = this.stats;
+    if (s.hwDecodedFrames === hwDecodedFrames && s.hwDroppedFrames === hwDroppedFrames && s.activeVideoSlots === activeVideoSlots) return;
+    this.stats = { ...s, hwDecodedFrames, hwDroppedFrames, activeVideoSlots };
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastQualityPublishMs < 250) return;
+    this.lastQualityPublishMs = now;
     this.publish();
   }
 
@@ -109,10 +117,21 @@ export class ExcatHostHardwareChannel {
     this.publish();
   }
 
+  recordFrameSubmits(lastFrameSubmits: number): void {
+    if (this.stats.lastFrameSubmits === lastFrameSubmits) return;
+    this.stats = { ...this.stats, lastFrameSubmits };
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastSubmitsPublishMs < 250) return;
+    this.lastSubmitsPublishMs = now;
+    this.publish();
+  }
+
   resetForTest(): void {
     this.probePromise = null;
     this.caps = DEFAULT_CAPS;
     this.stats = DEFAULT_STATS;
+    this.lastQualityPublishMs = -Infinity;
+    this.lastSubmitsPublishMs = -Infinity;
     this.publish();
   }
 }

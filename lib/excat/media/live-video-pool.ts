@@ -22,6 +22,8 @@ export interface LiveVideoLike {
   load(): void;
   addEventListener?(type: string, fn: () => void): void;
   getVideoPlaybackQuality?(): { readonly totalVideoFrames: number; readonly droppedVideoFrames: number };
+  requestVideoFrameCallback?(cb: (now: number, meta: { readonly presentedFrames: number }) => void): number;
+  cancelVideoFrameCallback?(id: number): void;
 }
 
 export interface LiveVideoPoolOpts {
@@ -32,12 +34,18 @@ export interface LiveVideoPoolOpts {
 
 interface MediaUrlEntry { readonly blob: Blob; readonly url: string; }
 interface VideoSlot {
-  readonly mediaId: string;
-  readonly el: LiveVideoLike;
-  needsInitialSeek: boolean;
-  lastSeekMs: number;
-  lastPlayAttemptMs: number;
-  failed: boolean;
+  readonly mediaId: string; readonly url: string; readonly el: LiveVideoLike;
+  needsInitialSeek: boolean; lastSeekMs: number; lastPlayAttemptMs: number; failed: boolean;
+  frameToken: number; rvfcId: number; released: boolean;
+}
+
+function armRvfc(slot: VideoSlot): void {
+  if (slot.released || !slot.el.requestVideoFrameCallback) return;
+  slot.rvfcId = slot.el.requestVideoFrameCallback((_now, meta) => {
+    if (slot.released) return;
+    slot.frameToken = meta.presentedFrames;
+    armRvfc(slot);
+  });
 }
 
 export class LiveVideoPool {
@@ -64,13 +72,15 @@ export class LiveVideoPool {
   }
 
   private releaseSlot(slot: VideoSlot): void {
+    slot.released = true;
+    if (slot.rvfcId && slot.el.cancelVideoFrameCallback) { try { slot.el.cancelVideoFrameCallback(slot.rvfcId); } catch { /* ignore */ } slot.rvfcId = 0; }
     try { slot.el.pause(); } catch { /* ignore */ }
     try { slot.el.removeAttribute('src'); slot.el.load(); } catch { /* ignore */ }
   }
 
   private ensureSlot(clipId: string, mediaId: string, url: string): VideoSlot | null {
     const existing = this.slots.get(clipId);
-    if (existing && existing.mediaId === mediaId) {
+    if (existing && existing.mediaId === mediaId && existing.url === url) {
       this.slots.delete(clipId);
       this.slots.set(clipId, existing);
       return existing;
@@ -91,11 +101,10 @@ export class LiveVideoPool {
     el.muted = true;
     el.playsInline = true;
     el.preload = 'auto';
-    const slot: VideoSlot = { mediaId, el, needsInitialSeek: true, lastSeekMs: 0, lastPlayAttemptMs: 0, failed: false };
+    const slot: VideoSlot = { mediaId, url, el, needsInitialSeek: true, lastSeekMs: 0, lastPlayAttemptMs: 0, failed: false, frameToken: -1, rvfcId: 0, released: false };
     el.addEventListener?.('error', () => { slot.failed = true; });
-    el.src = url;
-    this.slots.set(clipId, slot);
-    return slot;
+    el.src = url; armRvfc(slot);
+    this.slots.set(clipId, slot); return slot;
   }
 
   acquireLiveFrame(params: { readonly clipId: string; readonly mediaId: string; readonly blob: Blob; readonly targetSec: number; readonly rate: number; readonly nowMs?: number }): LiveVideoLike | null {
@@ -144,21 +153,17 @@ export class LiveVideoPool {
     const slot = this.ensureSlot(clipId, mediaId, url);
     if (!slot || slot.failed) return;
     const el = slot.el;
-    if (!el.paused) el.pause();
+    if (!el.paused) return;
     const clamped = Math.max(0, targetSec);
     if (Math.abs(el.currentTime - clamped) > 0.06 && !el.seeking) el.currentTime = clamped;
     slot.needsInitialSeek = false;
   }
 
   pauseAll(): void {
-    for (const slot of this.slots.values()) {
-      try { if (!slot.el.paused) slot.el.pause(); } catch { /* ignore */ }
-      slot.needsInitialSeek = false;
-    }
+    for (const slot of this.slots.values()) { try { if (!slot.el.paused) slot.el.pause(); } catch { /* ignore */ } slot.needsInitialSeek = false; }
   }
-
   getSlotCount(): number { return this.slots.size; }
-
+  getFrameToken(clipId: string): number { const s = this.slots.get(clipId); return s && !s.released ? s.frameToken : -1; }
   dispose(): void {
     for (const slot of this.slots.values()) this.releaseSlot(slot);
     this.slots.clear();

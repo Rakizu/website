@@ -43,6 +43,22 @@ const STYLIZE_PASS_MAP: Readonly<Record<string, number>> = {
 };
 
 const LUT_CACHE = new Map<string, Uint8Array>();
+const BASE_RING = Array.from({ length: 16 }, () => new Float32Array(24));
+const PASS_RING = Array.from({ length: 32 }, () => new Float32Array(16));
+const EMPTY_UNIFORMS = new Float32Array(24);
+let baseCursor = 0;
+let passCursor = 0;
+
+function pushPass(
+  list: GpuExtraPass[], shader: 'optics' | 'stylize',
+  a0: number, a1: number, a2: number, a3: number, a4: number, a5: number, a6: number, a7: number,
+  a8: number, a9: number, a10: number, a11: number, a12: number
+): void {
+  const b = PASS_RING[passCursor]; passCursor = (passCursor + 1) & 31;
+  b[0] = a0; b[1] = a1; b[2] = a2; b[3] = a3; b[4] = a4; b[5] = a5; b[6] = a6; b[7] = a7;
+  b[8] = a8; b[9] = a9; b[10] = a10; b[11] = a11; b[12] = a12; b[13] = 0; b[14] = 0; b[15] = 0;
+  list.push({ shader, data: b });
+}
 
 function hexToNormRgb(hex: string): [number, number, number] {
   const c = hex.replace('#', '');
@@ -54,7 +70,7 @@ function hexToNormRgb(hex: string): [number, number, number] {
 export function planLayerGpuPasses(
   layer: PlannedLayer, planW: number, planH: number, srcW: number, srcH: number, shaderLod: 0 | 1 | 2 = 1
 ): GpuLayerPassPlan {
-  if (layer.kind !== 'media') return { supported: false, uniforms: new Float32Array(24), extraPasses: [] };
+  if (layer.kind !== 'media') return { supported: false, uniforms: EMPTY_UNIFORMS, extraPasses: [] };
   const tSec = ticksToSeconds(layer.tInClip);
   const aspect = planW / Math.max(1, planH);
   const tx = 1 / Math.max(16, planW), ty = 1 / Math.max(16, planH);
@@ -75,7 +91,7 @@ export function planLayerGpuPasses(
       saturation = -1; contrast += Number(fx.params.contrast ?? 0.1);
     } else if (fx.effectId === 'color:curves') {
       curveLut256 = buildColorCurveLutFromParams(fx.params);
-      extraPasses.push({ shader: 'stylize', data: new Float32Array([1, Number(fx.params.amount ?? 1), 0, 0, 0, 0, 0, 0, 0, tx, ty, tSec, aspect, 0, 0, 0]) });
+      pushPass(extraPasses, 'stylize', 1, Number(fx.params.amount ?? 1), 0, 0, 0, 0, 0, 0, 0, tx, ty, tSec, aspect);
     } else if (fx.effectId === 'lut:cube17') {
       const b64 = typeof fx.params.lutBase64 === 'string' ? fx.params.lutBase64 : '';
       const decoded = b64 ? decodeLut17Base64(b64) : null;
@@ -104,28 +120,28 @@ export function planLayerGpuPasses(
       const norm = val > 2 ? val / 100 : val;
       if (m === 1) {
         const rPx = fx.effectId === 'stylize:blur' ? Number(fx.params.radius ?? 6) : Math.max(2, norm * 14);
-        extraPasses.push({ shader: 'optics', data: new Float32Array([1, rPx, 0, 0, 0, tx, ty, shaderLod, tSec, aspect, 0, 0, 0, 0, 0, 0]) });
-        extraPasses.push({ shader: 'optics', data: new Float32Array([1, rPx, 1, 0, 0, tx, ty, shaderLod, tSec, aspect, 0, 0, 0, 0, 0, 0]) });
+        pushPass(extraPasses, 'optics', 1, rPx, 0, 0, 0, tx, ty, shaderLod, tSec, aspect, 0, 0, 0);
+        pushPass(extraPasses, 'optics', 1, rPx, 1, 0, 0, tx, ty, shaderLod, tSec, aspect, 0, 0, 0);
       } else {
         const ang = ((Number(fx.params.angle ?? 25) * Math.PI) / 180);
         const p0 = m === 2 ? Math.min(0.06, norm * 0.05) : m === 3 ? Math.min(0.12, norm * 0.09) : m === 4 ? norm * 1.4 : 0.65;
         const p1 = m === 2 ? ang : m >= 5 ? Math.max(0.2, norm * 1.2) : 0;
         const p2 = fx.effectId === 'fx:tilt-shift' ? 1 : 0;
-        extraPasses.push({ shader: 'optics', data: new Float32Array([m, p0, p1, p2, 0, tx, ty, shaderLod, tSec, aspect, 0, 0, 0, 0, 0, 0]) });
+        pushPass(extraPasses, 'optics', m, p0, p1, p2, 0, tx, ty, shaderLod, tSec, aspect, 0, 0, 0);
       }
     } else if (fx.effectId in STYLIZE_PASS_MAP) {
       const m = STYLIZE_PASS_MAP[fx.effectId];
       if (m === 8) {
         const [kr, kg, kb] = hexToNormRgb(String(fx.params.keyColor ?? '#00FF00'));
-        extraPasses.push({ shader: 'stylize', data: new Float32Array([8, Number(fx.params.similarity ?? 0.32), Number(fx.params.smoothness ?? 0.12), Number(fx.params.spill ?? 0.5), 0, kr, kg, kb, 0, tx, ty, tSec, aspect, 0, 0, 0]) });
+        pushPass(extraPasses, 'stylize', 8, Number(fx.params.similarity ?? 0.32), Number(fx.params.smoothness ?? 0.12), Number(fx.params.spill ?? 0.5), 0, kr, kg, kb, 0, tx, ty, tSec, aspect);
       } else {
         const val = Number(fx.params.amount ?? fx.params.intensity ?? 0.5);
         const p0 = val > 2 ? val / 100 : val;
         const p1 = fx.effectId === 'fx:neon-outline' || fx.effectId === 'fx:thermal' ? 1 : 0;
-        extraPasses.push({ shader: 'stylize', data: new Float32Array([m, p0, p1, 0, 0, 0, 0, 0, 0, tx, ty, tSec, aspect, 0, 0, 0]) });
+        pushPass(extraPasses, 'stylize', m, p0, p1, 0, 0, 0, 0, 0, 0, tx, ty, tSec, aspect);
       }
     } else if (fx.effectId in BASE_UV_MODE) {
-      extraPasses.push({ shader: 'stylize', data: new Float32Array([5, 0.12, 0, 0, 0, 0, 0, 0, 0, tx, ty, tSec, aspect, 0, 0, 0]) });
+      pushPass(extraPasses, 'stylize', 5, 0.12, 0, 0, 0, 0, 0, 0, 0, tx, ty, tSec, aspect);
     }
   }
 
@@ -133,19 +149,13 @@ export function planLayerGpuPasses(
     const mk = m.effectId === 'mask:rect' ? 1 : m.effectId === 'mask:circle' ? 2 : 3;
     const p = m.params;
     const angRad = (Number(p.angle ?? 0) * Math.PI) / 180;
-    extraPasses.push({
-      shader: 'stylize',
-      data: new Float32Array([6, mk, Number(p.cx ?? 0.5), Number(p.cy ?? 0.5), Number(p.width ?? p.radius ?? 0.6), Number(p.height ?? 0.6), Number(p.feather ?? 0.1), angRad, p.invert ? 1 : 0, tx, ty, tSec, aspect, 0, 0, 0]),
-    });
+    pushPass(extraPasses, 'stylize', 6, mk, Number(p.cx ?? 0.5), Number(p.cy ?? 0.5), Number(p.width ?? p.radius ?? 0.6), Number(p.height ?? 0.6), Number(p.feather ?? 0.1), angRad, p.invert ? 1 : 0, tx, ty, tSec, aspect);
   }
 
   const hasCrop = layer.crop.left > 0.001 || layer.crop.top > 0.001 || layer.crop.right < 0.999 || layer.crop.bottom < 0.999 || layer.wipeLeft > 0.001 || layer.dipAmount > 0.001;
   if (hasCrop) {
     const isWhiteDip = layer.dipColor?.toUpperCase() === '#FFFFFF' ? 1 : 0;
-    extraPasses.push({
-      shader: 'stylize',
-      data: new Float32Array([7, layer.crop.left, layer.crop.top, layer.crop.right, layer.crop.bottom, layer.wipeLeft, layer.dipAmount, isWhiteDip, 0, tx, ty, tSec, aspect, 0, 0, 0]),
-    });
+    pushPass(extraPasses, 'stylize', 7, layer.crop.left, layer.crop.top, layer.crop.right, layer.crop.bottom, layer.wipeLeft, layer.dipAmount, isWhiteDip, 0, tx, ty, tSec, aspect);
   }
 
   const fit = Math.min(planW / Math.max(1, srcW), planH / Math.max(1, srcH));
@@ -153,13 +163,15 @@ export function planLayerGpuPasses(
   const fitInvY = planH / Math.max(1, srcH * fit);
   const chrFx = layer.stylizeEffects.find((e) => e.effectId === 'stylize:chromatic');
   const rad = (layer.transform.rotation * Math.PI) / 180;
-  const uniforms = new Float32Array([
-    exposure, contrast, saturation, temperature, vignette, lutStrength, layer.transform.opacity,
-    chrFx ? Number(chrFx.params.shift ?? 2) / Math.max(320, planW) : 0,
-    layer.transform.x, layer.transform.y, 1 / Math.max(0.05, layer.transform.scale), Math.cos(rad),
-    Math.sin(rad), layer.transform.flipX ? -1 : 1, layer.transform.flipY ? -1 : 1, tSec,
-    fitInvX, fitInvY, 1, 0, firstUv ? (BASE_UV_MODE[firstUv.effectId] ?? 0) : chrFx ? 1 : 0,
-    firstUv ? Number(firstUv.params.intensity ?? 0.7) : 0.7, 0, 0,
-  ]);
+  const uniforms = BASE_RING[baseCursor]; baseCursor = (baseCursor + 1) & 15;
+  uniforms[0] = exposure; uniforms[1] = contrast; uniforms[2] = saturation; uniforms[3] = temperature;
+  uniforms[4] = vignette; uniforms[5] = lutStrength; uniforms[6] = layer.transform.opacity;
+  uniforms[7] = chrFx ? Number(chrFx.params.shift ?? 2) / Math.max(320, planW) : 0;
+  uniforms[8] = layer.transform.x; uniforms[9] = layer.transform.y;
+  uniforms[10] = 1 / Math.max(0.05, layer.transform.scale); uniforms[11] = Math.cos(rad);
+  uniforms[12] = Math.sin(rad); uniforms[13] = layer.transform.flipX ? -1 : 1; uniforms[14] = layer.transform.flipY ? -1 : 1;
+  uniforms[15] = tSec; uniforms[16] = fitInvX; uniforms[17] = fitInvY; uniforms[18] = 1; uniforms[19] = 0;
+  uniforms[20] = firstUv ? (BASE_UV_MODE[firstUv.effectId] ?? 0) : chrFx ? 1 : 0;
+  uniforms[21] = firstUv ? Number(firstUv.params.intensity ?? 0.7) : 0.7; uniforms[22] = 0; uniforms[23] = 0;
   return { supported: true, uniforms, extraPasses, lutKey, lutAtlas, curveLut256 };
 }

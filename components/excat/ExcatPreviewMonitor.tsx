@@ -20,6 +20,7 @@ import { ExcatTooltipButton } from './ui/ExcatTooltipButton';
 
 interface ExcatPreviewMonitorProps {
   readonly canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  readonly gpuCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
   readonly fps: FrameRate;
   readonly width: number;
   readonly height: number;
@@ -56,7 +57,7 @@ interface ExcatPreviewMonitorProps {
 
 export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
   const {
-    canvasRef, fps, width, height, playhead, durationTicks, playing, shuttleRate, stereoLevels, readStereoLevels,
+    canvasRef, gpuCanvasRef, fps, width, height, playhead, durationTicks, playing, shuttleRate, stereoLevels, readStereoLevels,
     previewQuality, gpuBackend, selectedVisualClip, selectedVisualMedia = null, dispatcher, notice, locale, t,
     maskBrushOpen, isTouchLayout, externalEditMode, onExternalEditModeChange, getPlayhead, subscribePlayhead,
     onCommitMaskStroke, onCloseMaskBrush, onChangeQuality, onDismissNotice, onTogglePlay, onSeek, onStepFrame, onCaptureStill,
@@ -102,8 +103,9 @@ export function ExcatPreviewMonitor(p: ExcatPreviewMonitorProps) {
 
       <div onClick={(e) => { if (e.target === e.currentTarget && activeMode !== 'none') setMode(null); }} className="flex-1 min-h-0 relative overflow-hidden">
         <div className={`absolute ${isTouchLayout ? 'inset-2 sm:inset-4' : 'inset-4 sm:inset-7'} flex items-center justify-center overflow-hidden pointer-events-none`} style={{ containerType: 'size' }}>
-          <div className="relative inline-flex items-center justify-center shrink-0 pointer-events-auto" style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, calc(100cqh * ${width} / ${height}))`, height: `min(100cqh, calc(100cqw * ${height} / ${width}))` }}>
-            <canvas ref={canvasRef} className="w-full h-full block shadow-2xl border border-white/10 bg-black" />
+          <div className={`relative inline-flex items-center justify-center shrink-0 pointer-events-auto ${gpuCanvasRef ? 'shadow-2xl border border-white/10 bg-black' : ''}`} style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, calc(100cqh * ${width} / ${height}))`, height: `min(100cqh, calc(100cqw * ${height} / ${width}))` }}>
+            {gpuCanvasRef && <canvas ref={gpuCanvasRef} className="absolute inset-0 w-full h-full block pointer-events-none" />}
+            <canvas ref={canvasRef} className={`relative w-full h-full block ${gpuCanvasRef ? '' : 'shadow-2xl border border-white/10 bg-black'}`} />
             <ExcatMonitorGizmo clip={selectedVisualClip} mediaAsset={selectedVisualMedia} canvasWidth={width} canvasHeight={height} playhead={playhead} getPlayhead={getPlayhead} subscribePlayhead={subscribePlayhead} playing={playing} isTouchLayout={isTouchLayout} mode={gizmoMode} onActivateTransform={() => { if (selectedVisualClip && !playing) setMode('transform'); }} dispatcher={dispatcher} />
             {onCommitMaskStroke && onCloseMaskBrush && <ExcatMaskBrushOverlay active={Boolean(maskBrushOpen && selectedVisualClip)} locale={locale} onCommitStroke={onCommitMaskStroke} onClose={onCloseMaskBrush} />}
           </div>

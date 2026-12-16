@@ -136,6 +136,7 @@ export function ExcatCloudAssetBrowser({ domain, disabled, locale, wideGrid, isT
               type="button"
               disabled={Boolean(disabled) || Boolean(busyId)}
               onClick={() => { void handleSelect(asset); }}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 112px' }}
               className={`p-1.5 rounded-lg border border-white/10 bg-[#202026] hover:bg-[#2B2B33] hover:border-[#00D4DA]/45 text-left space-y-1 ${EXCAT_PRESS} ${EXCAT_FOCUS_RING}`}
             >
               <div style={domain === 'sticker' || domain === 'overlay' ? CHECKER_STYLE : undefined} className="w-full h-14 rounded bg-[#0E0E11] overflow-hidden flex items-center justify-center">

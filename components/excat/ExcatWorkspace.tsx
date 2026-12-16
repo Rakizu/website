@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { attachExcatRuntimeBridge } from '@/lib/excat/api/runtime-bridge';
 import { asLen, ticksToSeconds } from '@/lib/excat/core/ticks';
 import { captureFrameStill } from '@/lib/excat/export/export-apart';
@@ -31,6 +31,7 @@ export interface ExcatWorkspaceProps {
 
 export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gpuCanvasRef = useRef<HTMLCanvasElement>(null);
   const zoomFitRef = useRef<(() => void) | null>(null);
   const [modal, setModal] = useState<'none' | 'projects' | 'export' | 'guide' | 'ai'>('none');
   const [maskBrushOpen, setMaskBrushOpen] = useState(false);
@@ -45,7 +46,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
   const { locale, toggleLocale, t } = useExcatLocale('id');
   const session = useExcatSession();
   const aiTasks = useExcatAiTasks({ doc: session.doc, projectId: session.projectId, storage: session.storage, framePool: session.framePool, dispatcher: session.dispatcher, runner: session.runner, pcmMap: session.pcmMap, onJob: session.setJobProgress, onNotice: session.setNotice });
-  const transport = useExcatTransport(session.doc, session.framePool, canvasRef, session.pcmMap);
+  const transport = useExcatTransport(session.doc, session.framePool, canvasRef, session.pcmMap, gpuCanvasRef);
   const seq = session.doc.sequences[session.doc.activeSequenceId];
   const selectedClip = session.selectedClipId ? seq.clips[session.selectedClipId] ?? null : null;
   const selectedVisualClip = selectedClip && seq.lanes[selectedClip.laneId]?.kind !== 'audio' && !selectedClip.disabled ? selectedClip : null;
@@ -72,8 +73,16 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
     if (blob) triggerBlobDownload(blob, `${session.projectName.replace(/\s+/g, '-').toLowerCase()}-frame.png`);
   };
 
+  const { importMediaFiles, importSrtFile, importCapCutFile, setNotice, applyTemplateDoc } = session;
+  const { getPlayhead } = transport;
+  const { runWhisperCaptions, runBeatMarkers } = aiTasks;
+  const handleImportMedia = useCallback((files: FileList | File[]) => importMediaFiles(files, getPlayhead()), [importMediaFiles, getPlayhead]);
+  const handleImportSrt = useCallback((file: File) => { void importSrtFile(file); }, [importSrtFile]);
+  const handleImportCapCut = useCallback((file: File) => { void importCapCutFile(file); }, [importCapCutFile]);
+  const handleRunWhisperCaptions = useCallback(() => { void runWhisperCaptions(); }, [runWhisperCaptions]);
+
   const dockNode = (fullW: boolean, wideG = false) => (
-    <ExcatLeftDock doc={session.doc} dispatcher={session.dispatcher} selectedClipId={session.selectedClipId} playhead={transport.playhead} getPlayhead={transport.getPlayhead} locale={locale} t={t} externalLuts={externalLuts} visualCache={session.visualCache} externalTab={dockTab} onTabChange={setDockTab} fullWidth={fullW} wideGrid={wideG} isTouchLayout={isTablet || isTouchCapable} onImportMedia={(files) => session.importMediaFiles(files, transport.getPlayhead())} onImportSrt={(file) => { void session.importSrtFile(file); }} onImportCapCut={(file) => { void session.importCapCutFile(file); }} onRunBeatMarkers={aiTasks.runBeatMarkers} onRunWhisperCaptions={() => { void aiTasks.runWhisperCaptions(); }} onApplyTemplateDoc={session.applyTemplateDoc} onNotify={session.setNotice} />
+    <ExcatLeftDock doc={session.doc} dispatcher={session.dispatcher} selectedClipId={session.selectedClipId} getPlayhead={getPlayhead} locale={locale} t={t} externalLuts={externalLuts} visualCache={session.visualCache} externalTab={dockTab} onTabChange={setDockTab} fullWidth={fullW} wideGrid={wideG} isTouchLayout={isTablet || isTouchCapable} onImportMedia={handleImportMedia} onImportSrt={handleImportSrt} onImportCapCut={handleImportCapCut} onRunBeatMarkers={runBeatMarkers} onRunWhisperCaptions={handleRunWhisperCaptions} onApplyTemplateDoc={applyTemplateDoc} onNotify={setNotice} />
   );
   const inspectorNode = (fullW: boolean) => (
     <ExcatInspectorPanel sequence={seq} selectedClip={selectedClip} playhead={transport.playhead} dispatcher={session.dispatcher} clipProgress={clipProgress} locale={locale} t={t} externalTab={inspTab} onTabChange={setInspTab} fullWidth={fullW} onRunAiCutout={(c) => { void aiTasks.runClipCutout(c); }} onRunStabilize={aiTasks.runClipStabilize} onOpenMaskBrush={() => setMaskBrushOpen((v) => !v)} onIsolateVoice={aiTasks.applyVoiceIsolation} />
@@ -89,7 +98,7 @@ export function ExcatWorkspace({ leadingNavSlot, externalLuts }: ExcatWorkspaceP
           <ExcatTabletSheet open isPortrait={false} side="left" title={t.dock.tabs[dockTab]} onClose={() => setTabletDrawer('none')}>{dockNode(true, false)}</ExcatTabletSheet>
         )}
 
-        <ExcatPreviewMonitor canvasRef={canvasRef} fps={seq.frame.rate} width={seq.frame.width} height={seq.frame.height} playhead={transport.playhead} getPlayhead={transport.getPlayhead} subscribePlayhead={transport.subscribePlayhead} durationTicks={transport.durationTicks} playing={transport.playing} resting={transport.resting} shuttleRate={transport.shuttleRate} readStereoLevels={transport.readStereoLevels} previewQuality={transport.previewQuality} gpuBackend={transport.gpuBackend} selectedVisualClip={selectedVisualClip} selectedVisualMedia={selectedVisualMedia} dispatcher={session.dispatcher} notice={session.notice} locale={locale} t={t} maskBrushOpen={maskBrushOpen} isTouchLayout={isTablet || isTouchCapable} externalEditMode={extEditMode} onExternalEditModeChange={setExtEditMode} onCommitMaskStroke={(stroke) => { if (selectedVisualClip) void aiTasks.paintMaskStroke(selectedVisualClip, ticksToSeconds(asLen(Math.max(0, transport.getPlayhead() - selectedVisualClip.start))), stroke); }} onCloseMaskBrush={() => setMaskBrushOpen(false)} onChangeQuality={transport.setPreviewQuality} onDismissNotice={() => session.setNotice(null)} onTogglePlay={transport.toggle} onSeek={transport.seek} onStepFrame={transport.stepFrame} onCaptureStill={() => { void handleCaptureStill(); }} />
+        <ExcatPreviewMonitor canvasRef={canvasRef} gpuCanvasRef={gpuCanvasRef} fps={seq.frame.rate} width={seq.frame.width} height={seq.frame.height} playhead={transport.playhead} getPlayhead={transport.getPlayhead} subscribePlayhead={transport.subscribePlayhead} durationTicks={transport.durationTicks} playing={transport.playing} resting={transport.resting} shuttleRate={transport.shuttleRate} readStereoLevels={transport.readStereoLevels} previewQuality={transport.previewQuality} gpuBackend={transport.gpuBackend} selectedVisualClip={selectedVisualClip} selectedVisualMedia={selectedVisualMedia} dispatcher={session.dispatcher} notice={session.notice} locale={locale} t={t} maskBrushOpen={maskBrushOpen} isTouchLayout={isTablet || isTouchCapable} externalEditMode={extEditMode} onExternalEditModeChange={setExtEditMode} onCommitMaskStroke={(stroke) => { if (selectedVisualClip) void aiTasks.paintMaskStroke(selectedVisualClip, ticksToSeconds(asLen(Math.max(0, transport.getPlayhead() - selectedVisualClip.start))), stroke); }} onCloseMaskBrush={() => setMaskBrushOpen(false)} onChangeQuality={transport.setPreviewQuality} onDismissNotice={() => session.setNotice(null)} onTogglePlay={transport.toggle} onSeek={transport.seek} onStepFrame={transport.stepFrame} onCaptureStill={() => { void handleCaptureStill(); }} />
 
         {!isTablet && inspectorNode(false)}
         {isTablet && !isPortrait && tabletDrawer === 'inspector' && (

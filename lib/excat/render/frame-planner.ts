@@ -6,6 +6,7 @@ import type { BlendMode, ClipItem, ClipKind, CropRect, ExcatDocument, TitleSpec,
 import type { ResolvedEffect } from '../effects/index';
 import type { ActiveSeamTransition } from './dual-clip-transition-cpu';
 import { evalClipEffects, planSingleClip } from './frame-planner-clip';
+import { getIndexedLaneClips, getSequenceClipIndex } from './frame-planner-index';
 
 export interface PlannedLayer {
   readonly clipId: string;
@@ -112,7 +113,7 @@ export function planFrame(
     if (!lane || lane.hidden || lane.kind === 'audio' || lane.kind === 'effect') continue;
 
     if (lane.kind === 'video') {
-      const laneClips = Object.values(seq.clips).filter((c) => !c.disabled && c.laneId === laneId && c.kind === 'media').sort((a, b) => a.start - b.start);
+      const laneClips = getIndexedLaneClips(getSequenceClipIndex(seq.clips).videoMediaByLane, laneId);
       if (activeTransitions.length > 0) {
         const tr = activeTransitions[0];
         const trEnd = tr.start + tr.length;

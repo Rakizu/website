@@ -2,7 +2,7 @@
 
 import { CONCAT_PERMISSIVE_MODELS, isModelAllowed } from '@/lib/excat/ai/concat-model-catalog';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
-import { excatIoScheduler } from '@/lib/excat/host/io-scheduler';
+import { excatIoScheduler, yieldToMain } from '@/lib/excat/host/io-scheduler';
 import type { SingleFlightRunner, JobProgress } from '@/lib/excat/host/job-runner';
 import { runProxyInWorker } from '@/lib/excat/workers/worker-client';
 import { MemoryStorageAdapter, OpfsStorageAdapter, type ExcatStorageAdapter } from '@/lib/excat/host/storage';
@@ -32,17 +32,17 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 export async function decodeAudioPcmMono(blob: Blob): Promise<Float32Array | null> {
-  if (typeof AudioContext === 'undefined') return null;
-  const ctx = new AudioContext();
   try {
-    const ab = await blob.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(ab);
-    return new Float32Array(decoded.getChannelData(0));
-  } catch {
-    return null;
-  } finally {
-    await ctx.close().catch(() => undefined);
-  }
+    if (typeof OfflineAudioContext !== 'undefined') {
+      const dec = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await blob.arrayBuffer());
+      return new Float32Array(dec.getChannelData(0));
+    }
+    if (typeof AudioContext === 'undefined') return null;
+    const ctx = new AudioContext();
+    try {
+      return new Float32Array((await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0));
+    } finally { await ctx.close().catch(() => undefined); }
+  } catch { return null; }
 }
 
 export async function importSingleMediaFile(params: {
@@ -171,5 +171,6 @@ export async function reloadProjectMediaBlobs(
     let pcm: Float32Array | null = pcmMap.get(asset.id) ?? null;
     if (asset.hasAudio && !pcm) { pcm = await decodeAudioPcmMono(blob); if (pcm) pcmMap.set(asset.id, pcm); }
     if (visualCache) void populateAssetVisualCache({ asset, blob, projectId, storage, pcm, visualCache });
+    await yieldToMain();
   }
 }

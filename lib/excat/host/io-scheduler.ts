@@ -65,3 +65,12 @@ export class ExcatIoScheduler {
 }
 
 export const excatIoScheduler = new ExcatIoScheduler();
+
+export async function yieldToMain(): Promise<void> {
+  const sched = (globalThis as unknown as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (sched && typeof sched.yield === 'function') {
+    await sched.yield();
+    return;
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}

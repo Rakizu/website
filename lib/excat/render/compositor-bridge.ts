@@ -5,21 +5,17 @@ import { SUBCOMP_PREFIX } from '../core/sequence-dag';
 import { excatHardwareChannel } from '../host/hardware-channel';
 import { COMPOSITE_MAP, renderFramePlanCanvas2D, renderSingleLayerCanvas2D, type SourceFrameResolver } from './canvas2d-compositor';
 import type { FramePlan, PlannedLayer } from './frame-planner';
+import { canDirectPresentFrame, getGpuSourceDims, renderDirectPresentFrame } from './gpu-direct-present';
 import { GpuMultipassRunner } from './gpu-multipass-runner';
 import { planLayerGpuPasses } from './gpu-pass-planner';
 import { GpuSubcompCache, type GpuTextureSourceRef } from './gpu-subcomp-cache';
 import { GpuTransitionRunner } from './gpu-transition-runner';
+import type { GpuCanvasContextLike } from './gpu-types';
 import { renderBodyEffectsOverlay, type RenderLayerExtras } from './layer-fx-overlay';
 import { renderNatureParticlesCanvas2D } from './particle-renderer';
 import { ExcatWebGpuCompositor } from './webgpu-compositor';
 
 export type CompositorBackendKind = 'webgpu' | 'canvas2d';
-
-function getDims(src: CanvasImageSource | GpuTextureSourceRef, fw: number, fh: number): [number, number] {
-  if ('gpuTextureView' in src) return [src.width, src.height];
-  const s = src as { videoWidth?: number; naturalWidth?: number; width?: number; videoHeight?: number; naturalHeight?: number; height?: number };
-  return [s.videoWidth || s.naturalWidth || (typeof s.width === 'number' ? s.width : fw), s.videoHeight || s.naturalHeight || (typeof s.height === 'number' ? s.height : fh)];
-}
 
 export class ExcatCompositorBridge {
   private gpuSurface: OffscreenCanvas | null = null;
@@ -28,18 +24,35 @@ export class ExcatCompositorBridge {
   private readonly trRunner = new GpuTransitionRunner();
   private readonly subCache = new GpuSubcompCache();
   private initPromise: Promise<CompositorBackendKind> | null = null;
+  private backendListener: ((b: CompositorBackendKind) => void) | null = null;
+  private recoveryAttempts = 0;
   private gen = 0;
+  private overlayDirty = true;
   public backend: CompositorBackendKind = 'canvas2d';
 
-  __setGpuForTest(gpu: ExcatWebGpuCompositor, surface: OffscreenCanvas): void {
-    this.initPromise = null;
-    this.gpu = gpu;
-    this.gpuSurface = surface;
-    this.backend = 'webgpu';
+  setBackendListener(fn: ((b: CompositorBackendKind) => void) | null): void { this.backendListener = fn; }
+  attachDisplayCanvas(canvas: HTMLCanvasElement | null): void { this.gpu?.attachDisplayCanvas?.(canvas); }
+
+  private wireLostRecovery(gpu: ExcatWebGpuCompositor): void {
+    gpu.setOnLost?.(() => {
+      if (this.gpu !== gpu) return;
+      this.gpu = null; this.backend = 'canvas2d'; this.backendListener?.('canvas2d');
+      if (this.recoveryAttempts < 1) {
+        this.recoveryAttempts += 1;
+        void this.ensureInitialized().then((b) => this.backendListener?.(b));
+      }
+    });
+  }
+
+  __setGpuForTest(gpu: ExcatWebGpuCompositor, surface: OffscreenCanvas, displayCtx?: GpuCanvasContextLike): void {
+    this.initPromise = null; this.recoveryAttempts = 0;
+    this.gpu = gpu; this.gpuSurface = surface; this.backend = 'webgpu';
+    if (displayCtx) gpu.attachDisplayCanvas?.(null, displayCtx);
+    this.wireLostRecovery(gpu);
   }
 
   async ensureInitialized(): Promise<CompositorBackendKind> {
-    if (this.gpu && this.gpuSurface) return this.backend;
+    if (this.gpu && this.gpuSurface && !this.gpu.isDeviceLost) return this.backend;
     if (this.initPromise) return this.initPromise;
     if (!ExcatWebGpuCompositor.isAvailable() || typeof OffscreenCanvas === 'undefined') {
       this.backend = 'canvas2d';
@@ -53,7 +66,7 @@ export class ExcatCompositorBridge {
       this.gpuSurface = gpu ? surface : null;
       this.gpu = gpu;
       this.backend = gpu ? 'webgpu' : 'canvas2d';
-      if (gpu) { this.mpRunner.prewarm(gpu); this.trRunner.prewarm(gpu); }
+      if (gpu) { this.recoveryAttempts = 0; this.wireLostRecovery(gpu); this.mpRunner.prewarm(gpu); this.trRunner.prewarm(gpu); }
       this.initPromise = null;
       return this.backend;
     })();
@@ -72,26 +85,25 @@ export class ExcatCompositorBridge {
   }
 
   render(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, plan: FramePlan, resolveSource: SourceFrameResolver, extras?: RenderLayerExtras): void {
-    if (!this.gpu || !this.gpuSurface || this.gpu.isDeviceLost) {
-      excatHardwareChannel.recordRenderPath('canvas2d');
-      renderFramePlanCanvas2D(ctx, plan, resolveSource, extras);
-      return;
-    }
+    if (!this.gpu || !this.gpuSurface || this.gpu.isDeviceLost) { this.overlayDirty = true; excatHardwareChannel.recordRenderPath('canvas2d'); renderFramePlanCanvas2D(ctx, plan, resolveSource, extras); return; }
     const profile = getCoreExecutionProfile();
     const capLong = extras?.targetLongSide && extras.targetLongSide > 0 ? extras.targetLongSide : Math.round(Math.max(plan.width, plan.height) * profile.internalScale);
     const rtScale = Math.min(1, capLong / Math.max(1, Math.max(plan.width, plan.height)));
     const rtW = Math.max(160, Math.round((plan.width * rtScale) / 2) * 2);
     const rtH = Math.max(90, Math.round((plan.height * rtScale) / 2) * 2);
-    if (this.gpuSurface.width !== rtW) this.gpuSurface.width = rtW;
-    if (this.gpuSurface.height !== rtH) this.gpuSurface.height = rtH;
-
     const dstW = ctx.canvas?.width || plan.width;
     const dstH = ctx.canvas?.height || plan.height;
-    ctx.save();
-    ctx.clearRect(0, 0, dstW, dstH);
-    ctx.fillStyle = plan.background || '#000000';
-    ctx.fillRect(0, 0, dstW, dstH);
+    this.gpu.encoder.beginFrame();
     const visitedSub = new Map<string, GpuTextureSourceRef>();
+    if (canDirectPresentFrame(this.gpu, plan, extras)) {
+      const dp = renderDirectPresentFrame(ctx, this.gpu, this.mpRunner, this.trRunner, (l) => this.resolveGpuSource(plan, l, resolveSource, profile.shaderLod, visitedSub), resolveSource, plan, rtW, rtH, dstW, dstH, this.overlayDirty, extras);
+      if (dp.handled) { this.overlayDirty = dp.overlayDirty; this.gpu.flushFrame(); excatHardwareChannel.recordFrameSubmits(this.gpu.encoder.totalFrameSubmits); return; }
+      this.gpu.encoder.beginFrame();
+    }
+    this.overlayDirty = true;
+    if (this.gpuSurface.width !== rtW) this.gpuSurface.width = rtW;
+    if (this.gpuSurface.height !== rtH) this.gpuSurface.height = rtH;
+    ctx.save(); ctx.clearRect(0, 0, dstW, dstH); ctx.fillStyle = plan.background || '#000000'; ctx.fillRect(0, 0, dstW, dstH);
     const seam = plan.activeTransition;
     let skipBId: string | null = null;
     const fmt = this.gpu.getCanvasFormat();
@@ -104,6 +116,7 @@ export class ExcatCompositorBridge {
         const srcB = layerB ? this.resolveGpuSource(plan, layerB, resolveSource, profile.shaderLod, visitedSub) : null;
         if (layerB && srcA && srcB) {
           this.trRunner.renderTransition(this.gpu, this.mpRunner, seam, layer, layerB, srcA, srcB, rtW, rtH, profile.shaderLod, this.gpu.getSwapchainView(), fmt);
+          this.gpu.flushFrame();
           ctx.drawImage(this.gpuSurface, 0, 0, dstW, dstH);
           skipBId = layerB.clipId;
           continue;
@@ -112,7 +125,7 @@ export class ExcatCompositorBridge {
       if (layer.kind === 'media') {
         const src = this.resolveGpuSource(plan, layer, resolveSource, profile.shaderLod, visitedSub);
         if (!src) continue;
-        const [srcW, srcH] = getDims(src, rtW, rtH);
+        const [srcW, srcH] = getGpuSourceDims(src, rtW, rtH);
         const mapped = planLayerGpuPasses(layer, rtW, rtH, srcW, srcH, profile.shaderLod);
         if (mapped.supported) {
           if (mapped.lutKey && mapped.lutAtlas) this.gpu.uploadLut17(mapped.lutKey, mapped.lutAtlas);
@@ -122,6 +135,7 @@ export class ExcatCompositorBridge {
           } else {
             this.mpRunner.renderPasses(this.gpu, src, mapped.uniforms, mapped.extraPasses, rtW, rtH, profile.shaderLod === 2, this.gpu.getSwapchainView(), fmt);
           }
+          this.gpu.flushFrame();
           ctx.save();
           ctx.globalCompositeOperation = COMPOSITE_MAP[layer.blend] ?? 'source-over';
           ctx.drawImage(this.gpuSurface, 0, 0, dstW, dstH);
@@ -138,6 +152,8 @@ export class ExcatCompositorBridge {
       }
       renderSingleLayerCanvas2D(ctx, plan.width, plan.height, layer, resolveSource, extras);
     }
+    this.gpu.flushFrame();
+    excatHardwareChannel.recordFrameSubmits(this.gpu.encoder.totalFrameSubmits);
     ctx.restore();
   }
 

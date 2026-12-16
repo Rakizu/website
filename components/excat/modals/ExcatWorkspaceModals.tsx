@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { Tick } from '@/lib/excat/core/ticks';
 import type { ExcatLocale, ExcatMessages } from '@/lib/excat/i18n/index';
 import type { useExcatSession } from '@/hooks/excat/useExcatSession';
-import { ExcatGuideModal } from '../guides/ExcatGuideModal';
-import { ExcatAiModelsModal } from './ExcatAiModelsModal';
-import { ExcatExportModal } from './ExcatExportModal';
-import { ExcatProjectModal } from './ExcatProjectModal';
+
+const ExcatGuideModal = dynamic(() => import('../guides/ExcatGuideModal').then((m) => ({ default: m.ExcatGuideModal })), { ssr: false });
+const ExcatAiModelsModal = dynamic(() => import('./ExcatAiModelsModal').then((m) => ({ default: m.ExcatAiModelsModal })), { ssr: false });
+const ExcatExportModal = dynamic(() => import('./ExcatExportModal').then((m) => ({ default: m.ExcatExportModal })), { ssr: false });
+const ExcatProjectModal = dynamic(() => import('./ExcatProjectModal').then((m) => ({ default: m.ExcatProjectModal })), { ssr: false });
 
 interface ExcatWorkspaceModalsProps {
   readonly session: ReturnType<typeof useExcatSession>;
@@ -41,42 +43,53 @@ export function ExcatWorkspaceModals({
   onCloseAiModels,
   onReplayTour,
 }: ExcatWorkspaceModalsProps) {
+  const [ever, setEver] = useState({ p: false, e: false, g: false, a: false });
+  if ((projectsOpen && !ever.p) || (exportOpen && !ever.e) || (guideOpen && !ever.g) || (aiModelsOpen && !ever.a)) {
+    setEver({ p: ever.p || projectsOpen, e: ever.e || exportOpen, g: ever.g || guideOpen, a: ever.a || aiModelsOpen });
+  }
+
   return (
     <>
-      <ExcatProjectModal
-        open={projectsOpen}
-        recents={session.recents}
-        t={t}
-        onClose={onCloseProjects}
-        onCreateProject={(n, f) => { void session.createNewProject(n, f); }}
-        onOpenProject={(id) => { void session.openSavedProject(id); }}
-        onDeleteProject={(id) => { void session.deleteSavedProject(id); }}
-        onSaveLocalFolder={() => { void session.saveLocalFolder(); }}
-        onLoadLocalFolder={() => { void session.loadLocalFolder(); }}
-        onExportZip={(inc) => { void session.exportBundleZip(inc); }}
-        onImportZip={(f) => { void session.importBundleZip(f); }}
-        onImportCapCut={(f) => { void session.importCapCutFile(f); }}
-      />
-      <ExcatExportModal
-        open={exportOpen}
-        doc={session.doc}
-        projectId={session.projectId}
-        projectName={session.projectName}
-        storage={session.storage}
-        playhead={playhead}
-        framePool={session.framePool}
-        pcmMap={session.pcmMap}
-        locale={locale}
-        t={t}
-        onClose={onCloseExport}
-      />
-      <ExcatGuideModal open={guideOpen} locale={locale} t={t} onClose={onCloseGuide} onReplayTour={onReplayTour} />
-      <ExcatAiModelsModal
-        open={aiModelsOpen}
-        locale={locale}
-        onClose={onCloseAiModels}
-        onClearAiCache={() => session.setNotice(locale === 'en' ? 'Local AI cache cleared.' : 'Cache AI lokal dibersihkan.')}
-      />
+      {(ever.p || projectsOpen) && (
+        <ExcatProjectModal
+          open={projectsOpen}
+          recents={session.recents}
+          t={t}
+          onClose={onCloseProjects}
+          onCreateProject={(n, f) => { void session.createNewProject(n, f); }}
+          onOpenProject={(id) => { void session.openSavedProject(id); }}
+          onDeleteProject={(id) => { void session.deleteSavedProject(id); }}
+          onSaveLocalFolder={() => { void session.saveLocalFolder(); }}
+          onLoadLocalFolder={() => { void session.loadLocalFolder(); }}
+          onExportZip={(inc) => { void session.exportBundleZip(inc); }}
+          onImportZip={(f) => { void session.importBundleZip(f); }}
+          onImportCapCut={(f) => { void session.importCapCutFile(f); }}
+        />
+      )}
+      {(ever.e || exportOpen) && (
+        <ExcatExportModal
+          open={exportOpen}
+          doc={session.doc}
+          projectId={session.projectId}
+          projectName={session.projectName}
+          storage={session.storage}
+          playhead={playhead}
+          framePool={session.framePool}
+          pcmMap={session.pcmMap}
+          locale={locale}
+          t={t}
+          onClose={onCloseExport}
+        />
+      )}
+      {(ever.g || guideOpen) && <ExcatGuideModal open={guideOpen} locale={locale} t={t} onClose={onCloseGuide} onReplayTour={onReplayTour} />}
+      {(ever.a || aiModelsOpen) && (
+        <ExcatAiModelsModal
+          open={aiModelsOpen}
+          locale={locale}
+          onClose={onCloseAiModels}
+          onClearAiCache={() => session.setNotice(locale === 'en' ? 'Local AI cache cleared.' : 'Cache AI lokal dibersihkan.')}
+        />
+      )}
     </>
   );
 }

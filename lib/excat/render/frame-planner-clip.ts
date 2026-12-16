@@ -7,6 +7,8 @@ import { evaluateClipMotion, getEffectDescriptor, resolveEffectParams, type Reso
 import { computeStickerAnimationState } from '../text/stickers/sticker-motion';
 import type { PlannedLayer } from './frame-planner';
 
+const EMPTY_FX: readonly ResolvedEffect[] = Object.freeze([]);
+
 export function evalClipEffects(clip: ClipItem, progress: number): ResolvedEffect[] {
   const out: ResolvedEffect[] = [];
   for (const fx of clip.effects) {
@@ -44,16 +46,28 @@ export function planSingleClip(
     : extraOverlayEffects;
 
   const resolved = [...evalClipEffects(clip, progress), ...patchedOverlays];
-  const colorEffects = resolved.filter((e) => e.category === 'color' || e.category === 'lut');
-  const bodyEffects = resolved.filter((e) => e.category === 'body');
-  const particleEffects = resolved.filter((e) => e.category === 'particle');
-  const stylizeEffects = resolved.filter((e) => e.category === 'stylize' || e.category === 'key');
-  const masks = resolved.filter((e) => e.category === 'mask');
-  const motionEffects = resolved.filter((e) => e.category === 'transition' || e.category === 'animation' || e.effectId === 'vfx:camera-shake-pro' || e.effectId === 'vfx:rebound-swing');
+  let colorEffects: ResolvedEffect[] | null = null;
+  let bodyEffects: ResolvedEffect[] | null = null;
+  let particleEffects: ResolvedEffect[] | null = null;
+  let stylizeEffects: ResolvedEffect[] | null = null;
+  let masks: ResolvedEffect[] | null = null;
+  let motionEffects: ResolvedEffect[] | null = null;
+  for (let i = 0; i < resolved.length; i += 1) {
+    const e = resolved[i];
+    if (e.category === 'color' || e.category === 'lut') (colorEffects ??= []).push(e);
+    else if (e.category === 'body') (bodyEffects ??= []).push(e);
+    else if (e.category === 'particle') (particleEffects ??= []).push(e);
+    else if (e.category === 'stylize' || e.category === 'key') (stylizeEffects ??= []).push(e);
+    else if (e.category === 'mask') (masks ??= []).push(e);
+    if (e.category === 'transition' || e.category === 'animation' || e.effectId === 'vfx:camera-shake-pro' || e.effectId === 'vfx:rebound-swing') {
+      (motionEffects ??= []).push(e);
+    }
+  }
+  const activeMotionFx = motionEffects ?? EMPTY_FX;
 
   const motionT = motionWindowSec ? motionWindowSec.elapsed : ticksToSeconds(clampedT);
   const motionDur = motionWindowSec ? motionWindowSec.duration : ticksToSeconds(clip.length);
-  const motion = evaluateClipMotion(motionT, motionDur, motionEffects);
+  const motion = evaluateClipMotion(motionT, motionDur, activeMotionFx);
   const stkAnim = clip.kind === 'shape' ? computeStickerAnimationState(ticksToSeconds(clip.length), ticksToSeconds(clampedT), clip.stickerMotion) : { opacityMul: 1, scaleMul: 1, loopPulse: 1 };
   const baseOpacity = Math.max(0, Math.min(1, evalNum('transform.opacity', clip.transform.opacity)));
 
@@ -76,15 +90,15 @@ export function planSingleClip(
     },
     crop: clip.crop,
     blend: clip.blend,
-    colorEffects,
-    stylizeEffects,
-    bodyEffects,
-    particleEffects,
-    masks,
+    colorEffects: colorEffects ?? EMPTY_FX,
+    stylizeEffects: stylizeEffects ?? EMPTY_FX,
+    bodyEffects: bodyEffects ?? EMPTY_FX,
+    particleEffects: particleEffects ?? EMPTY_FX,
+    masks: masks ?? EMPTY_FX,
     wipeLeft: motion.wipeLeft,
     dipColor: motion.dipColor,
     dipAmount: motion.dipAmount,
     title: clip.title,
-    typewriterProgress: motionEffects.some((e) => e.effectId === 'anim:typewriter') ? progress : undefined,
+    typewriterProgress: activeMotionFx.some((e) => e.effectId === 'anim:typewriter') ? progress : undefined,
   };
 }

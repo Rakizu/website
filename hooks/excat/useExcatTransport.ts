@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TemporalEffectStateStore } from '@/lib/excat/ai/temporal-state';
 import { getCoreExecutionProfile, subscribeTier } from '@/lib/excat/core/device-tier';
 import { startMemoryPressureMonitor } from '@/lib/excat/core/memory-pressure';
-import { ticksToFrame, ticksToSeconds, type FrameRate, type Tick } from '@/lib/excat/core/ticks';
+import { ticksToSeconds, type FrameRate, type Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument } from '@/lib/excat/core/types';
 import { computeSequenceDuration } from '@/lib/excat/export/video-exporter';
 import { excatHardwareChannel } from '@/lib/excat/host/hardware-channel';
@@ -16,18 +16,19 @@ import { ExcatPlaybackClock, type PlaybackSnapshot } from '@/lib/excat/media/pla
 import { ExcatRealtimeAudioEngine } from '@/lib/excat/media/realtime-audio';
 import type { TransientPlayheadListener } from '@/lib/excat/media/transient-store';
 import { ExcatCompositorBridge, type CompositorBackendKind } from '@/lib/excat/render/compositor-bridge';
-import type { PlannedLayer } from '@/lib/excat/render/frame-planner';
+import { buildDrawSignature, shouldSkipRedundantDraw } from '@/lib/excat/render/frame-skip-policy';
 import { collectAllPlanMediaLayers } from '@/lib/excat/render/plan-media-collector';
 import { clearSurfacePool } from '@/lib/excat/render/surface-pool';
 import { excatWorkerPool } from '@/lib/excat/workers/worker-pool';
-import { buildAdaptiveFramePlan, prewarmActiveVideoLayers, RenderTelemetryReporter, startLongTaskDownstepMonitor, stepDownQualityMode, tryAcquireSyncSources } from './transport-adaptive';
+import { buildAdaptiveFramePlan, prewarmActiveVideoLayers, RenderTelemetryReporter, startLongTaskDownstepMonitor, tryAcquireSyncSources } from './transport-adaptive';
+import { drawPlanToCanvas } from './transport-draw';
 import { prewarmUpcomingTimelineWindow } from './transport-lookahead';
 import { ExcatFramePacer } from './transport-pacer';
 
 export type PreviewQualityMode = 'auto' | 'full' | 'half' | 'proxy';
 
 export function useExcatTransport(
-  doc: ExcatDocument, framePool: MediaFramePool, canvasRef: React.RefObject<HTMLCanvasElement | null>, pcmMap?: Map<string, Float32Array>
+  doc: ExcatDocument, framePool: MediaFramePool, canvasRef: React.RefObject<HTMLCanvasElement | null>, pcmMap?: Map<string, Float32Array>, gpuCanvasRef?: React.RefObject<HTMLCanvasElement | null>
 ) {
   const [store] = useState(() => {
     const audio = new ExcatRealtimeAudioEngine();
@@ -51,25 +52,14 @@ export function useExcatTransport(
   const [gpuBackend, setGpuBackend] = useState<CompositorBackendKind>('canvas2d');
   const autoDownstepRef = useRef(0);
   const lastLookaheadMsRef = useRef(0);
-  const setPreviewQuality = useCallback((mode: PreviewQualityMode) => { autoDownstepRef.current = 0; store.pacer.reset(); setPreviewQualityState(mode); }, [store]);
+  const renderStateRef = useRef({ busy: false, pending: null as Tick | null, seq: 0 });
+  const renderKeyRef = useRef<{ doc: ExcatDocument; at: Tick; pq: PreviewQualityMode; resting: boolean } | null>(null);
+  const lastDrawSigRef = useRef<string | null>(null);
+  const setPreviewQuality = useCallback((mode: PreviewQualityMode) => { autoDownstepRef.current = 0; renderKeyRef.current = null; lastDrawSigRef.current = null; store.pacer.reset(); setPreviewQualityState(mode); }, [store]);
   const snap = useSyncExternalStore(store.clock.subscribe, store.getStableSnapshot, store.getStableSnapshot);
-  const durationTicks = computeSequenceDuration(doc);
+  const durationTicks = useMemo(() => computeSequenceDuration(doc), [doc]);
   const latestRef = useRef({ doc, framePool, previewQuality, snap });
   useEffect(() => { latestRef.current = { doc, framePool, previewQuality, snap }; });
-  const renderStateRef = useRef({ busy: false, pending: null as Tick | null, seq: 0 });
-
-  const drawPlanToCanvas = useCallback((curDoc: ExcatDocument, target: Tick, plan: ReturnType<typeof buildAdaptiveFramePlan>['plan'], sources: Map<string, CanvasImageSource>, tRender0: number, capLongSide = 0) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const seq = curDoc.sequences[curDoc.activeSequenceId];
-    store.pacer.ensureStableCanvasSize(canvas, seq?.frame.width ?? plan.width, seq?.frame.height ?? plan.height);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const frameIndex = seq ? ticksToFrame(target, seq.frame.rate) : 0;
-    store.compositor.render(ctx, plan, (layer: PlannedLayer) => sources.get(layer.clipId) ?? null, { temporalStore: store.temporalStore, frameIndex, targetLongSide: capLongSide });
-    store.pacer.markDrawn(performance.now(), target, seq?.frame.rate ?? { num: 30, den: 1 });
-    store.telemetry.recordFrame(performance.now() - tRender0, capLongSide > 0 ? capLongSide : Math.max(plan.width, plan.height), store.clock.getDroppedFrameCount());
-  }, [canvasRef, store]);
 
   const renderAtPlayhead = useCallback(async (at: Tick) => {
     const state = renderStateRef.current;
@@ -80,43 +70,55 @@ export function useExcatTransport(
       while (state.pending !== null) {
         const target = state.pending; state.pending = null; const seqNo = ++state.seq; const tRender0 = performance.now();
         const { doc: curDoc, framePool: pool, previewQuality: pq, snap: curSnap } = latestRef.current;
-        const { plan, mode, capLongSide } = buildAdaptiveFramePlan(curDoc, target, pq, curSnap.playing, curSnap.resting, autoDownstepRef.current);
+        const { plan, mode, capLongSide } = buildAdaptiveFramePlan(curDoc, target, pq, curSnap.playing || !curSnap.resting, curSnap.resting, autoDownstepRef.current);
         const seq = curDoc.sequences[curDoc.activeSequenceId]; const sources = new Map<string, CanvasImageSource>();
         const capArg = capLongSide > 0 ? capLongSide : undefined;
         for (const layer of collectAllPlanMediaLayers(plan)) {
           if (!layer.mediaId) continue;
           const clip = seq?.clips[layer.clipId]; const tSec = ticksToSeconds(layer.sourceTime); const useSeq = curSnap.playing && !clip?.reversed;
-          const img = await pool.getFrame(layer.mediaId, tSec, mode, { reversed: Boolean(clip?.reversed), maxLongSide: capArg, sequential: useSeq });
+          const img = pool.peekFrame(layer.mediaId, tSec, mode, capArg) ?? await pool.getFrame(layer.mediaId, tSec, mode, { reversed: Boolean(clip?.reversed), maxLongSide: capArg, sequential: useSeq });
           if (img) sources.set(layer.clipId, img);
           if (useSeq && curDoc.media[layer.mediaId]?.kind === 'video') pool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08], mode, capArg);
         }
-        if (seqNo === state.seq) drawPlanToCanvas(curDoc, target, plan, sources, tRender0, capLongSide);
+        if (seqNo === state.seq) { lastDrawSigRef.current = null; drawPlanToCanvas(store, canvasRef.current, curDoc, target, plan, sources, tRender0, capLongSide, gpuCanvasRef?.current ?? null); }
       }
     } finally { state.busy = false; }
-  }, [drawPlanToCanvas]);
+  }, [canvasRef, gpuCanvasRef, store]);
+
+  const requestRender = useCallback((at: Tick, force = false) => {
+    const { doc: curDoc, previewQuality: pq, snap: curSnap } = latestRef.current;
+    const prev = renderKeyRef.current;
+    if (prev && prev.doc !== curDoc) lastDrawSigRef.current = null;
+    if (!force && prev && prev.doc === curDoc && prev.at === at && prev.pq === pq && prev.resting === curSnap.resting) return;
+    renderKeyRef.current = { doc: curDoc, at, pq, resting: curSnap.resting };
+    void renderAtPlayhead(at);
+  }, [renderAtPlayhead]);
 
   const tryRenderSync = useCallback((at: Tick, shuttleRate: number): 'drawn' | 'warming' | 'fallback' => {
     const { doc: curDoc, framePool: pool, previewQuality: pq, snap: curSnap } = latestRef.current;
     const seq = curDoc.sequences[curDoc.activeSequenceId];
     const nowMs = performance.now();
     if (!store.pacer.shouldRenderTick(nowMs, at, seq?.frame.rate ?? { num: 30, den: 1 }, getCoreExecutionProfile(), curSnap.playing)) return 'drawn';
-    if (nowMs - lastLookaheadMsRef.current >= 250) { lastLookaheadMsRef.current = nowMs; prewarmUpcomingTimelineWindow(curDoc, at, pool, store.liveVideos); }
+    if (nowMs - lastLookaheadMsRef.current >= 250) { lastLookaheadMsRef.current = nowMs; prewarmUpcomingTimelineWindow(curDoc, at, pool, store.liveVideos, pq !== 'full'); }
     const tRender0 = performance.now();
-    const { plan, mode, capLongSide } = buildAdaptiveFramePlan(curDoc, at, pq, curSnap.playing, curSnap.resting, autoDownstepRef.current);
+    const { plan, mode, capLongSide } = buildAdaptiveFramePlan(curDoc, at, pq, curSnap.playing || !curSnap.resting, curSnap.resting, autoDownstepRef.current);
     const res = tryAcquireSyncSources(curDoc, plan, mode, capLongSide, shuttleRate, pool, store.liveVideos);
     if (res.status === 'warming') {
-      if (!renderStateRef.current.busy) void renderAtPlayhead(at);
+      if (!renderStateRef.current.busy) requestRender(at, true);
       return store.pacer.shouldHoldWarmingFrame(2) ? 'warming' : 'fallback';
     }
     if (res.status !== 'ready') return res.status;
+    const drawSig = buildDrawSignature({ plan, capLongSide, getFrameToken: (id) => store.liveVideos.getFrameToken(id) });
+    if (shouldSkipRedundantDraw(lastDrawSigRef.current, drawSig)) return 'drawn';
+    lastDrawSigRef.current = drawSig;
     renderStateRef.current.seq += 1;
-    drawPlanToCanvas(curDoc, at, plan, res.sources, tRender0, capLongSide);
+    renderKeyRef.current = { doc: curDoc, at, pq, resting: curSnap.resting };
+    drawPlanToCanvas(store, canvasRef.current, curDoc, at, plan, res.sources, tRender0, capLongSide, gpuCanvasRef?.current ?? null);
     return 'drawn';
-  }, [drawPlanToCanvas, renderAtPlayhead, store]);
+  }, [canvasRef, gpuCanvasRef, requestRender, store]);
 
   useEffect(() => {
-    void excatHardwareChannel.probe();
-    void store.compositor.ensureInitialized().then(setGpuBackend);
+    void excatHardwareChannel.probe(); store.compositor.setBackendListener(setGpuBackend); void store.compositor.ensureInitialized().then(setGpuBackend);
     let lastTierSig = '';
     const syncTierProfile = () => {
       const p = getCoreExecutionProfile();
@@ -125,23 +127,23 @@ export function useExcatTransport(
       lastTierSig = sig;
       store.clock.setFrameBudgetMs(1000 / Math.max(30, p.targetFps));
       excatWorkerPool.syncProfile(p); if (typeof Worker !== 'undefined') excatWorkerPool.prewarm(1);
-      autoDownstepRef.current = 0; store.pacer.reset();
-      if (!latestRef.current.snap.playing) void renderAtPlayhead(store.clock.getPlayheadNow());
+      autoDownstepRef.current = 0; renderKeyRef.current = null; lastDrawSigRef.current = null; store.pacer.reset();
+      if (!latestRef.current.snap.playing) requestRender(store.clock.getPlayheadNow(), true);
     };
     syncTierProfile();
     const unsubTier = subscribeTier(syncTierProfile);
     const stopMem = startMemoryPressureMonitor((lvl) => { latestRef.current.framePool.trimCache(lvl === 'critical' ? 0.25 : 0.5); if (lvl === 'critical') clearSurfacePool(); });
-    const stopLong = startLongTaskDownstepMonitor(() => { autoDownstepRef.current = Math.min(2, autoDownstepRef.current + 1); setPreviewQualityState((cur) => stepDownQualityMode(cur)); });
+    const stopLong = startLongTaskDownstepMonitor(() => { if (!latestRef.current.snap.playing) return; autoDownstepRef.current = Math.min(2, autoDownstepRef.current + 1); store.pacer.reset(); });
     return () => { unsubTier(); stopLong(); stopMem(); store.liveVideos.dispose(); store.audio.dispose(); store.compositor.dispose(); };
-  }, [store, renderAtPlayhead]);
+  }, [store, requestRender]);
 
   useEffect(() => {
     const active = snap.playing || !snap.resting;
     if (active) excatIoScheduler.pauseBackground(); else excatIoScheduler.resumeBackground();
     excatWorkerPool.setPlaybackActive(active);
     if (!snap.playing) store.liveVideos.pauseAll();
-    if (snap.resting) prewarmActiveVideoLayers(doc, store.clock.getPlayheadNow(), framePool, store.liveVideos);
-  }, [snap.playing, snap.resting, doc, framePool, store]);
+    if (snap.resting) prewarmActiveVideoLayers(doc, store.clock.getPlayheadNow(), framePool, store.liveVideos, previewQuality !== 'full');
+  }, [snap.playing, snap.resting, doc, framePool, previewQuality, store]);
 
   useEffect(() => {
     let rafId = 0;
@@ -150,14 +152,14 @@ export function useExcatTransport(
       const scrub = store.clock.transient.consumePendingScrub();
       const target = scrub ?? cur.playhead;
       const syncRes = cur.playing && cur.shuttleRate > 0 && !scrub ? tryRenderSync(target, cur.shuttleRate) : 'fallback';
-      if (syncRes === 'fallback') void renderAtPlayhead(target);
+      if (syncRes === 'fallback') requestRender(target, false);
       if (cur.playing || !cur.resting) rafId = window.requestAnimationFrame(tick);
     };
     if (snap.playing || !snap.resting) rafId = window.requestAnimationFrame(tick);
     return () => { if (rafId) window.cancelAnimationFrame(rafId); };
-  }, [store, durationTicks, snap.playing, snap.resting, tryRenderSync, renderAtPlayhead]);
+  }, [store, durationTicks, snap.playing, snap.resting, tryRenderSync, requestRender]);
 
-  useEffect(() => { void renderAtPlayhead(store.clock.getPlayheadNow()); }, [doc, previewQuality, snap.resting, snap.playhead, renderAtPlayhead, store]);
+  useEffect(() => { requestRender(store.clock.getPlayheadNow()); }, [doc, previewQuality, snap.resting, snap.playhead, requestRender, store]);
   useEffect(() => { if (pcmMap) store.audio.sync(doc, ticksToSeconds(store.clock.getPlayheadNow()), snap.playing, snap.shuttleRate, pcmMap); }, [store, doc, snap.playhead, snap.playing, snap.shuttleRate, pcmMap]);
   const readStereoLevels = useCallback(() => store.audio.readStereoLevels(), [store]);
   const getPlayhead = useCallback(() => store.clock.getPlayheadNow(), [store]);
@@ -165,7 +167,7 @@ export function useExcatTransport(
   const play = useCallback(() => store.clock.play(), [store]);
   const pause = useCallback(() => store.clock.pause(), [store]);
   const toggle = useCallback(() => store.clock.toggle(), [store]);
-  const seek = useCallback((at: Tick) => { store.clock.seek(at, store.clock.getSnapshot().playing); void renderAtPlayhead(at); }, [store, renderAtPlayhead]);
+  const seek = useCallback((at: Tick) => { lastDrawSigRef.current = null; store.clock.seek(at, store.clock.getSnapshot().playing); if (!store.clock.getSnapshot().playing) prewarmActiveVideoLayers(latestRef.current.doc, at, latestRef.current.framePool, store.liveVideos, latestRef.current.previewQuality !== 'full'); requestRender(at, true); }, [store, requestRender]);
   const stepFrame = useCallback((delta: number, rate: FrameRate) => store.clock.stepFrame(delta, rate), [store]);
   const shuttle = useCallback((dir: -1 | 0 | 1) => store.clock.shuttle(dir), [store]);
 

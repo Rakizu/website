@@ -24,7 +24,11 @@ export class ExcatRealtimeAudioEngine {
   private activeOscs: OscillatorNode[] = [];
   private activeSources: AudioBufferSourceNode[] = [];
   private tailTimers: number[] = [];
+  private readonly vuBufL = new Uint8Array(256);
+  private readonly vuBufR = new Uint8Array(256);
   private wasPlaying = false;
+  private lastDoc: ExcatDocument | null = null;
+  private lastShuttleRate = 1;
   private lastSignature = '';
   private lastPlayheadSec = 0;
 
@@ -112,12 +116,17 @@ export class ExcatRealtimeAudioEngine {
     if (!playing || shuttleRate <= 0) {
       if (this.wasPlaying) this.stopAll();
       this.wasPlaying = false;
+      this.lastDoc = null;
+      this.lastPlayheadSec = playheadSec;
+      return;
+    }
+    const jumped = Math.abs(playheadSec - this.lastPlayheadSec) > 0.28;
+    if (this.wasPlaying && this.lastDoc === doc && this.lastShuttleRate === shuttleRate && !jumped) {
       this.lastPlayheadSec = playheadSec;
       return;
     }
     const specs = collectAudioClipSpecs(doc);
     const sig = `${doc.activeSequenceId}:${specs.map((s) => `${s.clipId}@${s.startSec}:${s.volume}:${s.voiceEffect}:${s.voiceCleanup}`).join('|')}`;
-    const jumped = Math.abs(playheadSec - this.lastPlayheadSec) > 0.28;
     if (!this.wasPlaying || sig !== this.lastSignature || jumped) {
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -129,22 +138,23 @@ export class ExcatRealtimeAudioEngine {
       this.lastSignature = sig;
     }
     this.wasPlaying = true;
+    this.lastDoc = doc;
+    this.lastShuttleRate = shuttleRate;
     this.lastPlayheadSec = playheadSec;
   }
 
   readStereoLevels(): StereoLevels {
     if (!this.wasPlaying || !this.analyserL || !this.analyserR) return { leftNorm: 0, rightNorm: 0 };
-    const samplePeak = (node: AnalyserNode) => {
-      const arr = new Uint8Array(node.fftSize);
-      node.getByteTimeDomainData(arr);
+    const samplePeak = (node: AnalyserNode, buf: Uint8Array<ArrayBuffer>) => {
+      node.getByteTimeDomainData(buf);
       let pk = 0;
-      for (let i = 0; i < arr.length; i += 1) {
-        const d = Math.abs(arr[i] - 128) / 128;
+      for (let i = 0; i < buf.length; i += 1) {
+        const d = Math.abs(buf[i] - 128) / 128;
         if (d > pk) pk = d;
       }
       return Math.min(1, pk * 1.4);
     };
-    return { leftNorm: samplePeak(this.analyserL), rightNorm: samplePeak(this.analyserR) };
+    return { leftNorm: samplePeak(this.analyserL, this.vuBufL), rightNorm: samplePeak(this.analyserR, this.vuBufR) };
   }
 
   readBandEnergy(minHz = 20, maxHz = 120): number {
@@ -164,16 +174,4 @@ export class ExcatRealtimeAudioEngine {
       this.ctx = null;
     }
   }
-}
-
-export function playPcmPreview(pcm: Float32Array, sampleRate = 48_000): void {
-  if (typeof window === 'undefined' || typeof AudioContext === 'undefined' || pcm.length === 0) return;
-  const ctx = new AudioContext();
-  const buf = ctx.createBuffer(1, pcm.length, sampleRate);
-  buf.copyToChannel(new Float32Array(pcm), 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.connect(ctx.destination);
-  src.onended = () => { void ctx.close().catch(() => undefined); };
-  src.start();
 }

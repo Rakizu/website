@@ -1,5 +1,34 @@
 // SPDX-License-Identifier: MIT
 
+export type GpuBlendFactor = 'zero' | 'one' | 'src' | 'one-minus-src' | 'src-alpha' | 'one-minus-src-alpha';
+
+export interface GpuBlendStateLike {
+  readonly color: { readonly srcFactor: GpuBlendFactor; readonly dstFactor: GpuBlendFactor; readonly operation: 'add' };
+  readonly alpha: { readonly srcFactor: GpuBlendFactor; readonly dstFactor: GpuBlendFactor; readonly operation: 'add' };
+}
+
+export interface GpuClearColorLike {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
+}
+
+export type GpuBlendMode = 'none' | 'normal' | 'add' | 'screen';
+
+export function buildPipelineColorTarget(format: string, blendMode: GpuBlendMode = 'none'): Record<string, unknown> {
+  if (blendMode === 'normal') {
+    return { format, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' } } };
+  }
+  if (blendMode === 'add') {
+    return { format, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } } };
+  }
+  if (blendMode === 'screen') {
+    return { format, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src', operation: 'add' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' } } };
+  }
+  return { format };
+}
+
 export interface GpuTextureLike {
   createView(): unknown;
   destroy?: () => void;
@@ -40,6 +69,7 @@ export interface GpuDeviceLike {
     finish(): unknown;
   };
   destroyed?: Promise<{ reason?: string }>;
+  lost?: Promise<{ reason?: string; message?: string }>;
   destroy?: () => void;
 }
 
