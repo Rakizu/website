@@ -13,6 +13,7 @@ import { ProjectSessionManager, type ExcatProjectManifest } from '@/lib/excat/ho
 import { cuesToCaptionCommands, parseSrtOrVtt } from '@/lib/excat/host/srt-codec';
 import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { createMediaVisualCache, revokeFilmstripUrls } from './media-visual-cache';
+import { bindAdaptiveScrubProxy } from './session-proxy';
 import {
   createBrowserStorage,
   getLocalFolderPicker,
@@ -56,7 +57,7 @@ export function useExcatSession() {
     return () => { active = false; };
   }, [rt]);
 
-  useEffect(() => { rt.framePool.configureReverseStorage(rt.storage, projectId); }, [rt, projectId]);
+  useEffect(() => { rt.framePool.configureReverseStorage(rt.storage, projectId); return bindAdaptiveScrubProxy({ storage: rt.storage, projectId, runner: rt.runner, framePool: rt.framePool, onJob: setJobProgress }); }, [rt, projectId]);
   useEffect(() => () => { revokeFilmstripUrls(rt.visualCache); void rt.framePool.dispose(); }, [rt]);
 
   const applyTemplateDoc = useCallback((name: string, nextDoc: ExcatDocument, bindings?: Record<string, string>) => {

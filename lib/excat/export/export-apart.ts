@@ -5,8 +5,9 @@ import type { ExcatDocument } from '../core/types';
 import { formatSrt, formatVtt, type SubtitleCue } from '../host/srt-codec';
 import type { MediaFramePool } from '../media/frame-decoder';
 import { ticksToSeconds } from '../core/ticks';
-import { renderFramePlanCanvas2D } from '../render/canvas2d-compositor';
+import { ExcatCompositorBridge } from '../render/compositor-bridge';
 import { planFrame, type PlannedLayer } from '../render/frame-planner';
+import { collectAllPlanMediaLayers } from '../render/plan-media-collector';
 
 export function encodeStereoWav16(left: Float32Array, right: Float32Array, sampleRate = 48_000): Uint8Array {
   const numSamples = Math.min(left.length, right.length);
@@ -84,13 +85,19 @@ export async function captureFrameStill(
   if (!ctx) return null;
 
   const sources = new Map<string, CanvasImageSource>();
-  for (const layer of plan.layers) {
-    if (layer.kind === 'media' && layer.mediaId) {
+  for (const layer of collectAllPlanMediaLayers(plan)) {
+    if (layer.mediaId) {
       const img = await framePool.getFrame(layer.mediaId, ticksToSeconds(layer.sourceTime), 'original');
       if (img) sources.set(layer.clipId, img);
     }
   }
-  renderFramePlanCanvas2D(ctx, plan, (l: PlannedLayer) => sources.get(l.clipId) ?? null);
+  const compositor = new ExcatCompositorBridge();
+  try {
+    await compositor.ensureInitialized();
+    compositor.render(ctx, plan, (l: PlannedLayer) => sources.get(l.clipId) ?? null);
+  } finally {
+    compositor.dispose();
+  }
 
   if ('convertToBlob' in canvas && typeof canvas.convertToBlob === 'function') {
     return canvas.convertToBlob({ type: format, quality: 0.92 });

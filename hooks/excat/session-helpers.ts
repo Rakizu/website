@@ -4,7 +4,7 @@ import { CONCAT_PERMISSIVE_MODELS, isModelAllowed } from '@/lib/excat/ai/concat-
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
 import { excatIoScheduler, yieldToMain } from '@/lib/excat/host/io-scheduler';
 import type { SingleFlightRunner, JobProgress } from '@/lib/excat/host/job-runner';
-import { runProxyInWorker } from '@/lib/excat/workers/worker-client';
+import { attachCachedProxyFromOpfs, scheduleBackgroundVideoProxy } from './session-proxy';
 import { MemoryStorageAdapter, OpfsStorageAdapter, type ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { probeMediaBlob } from '@/lib/excat/media/media-probe';
@@ -99,17 +99,8 @@ export async function importSingleMediaFile(params: {
   if (!batchRes.ok) return null;
 
   const canDirectHwPlay = Boolean(asset.videoCodec?.toLowerCase().startsWith('avc') && Math.max(asset.width, asset.height) <= 1280);
-  if (asset.kind === 'video' && !canDirectHwPlay && typeof VideoEncoder !== 'undefined') {
-    void runner
-      .run(`proxy:${asset.id}`, ({ signal, report }) => excatIoScheduler.runScheduled(async () => {
-        const res = await runProxyInWorker({ storage, projectId, sourceBlob: file, fingerprint: asset.fingerprint, signal, onProgress: (pct) => report(pct, `Membuat proxy ${asset.name}`) });
-        const pBytes = await storage.readBytes(res.cachePath);
-        if (pBytes) {
-          const copy = new Uint8Array(pBytes.byteLength); copy.set(pBytes);
-          framePool.attachProxy(asset.id, new Blob([copy], { type: 'video/mp4' }));
-        }
-        return res.cachePath;
-      }, signal), onJob).catch(() => undefined).finally(() => onJob(null));
+  if (asset.kind === 'video' && !canDirectHwPlay) {
+    scheduleBackgroundVideoProxy({ storage, projectId, runner, framePool, mediaId: asset.id, name: asset.name, sourceBlob: file, fingerprint: asset.fingerprint, onJob });
   }
 
   return batchRes.changes.clipsAdded[0] ?? null;
@@ -168,6 +159,7 @@ export async function reloadProjectMediaBlobs(
       const copy = new Uint8Array(raw.byteLength); copy.set(raw); blob = new Blob([copy]);
     }
     framePool.registerMedia(asset.id, blob, asset.kind);
+    if (asset.kind === 'video') await attachCachedProxyFromOpfs(storage, projectId, framePool, asset.id, asset.fingerprint);
     let pcm: Float32Array | null = pcmMap.get(asset.id) ?? null;
     if (asset.hasAudio && !pcm) { pcm = await decodeAudioPcmMono(blob); if (pcm) pcmMap.set(asset.id, pcm); }
     if (visualCache) void populateAssetVisualCache({ asset, blob, projectId, storage, pcm, visualCache });

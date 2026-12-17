@@ -81,3 +81,25 @@ export function findHitClipAtOffset(
 export function clientXToTimelineTick(clientX: number, rectLeft: number, offsetX: number, pxPerSec: number): Tick {
   return secondsToTicks(offsetTimelinePointerToPx(clientX, rectLeft, offsetX) / Math.max(1, pxPerSec));
 }
+
+export function classifyTimelineCanvasHit(
+  clips: readonly ClipItem[],
+  visualLanes: readonly { readonly id: string }[],
+  rectLeft: number,
+  rectTop: number,
+  offsetX: number,
+  clientX: number,
+  clientY: number,
+  pxPerSec: number,
+  ticksToSecondsFn: (t: Tick | TickLen) => number
+): { readonly clip: ClipItem; readonly tick: Tick; readonly edgeKind: 'move' | 'trim-left' | 'trim-right' } | null {
+  const x = offsetTimelinePointerToPx(clientX, rectLeft, offsetX);
+  const lane = visualLanes[Math.floor(Math.max(0, clientY - rectTop) / 48)];
+  if (!lane) return null;
+  const hit = findHitClipAtOffset(clips, lane.id, x, pxPerSec, ticksToSecondsFn);
+  if (!hit) return null;
+  const left = Math.round(ticksToSecondsFn(hit.start) * pxPerSec);
+  const w = Math.max(24, Math.round(ticksToSecondsFn(hit.length) * pxPerSec));
+  const edgeKind: 'move' | 'trim-left' | 'trim-right' = w >= 28 && x <= left + 10 ? 'trim-left' : w >= 28 && x >= left + w - 10 ? 'trim-right' : 'move';
+  return { clip: hit, tick: secondsToTicks(x / pxPerSec), edgeKind };
+}

@@ -21,16 +21,19 @@ interface ActiveGesture {
 export function useTimelinePointer(params: {
   readonly sequence: Sequence;
   readonly dispatcher: ExcatDispatcher;
-  readonly playhead: Tick;
+  readonly playhead?: Tick;
+  readonly getPlayhead?: () => Tick;
   readonly pxPerSec: number;
   readonly snapEnabled: boolean;
   readonly toolMode: TimelineToolMode;
   readonly trackListRef: React.RefObject<HTMLDivElement | null>;
   readonly onSelectClip: (clipId: string | null) => void;
 }) {
-  const { sequence, dispatcher, playhead, pxPerSec, snapEnabled, toolMode, trackListRef, onSelectClip } = params;
+  const { sequence, dispatcher, playhead, getPlayhead, pxPerSec, snapEnabled, toolMode, trackListRef, onSelectClip } = params;
   const [snapGuideTick, setSnapGuideTick] = useState<Tick | null>(null);
   const gestureRef = useRef<ActiveGesture | null>(null);
+  const playheadRef = useRef<Tick>(playhead ?? asTick(0));
+  useEffect(() => { if (playhead !== undefined) playheadRef.current = playhead; }, [playhead]);
 
   const clientXToTick = useCallback(
     (clientX: number, scrollEl: HTMLDivElement | null): Tick => {
@@ -77,7 +80,8 @@ export function useTimelinePointer(params: {
       const rawDelta = (dxPx < 0 ? -1 : 1) * Math.round(secondsToTicks(Math.abs(dxPx) / pxPerSec));
       const tol = Math.round(secondsToTicks(10 / pxPerSec));
       const exclude = new Set([g.clip.id]);
-      const targets = snapEnabled ? collectSnapTargets(sequence, exclude, playhead) : [];
+      const curPlayhead = getPlayhead ? getPlayhead() : playheadRef.current;
+      const targets = snapEnabled ? collectSnapTargets(sequence, exclude, curPlayhead) : [];
 
       if (g.kind === 'move') {
         const rawStart = Math.max(0, g.clip.start + rawDelta);
@@ -131,7 +135,7 @@ export function useTimelinePointer(params: {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [sequence, dispatcher, playhead, pxPerSec, snapEnabled, trackListRef, abortClipGesture]);
+  }, [sequence, dispatcher, getPlayhead, pxPerSec, snapEnabled, trackListRef, abortClipGesture]);
 
   const snapGuidePx = snapGuideTick !== null ? Math.round(ticksToSeconds(snapGuideTick) * pxPerSec) : null;
   return { startClipGesture, abortClipGesture, clientXToTick, snapGuidePx };

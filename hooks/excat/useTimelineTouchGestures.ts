@@ -11,11 +11,14 @@ export function useTimelineTouchGestures(params: {
   readonly pxPerSec: number;
   readonly clientXToTick: (clientX: number, scrollEl: HTMLDivElement | null) => Tick;
   readonly onSeek: (at: Tick) => void;
+  readonly onScrubStart?: (at: Tick) => void;
+  readonly onScrubMove?: (at: Tick) => void;
+  readonly onScrubEnd?: (at?: Tick) => void;
   readonly onSetZoom: (px: number) => void;
   readonly onAbortClipGesture: () => void;
   readonly onOpenContextMenu: (x: number, y: number, clip: ClipItem) => void;
 }) {
-  const { scrollRef, pxPerSec, clientXToTick, onSeek, onSetZoom, onAbortClipGesture, onOpenContextMenu } = params;
+  const { scrollRef, pxPerSec, clientXToTick, onSeek, onScrubStart, onScrubMove, onScrubEnd, onSetZoom, onAbortClipGesture, onOpenContextMenu } = params;
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ startDist: number; startPx: number; startScroll: number; midX: number } | null>(null);
   const scrubPtrRef = useRef<number | null>(null);
@@ -33,17 +36,20 @@ export function useTimelineTouchGestures(params: {
     e.stopPropagation();
     clearLongPress();
     scrubPtrRef.current = e.pointerId;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    onSeek(clientXToTick(e.clientX, scrollRef.current));
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* synthetic pointer */ }
+    (onScrubStart ?? onSeek)(clientXToTick(e.clientX, scrollRef.current));
   };
   const onRulerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (scrubPtrRef.current !== e.pointerId) return;
-    onSeek(clientXToTick(e.clientX, scrollRef.current));
+    const coalesced = (e.nativeEvent as PointerEvent & { getCoalescedEvents?: () => PointerEvent[] }).getCoalescedEvents?.();
+    const clientX = coalesced && coalesced.length > 0 ? coalesced[coalesced.length - 1].clientX : e.clientX;
+    (onScrubMove ?? onSeek)(clientXToTick(clientX, scrollRef.current));
   };
   const onRulerPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (scrubPtrRef.current !== e.pointerId) return;
     scrubPtrRef.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch { /* synthetic pointer */ }
+    onScrubEnd?.(clientXToTick(e.clientX, scrollRef.current));
   };
 
   const onContainerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

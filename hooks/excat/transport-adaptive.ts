@@ -60,6 +60,17 @@ export class RenderTelemetryReporter {
   private windowStartMs = 0;
   private frames = 0;
   private sumRenderMs = 0;
+  private readonly onWindowSample?: (avgRenderMs: number, fps: number) => void;
+
+  constructor(onWindowSample?: (avgRenderMs: number, fps: number) => void) {
+    this.onWindowSample = onWindowSample;
+  }
+
+  reset(): void {
+    this.windowStartMs = 0;
+    this.frames = 0;
+    this.sumRenderMs = 0;
+  }
 
   recordFrame(renderMs: number, longSide: number, droppedFrames: number): void {
     recordGovernorFrameMs(renderMs);
@@ -72,6 +83,7 @@ export class RenderTelemetryReporter {
       const fps = Math.round((this.frames * 1000) / Math.max(1, elapsedMs));
       const avgMs = Number((this.sumRenderMs / Math.max(1, this.frames)).toFixed(1));
       publishRenderTelemetry({ fps, renderMs: avgMs, longSide, droppedFrames });
+      this.onWindowSample?.(avgMs, fps);
       this.windowStartMs = now;
       this.frames = 0;
       this.sumRenderMs = 0;

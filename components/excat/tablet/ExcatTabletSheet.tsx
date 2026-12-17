@@ -23,7 +23,7 @@ export function ExcatTabletSheet({ open, isPortrait, side, title, onClose, child
     return (
       <section aria-label={title} className="h-[42dvh] min-h-[250px] max-h-[54dvh] bg-[#161619] border-t border-[#00D4DA]/40 shadow-2xl flex flex-col shrink-0 z-30">
         <div
-          onPointerDown={(e) => { dragStartY.current = e.clientY; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+          onPointerDown={(e) => { dragStartY.current = e.clientY; try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* synthetic pointer */ } }}
           onPointerUp={(e) => { if (dragStartY.current !== null && e.clientY - dragStartY.current > 48) onClose(); dragStartY.current = null; }}
           onPointerCancel={() => { dragStartY.current = null; }}
           className="h-10 px-3 border-b border-white/10 flex items-center justify-between touch-none shrink-0"

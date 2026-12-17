@@ -59,6 +59,7 @@ export function ExcatTimelineClipCard({
       onPointerMove={(e) => { onLongPressMove?.(e.clientX, e.clientY); }}
       onPointerUp={() => onLongPressEnd?.()}
       onPointerCancel={() => onLongPressEnd?.()}
+      onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => onContextMenu(e, clip)}
       onKeyDown={(e) => { if (e.key === 'ArrowLeft') onNudge(clip, -0.2); if (e.key === 'ArrowRight') onNudge(clip, 0.2); }}
       style={{ left: leftPx, width: widthPx }}

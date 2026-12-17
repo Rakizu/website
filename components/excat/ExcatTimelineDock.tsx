@@ -39,6 +39,9 @@ interface ExcatTimelineDockProps {
   readonly onToggleSnap: () => void;
   readonly onSelectClip: (clipId: string | null) => void;
   readonly onSeek: (at: Tick) => void;
+  readonly onScrubStart?: (at: Tick) => void;
+  readonly onScrubMove?: (at: Tick) => void;
+  readonly onScrubEnd?: (at?: Tick) => void;
 }
 
 export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
@@ -67,12 +70,13 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
   }, [subscribePlayhead, playheadPx, pxPerSec]);
 
   const { startClipGesture, abortClipGesture, clientXToTick, snapGuidePx } = useTimelinePointer({
-    sequence, dispatcher: p.dispatcher, playhead: p.playhead, pxPerSec,
+    sequence, dispatcher: p.dispatcher, playhead: p.playhead, getPlayhead: p.getPlayhead, pxPerSec,
     snapEnabled: p.snapEnabled, toolMode: p.toolMode, trackListRef: trackScrollRef, onSelectClip: p.onSelectClip,
   });
 
   const touchG = useTimelineTouchGestures({
     scrollRef: trackScrollRef, pxPerSec, clientXToTick, onSeek: p.onSeek,
+    onScrubStart: p.onScrubStart, onScrubMove: p.onScrubMove, onScrubEnd: p.onScrubEnd,
     onSetZoom: (px) => setPxPerSec(Math.max(16, Math.min(240, px))),
     onAbortClipGesture: abortClipGesture, onOpenContextMenu: (x, y, clip) => setCtxMenu({ x, y, clip }),
   });
@@ -130,6 +134,7 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
                 doc={p.doc} visualLanes={visualLanes} selectedClipId={p.selectedClipId} pxPerSec={pxPerSec} widthPx={timelineWidthPx}
                 scrollLeft={scrollLeft} viewportWidth={viewportWidth} toolMode={p.toolMode} visualCache={p.visualCache} onSelectClip={p.onSelectClip}
                 onBladeSplit={(clipId, at) => p.dispatcher.dispatch({ op: 'clipSplit', clipIds: [clipId], at })}
+                onStartClipGesture={startClipGesture} onEmptyTrackSeek={p.onSeek}
                 onOpenContextMenu={(x, y, clip) => setCtxMenu({ x, y, clip })}
                 onLongPressStart={touchG.startLongPress} onLongPressMove={touchG.moveLongPress} onLongPressEnd={touchG.cancelLongPress}
               />
@@ -154,7 +159,9 @@ export function ExcatTimelineDock(p: ExcatTimelineDockProps) {
             </div>
 
             {snapGuidePx !== null && <div style={{ left: snapGuidePx }} className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#00D4DA]/80 z-[8]" />}
-            <div ref={cursorRef} style={{ transform: `translate3d(${playheadPx}px, 0, 0)` }} className="pointer-events-none absolute top-0 left-0 bottom-0 w-0.5 bg-[#00D4DA] z-10 will-change-transform" />
+            <div ref={cursorRef} style={{ transform: `translate3d(${playheadPx}px, 0, 0)` }} className="pointer-events-none absolute top-0 left-0 bottom-0 w-0.5 bg-[#00D4DA] z-10 will-change-transform">
+              <div role="slider" aria-label="Playhead scrub handle" aria-valuemin={0} aria-valuemax={Math.round(totalSec)} aria-valuenow={Math.round(ticksToSeconds(p.getPlayhead?.() ?? p.playhead))} tabIndex={-1} onPointerDown={touchG.onRulerPointerDown} onPointerMove={touchG.onRulerPointerMove} onPointerUp={touchG.onRulerPointerEnd} onPointerCancel={touchG.onRulerPointerEnd} className="pointer-events-auto cursor-ew-resize -ml-[6px] w-3.5 h-3.5 rounded-b bg-[#00D4DA] shadow touch-none" />
+            </div>
           </div>
         </div>
       </div>

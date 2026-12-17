@@ -80,11 +80,7 @@ export class LiveVideoPool {
 
   private ensureSlot(clipId: string, mediaId: string, url: string): VideoSlot | null {
     const existing = this.slots.get(clipId);
-    if (existing && existing.mediaId === mediaId && existing.url === url) {
-      this.slots.delete(clipId);
-      this.slots.set(clipId, existing);
-      return existing;
-    }
+    if (existing && existing.mediaId === mediaId && existing.url === url) { this.slots.delete(clipId); this.slots.set(clipId, existing); return existing; }
     if (existing) { this.releaseSlot(existing); this.slots.delete(clipId); }
     if (!this.createVideo) return null;
 
@@ -92,46 +88,35 @@ export class LiveVideoPool {
     while (this.slots.size >= maxSlots) {
       const oldestKey = this.slots.keys().next().value;
       if (!oldestKey) break;
-      const old = this.slots.get(oldestKey);
-      this.slots.delete(oldestKey);
+      const old = this.slots.get(oldestKey); this.slots.delete(oldestKey);
       if (old) this.releaseSlot(old);
     }
 
     const el = this.createVideo();
-    el.muted = true;
-    el.playsInline = true;
-    el.preload = 'auto';
+    el.muted = true; el.playsInline = true; el.preload = 'auto';
     const slot: VideoSlot = { mediaId, url, el, needsInitialSeek: true, lastSeekMs: 0, lastPlayAttemptMs: 0, failed: false, frameToken: -1, rvfcId: 0, released: false };
     el.addEventListener?.('error', () => { slot.failed = true; });
-    el.src = url; armRvfc(slot);
-    this.slots.set(clipId, slot); return slot;
+    el.src = url; armRvfc(slot); this.slots.set(clipId, slot); return slot;
   }
 
   acquireLiveFrame(params: { readonly clipId: string; readonly mediaId: string; readonly blob: Blob; readonly targetSec: number; readonly rate: number; readonly nowMs?: number }): LiveVideoLike | null {
-    const rate = Math.max(0.25, Math.min(4, params.rate));
     if (params.rate < 0.25 || params.rate > 4) return null;
     const url = this.ensureMediaUrl(params.mediaId, params.blob);
-    if (!url) return null;
-    const slot = this.ensureSlot(params.clipId, params.mediaId, url);
+    const slot = url ? this.ensureSlot(params.clipId, params.mediaId, url) : null;
     if (!slot || slot.failed) return null;
 
-    const el = slot.el;
-    const targetSec = Math.max(0, params.targetSec);
+    const el = slot.el; const targetSec = Math.max(0, params.targetSec);
     const now = params.nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
     if (el.paused) { slot.lastPlayAttemptMs = now; void el.play().catch(() => undefined); }
 
-    const warmingUp = slot.lastPlayAttemptMs > 0 && now - slot.lastPlayAttemptMs < 220;
-    const pll = computePllPlaybackSync(el.currentTime, targetSec, rate, warmingUp);
+    const pll = computePllPlaybackSync(el.currentTime, targetSec, Math.max(0.25, Math.min(4, params.rate)), slot.lastPlayAttemptMs > 0 && now - slot.lastPlayAttemptMs < 220);
     if (Math.abs(el.playbackRate - pll.nextRate) > 0.015) el.playbackRate = pll.nextRate;
-
     if (slot.needsInitialSeek || pll.shouldHardSeek) {
       if (!el.seeking || now - slot.lastSeekMs >= 450) {
         if (Math.abs(el.currentTime - targetSec) > 0.015) el.currentTime = targetSec;
-        slot.lastSeekMs = now;
-        slot.needsInitialSeek = false;
+        slot.lastSeekMs = now; slot.needsInitialSeek = false;
       }
     }
-
     const q = el.getVideoPlaybackQuality?.();
     if (q) excatHardwareChannel.recordVideoQuality(q.totalVideoFrames, q.droppedVideoFrames, this.slots.size);
     if (el.readyState < 2 || el.videoWidth <= 0 || el.videoHeight <= 0) return null;
@@ -155,8 +140,27 @@ export class LiveVideoPool {
     const el = slot.el;
     if (!el.paused) return;
     const clamped = Math.max(0, targetSec);
-    if (Math.abs(el.currentTime - clamped) > 0.06 && !el.seeking) el.currentTime = clamped;
-    slot.needsInitialSeek = false;
+    if (Math.abs(el.currentTime - clamped) > 0.06) {
+      if (!el.seeking) { el.currentTime = clamped; slot.needsInitialSeek = false; }
+      else slot.needsInitialSeek = true;
+    } else {
+      slot.needsInitialSeek = false;
+    }
+  }
+
+  pruneToClips(validClipIds: ReadonlySet<string>): number {
+    let pruned = 0;
+    for (const [clipId, slot] of [...this.slots.entries()]) {
+      if (validClipIds.has(clipId)) continue;
+      this.releaseSlot(slot); this.slots.delete(clipId); pruned += 1;
+    }
+    if (pruned > 0) {
+      const liveMedia = new Set([...this.slots.values()].map((s) => s.mediaId));
+      for (const [mediaId, entry] of [...this.mediaUrls.entries()]) {
+        if (!liveMedia.has(mediaId)) { this.revokeUrl?.(entry.url); this.mediaUrls.delete(mediaId); }
+      }
+    }
+    return pruned;
   }
 
   pauseAll(): void {

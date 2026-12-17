@@ -3,12 +3,12 @@
 
 import React, { useEffect, useMemo, useRef } from 'react';
 import { isHeavyRenderClip, type SmartSegmentStatus } from '@/lib/excat/host/smart-render-cache';
-import { asTick, secondsToTicks, ticksToSeconds, type Tick } from '@/lib/excat/core/ticks';
+import { asTick, ticksToSeconds, type Tick } from '@/lib/excat/core/ticks';
 import type { ClipItem, ExcatDocument, Lane } from '@/lib/excat/core/types';
 import type { MediaVisualCache } from '@/hooks/excat/media-visual-cache';
 import type { TimelineToolMode } from '@/hooks/excat/useTimelinePointer';
 import { getTimelineThumbnail } from './timeline-image-cache';
-import { computeTimelineViewportWindow, findHitClipAtOffset, offsetTimelinePointerToPx } from './timeline-viewport-math';
+import { classifyTimelineCanvasHit, clientXToTimelineTick, computeTimelineViewportWindow } from './timeline-viewport-math';
 
 interface ExcatTimelineCanvasProps {
   readonly doc: ExcatDocument;
@@ -23,6 +23,8 @@ interface ExcatTimelineCanvasProps {
   readonly smartStatuses?: ReadonlyMap<string, SmartSegmentStatus>;
   readonly onSelectClip: (clipId: string | null) => void;
   readonly onBladeSplit: (clipId: string, at: Tick) => void;
+  readonly onStartClipGesture?: (e: React.PointerEvent, clip: ClipItem, kind: 'move' | 'trim-left' | 'trim-right') => void;
+  readonly onEmptyTrackSeek?: (at: Tick) => void;
   readonly onOpenContextMenu: (x: number, y: number, clip: ClipItem) => void;
   readonly onLongPressStart?: (x: number, y: number, clip: ClipItem) => void;
   readonly onLongPressMove?: (x: number, y: number) => void;
@@ -137,23 +139,24 @@ export function ExcatTimelineCanvas(p: ExcatTimelineCanvasProps) {
     paintRafRef.current = window.requestAnimationFrame(paint);
     return () => { if (paintRafRef.current) { window.cancelAnimationFrame(paintRafRef.current); paintRafRef.current = 0; } };
   }, [doc.media, heightPx, pxPerSec, selectedClipId, seq.clips, smartStatuses, visualCache, visualLanes, win.canvasWidth, win.offsetX]);
-
-  const hitTest = (clientX: number, clientY: number): { readonly clip: ClipItem; readonly tick: Tick } | null => {
+  const hitTest = (clientX: number, clientY: number) => {
     const cvs = canvasRef.current;
     if (!cvs) return null;
     const rect = cvs.getBoundingClientRect();
-    const x = offsetTimelinePointerToPx(clientX, rect.left, win.offsetX);
-    const lane = visualLanes[Math.floor(Math.max(0, clientY - rect.top) / 48)];
-    if (!lane) return null;
-    const hit = findHitClipAtOffset(Object.values(seq.clips), lane.id, x, pxPerSec, ticksToSeconds);
-    return hit ? { clip: hit, tick: secondsToTicks(x / pxPerSec) } : null;
+    return classifyTimelineCanvasHit(Object.values(seq.clips), visualLanes, rect.left, rect.top, win.offsetX, clientX, clientY, pxPerSec, ticksToSeconds);
   };
-
   return (
     <div style={{ position: 'relative', width: widthPx, height: heightPx }}>
       <canvas
         ref={canvasRef} style={{ position: 'absolute', left: win.offsetX, top: 0, width: win.canvasWidth, height: heightPx }} className="block"
-        onPointerDown={(e) => { if (e.pointerType !== 'mouse') { const r = hitTest(e.clientX, e.clientY); if (r) p.onLongPressStart?.(e.clientX, e.clientY, r.clip); } }}
+        onPointerDown={(e) => {
+          const r = hitTest(e.clientX, e.clientY);
+          if (e.pointerType !== 'mouse' && r) p.onLongPressStart?.(e.clientX, e.clientY, r.clip);
+          if (e.button === 0 && toolMode === 'select') {
+            if (r) p.onStartClipGesture?.(e, r.clip, r.edgeKind);
+            else { onSelectClip(null); p.onEmptyTrackSeek?.(clientXToTimelineTick(e.clientX, e.currentTarget.getBoundingClientRect().left, win.offsetX, pxPerSec)); }
+          }
+        }}
         onPointerMove={(e) => { p.onLongPressMove?.(e.clientX, e.clientY); }}
         onPointerUp={() => p.onLongPressEnd?.()} onPointerCancel={() => p.onLongPressEnd?.()}
         onClick={(e) => {

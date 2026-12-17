@@ -25,13 +25,14 @@ export class ExcatCompositorBridge {
   private readonly subCache = new GpuSubcompCache();
   private initPromise: Promise<CompositorBackendKind> | null = null;
   private backendListener: ((b: CompositorBackendKind) => void) | null = null;
+  private displayCanvas: HTMLCanvasElement | null = null;
   private recoveryAttempts = 0;
   private gen = 0;
   private overlayDirty = true;
   public backend: CompositorBackendKind = 'canvas2d';
 
   setBackendListener(fn: ((b: CompositorBackendKind) => void) | null): void { this.backendListener = fn; }
-  attachDisplayCanvas(canvas: HTMLCanvasElement | null): void { this.gpu?.attachDisplayCanvas?.(canvas); }
+  attachDisplayCanvas(canvas: HTMLCanvasElement | null): void { this.displayCanvas = canvas; this.gpu?.attachDisplayCanvas?.(canvas); }
 
   private wireLostRecovery(gpu: ExcatWebGpuCompositor): void {
     gpu.setOnLost?.(() => {
@@ -66,7 +67,7 @@ export class ExcatCompositorBridge {
       this.gpuSurface = gpu ? surface : null;
       this.gpu = gpu;
       this.backend = gpu ? 'webgpu' : 'canvas2d';
-      if (gpu) { this.recoveryAttempts = 0; this.wireLostRecovery(gpu); this.mpRunner.prewarm(gpu); this.trRunner.prewarm(gpu); }
+      if (gpu) { this.recoveryAttempts = 0; this.wireLostRecovery(gpu); if (this.displayCanvas) gpu.attachDisplayCanvas?.(this.displayCanvas); this.mpRunner.prewarm(gpu); this.trRunner.prewarm(gpu); }
       this.initPromise = null;
       return this.backend;
     })();
@@ -164,6 +165,6 @@ export class ExcatCompositorBridge {
     this.subCache.dispose();
     this.gpu?.dispose();
     this.gpu = null;
-    this.gpuSurface = null;
+    this.displayCanvas = null; this.gpuSurface = null;
   }
 }
