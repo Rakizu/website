@@ -7,7 +7,7 @@ import { secondsToTicks, ticksToSeconds, type Tick } from '@/lib/excat/core/tick
 import type { ExcatDocument } from '@/lib/excat/core/types';
 import type { DecodeQualityMode, MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import type { LiveVideoPool } from '@/lib/excat/media/live-video-pool';
-import type { FramePlan } from '@/lib/excat/render/frame-planner';
+import { planFrame, type FramePlan } from '@/lib/excat/render/frame-planner';
 import { collectAllPlanMediaLayers } from '@/lib/excat/render/plan-media-collector';
 
 export type SyncAcquireResult =
@@ -26,6 +26,14 @@ export function acquireSyncSourcesWithSubComps(
   const seq = doc.sequences[doc.activeSequenceId];
   const sources = new Map<string, CanvasImageSource>();
   const mediaLayers = collectAllPlanMediaLayers(plan);
+  const activeVideoIds = new Set<string>();
+  for (const l of mediaLayers) {
+    if (!l.mediaId || doc.media[l.mediaId]?.kind !== 'video') continue;
+    const clip = seq?.clips[l.clipId];
+    if (!clip?.reversed && shuttleRate > 0) activeVideoIds.add(l.clipId);
+  }
+  liveVideos.setActiveClipIds(activeVideoIds);
+
   for (const layer of mediaLayers) {
     if (!layer.mediaId) continue;
     const clip = seq?.clips[layer.clipId];
@@ -39,7 +47,8 @@ export function acquireSyncSourcesWithSubComps(
       if (vid) { sources.set(layer.clipId, vid as unknown as CanvasImageSource); continue; }
       const peekVideo = pool.peekFrame(layer.mediaId, tSec, mode, capLongSide > 0 ? capLongSide : undefined);
       if (peekVideo) { sources.set(layer.clipId, peekVideo); continue; }
-      return { status: liveVideos.hasPendingSlot(layer.clipId, layer.mediaId) ? 'warming' : 'fallback' };
+      const slotAlive = liveVideos.isSlotHealthy(layer.clipId, layer.mediaId) || liveVideos.hasPendingSlot(layer.clipId, layer.mediaId);
+      return { status: slotAlive ? 'warming' : 'fallback' };
     }
     const peeked = pool.peekFrame(layer.mediaId, tSec, mode, capLongSide > 0 ? capLongSide : undefined);
     if (!peeked) return { status: 'fallback' };
@@ -48,7 +57,7 @@ export function acquireSyncSourcesWithSubComps(
   return { status: 'ready', sources };
 }
 
-/** Pre-warms upcoming cuts & transition B clips inside [playhead, playhead + lookaheadSec]. */
+/** Pre-warms upcoming cuts & transition B clips without ever evicting active playing slots. */
 export function prewarmUpcomingTimelineWindow(
   doc: ExcatDocument,
   playhead: Tick,
@@ -59,11 +68,20 @@ export function prewarmUpcomingTimelineWindow(
   const seq = doc.sequences[doc.activeSequenceId];
   if (!seq) return;
   const profile = getCoreExecutionProfile();
+  const activePlan = planFrame(doc, playhead);
+  const activeIds = new Set<string>();
+  for (const l of collectAllPlanMediaLayers(activePlan)) {
+    if (l.mediaId && doc.media[l.mediaId]?.kind === 'video') activeIds.add(l.clipId);
+  }
+  liveVideos.setActiveClipIds(activeIds);
+  const spare = Math.max(0, profile.maxLiveVideoSlots - activeIds.size);
+  if (spare === 0) return;
+
   const horizonEnd = playhead + secondsToTicks(profile.lookaheadSec);
   const candidates = Object.values(seq.clips)
-    .filter((c) => !c.disabled && c.kind === 'media' && c.mediaId && !c.reversed && c.start > playhead && c.start <= horizonEnd)
+    .filter((c) => !c.disabled && !activeIds.has(c.id) && c.kind === 'media' && c.mediaId && !c.reversed && c.start > playhead && c.start <= horizonEnd)
     .sort((a, b) => a.start - b.start)
-    .slice(0, profile.maxLiveVideoSlots);
+    .slice(0, spare);
 
   for (const clip of candidates) {
     if (!clip.mediaId || doc.media[clip.mediaId]?.kind !== 'video') continue;

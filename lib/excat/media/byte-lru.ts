@@ -74,9 +74,39 @@ export class ByteLruCache<V extends CanvasImageSource> {
     }
   }
 
+  deletePrefix(prefix: string): number {
+    let removed = 0;
+    for (const [k, entry] of [...this.map.entries()]) {
+      if (!k.startsWith(prefix)) continue;
+      this.map.delete(k);
+      this.currentBytes = Math.max(0, this.currentBytes - entry.bytes);
+      releaseImageSource(entry.val);
+      removed += 1;
+    }
+    return removed;
+  }
+
   clear(): void {
     for (const entry of this.map.values()) releaseImageSource(entry.val);
     this.map.clear();
     this.currentBytes = 0;
+  }
+}
+
+export function evictReadersForInputKey(
+  inputKey: string,
+  readers: Map<string, Promise<unknown>>,
+  seqCursors: { resetKey(key: string): void }
+): void {
+  const sep = inputKey.lastIndexOf(':');
+  if (sep <= 0) return;
+  const mediaId = inputKey.slice(0, sep);
+  const modePrefix = inputKey.slice(sep + 1) === 'p' ? 'proxy' : 'original';
+  const rPrefix = `${mediaId}:${modePrefix}:`;
+  for (const rKey of [...readers.keys()]) {
+    if (rKey.startsWith(rPrefix)) {
+      readers.delete(rKey);
+      seqCursors.resetKey(rKey);
+    }
   }
 }

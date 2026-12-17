@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { excatHardwareChannel } from '../host/hardware-channel';
+import { CachedBindGroupMap } from './gpu-frame-encoder';
 import { planLayerGpuPasses } from './gpu-pass-planner';
 import { GpuMultipassRunner } from './gpu-multipass-runner';
 import type { ActiveSeamTransition } from './dual-clip-transition-cpu';
@@ -20,10 +21,13 @@ function srcDims(src: CanvasImageSource | { readonly width: number; readonly hei
 }
 
 export class GpuTransitionRunner {
+  private readonly bgCache = new CachedBindGroupMap();
+
   prewarm(gpu: ExcatWebGpuCompositor): void {
     const fmt = gpu.getCanvasFormat();
     gpu.getOrCreatePipeline('trOptics', EXCAT_TRANS_OPTICS_MOTION_WGSL, 'fs_trans_optics', fmt);
     gpu.getOrCreatePipeline('trGeom3d', EXCAT_TRANS_GEOM_3D_WGSL, 'fs_trans_geom3d', fmt);
+    this.bgCache.clear(gpu);
   }
 
   renderTransition(
@@ -68,10 +72,10 @@ export class GpuTransitionRunner {
     const pipe = spec.family === 'optics'
       ? gpu.getOrCreatePipeline('trOptics', EXCAT_TRANS_OPTICS_MOTION_WGSL, 'fs_trans_optics', finalTargetFormat, blendMode)
       : gpu.getOrCreatePipeline('trGeom3d', EXCAT_TRANS_GEOM_3D_WGSL, 'fs_trans_geom3d', finalTargetFormat, blendMode);
-    const bg = dev.createBindGroup({
+    const bg = this.bgCache.getOrCreate(gpu, gpu.texPool.currentGeneration, `${spec.family}:${finalTargetFormat}:${blendMode}`, uBuf, () => dev.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: gpu.getSampler() }, { binding: 1, resource: pair.viewA }, { binding: 2, resource: pair.viewB }, { binding: 3, resource: { buffer: uBuf } }],
-    });
+    }));
     gpu.encodePassToView(pipe, bg, finalTargetView, { loadOp: finalPassOpts?.loadOp, clearColor: finalPassOpts?.clearColor });
     excatHardwareChannel.recordRenderPath('webgpu-transition');
   }

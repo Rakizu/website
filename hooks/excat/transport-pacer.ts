@@ -4,7 +4,7 @@
 import type { CoreExecutionProfile } from '@/lib/excat/host/core-topology';
 import { ticksToFrame, type FrameRate, type Tick } from '@/lib/excat/core/ticks';
 
-/** Cadence pacer enforcing tier target FPS and stable preview canvas dimensions. */
+/** VSync-aligned cadence pacer preventing 3:2 pulldown judder and unstable swapchain resizes. */
 export class ExcatFramePacer {
   private lastDrawMs = 0;
   private lastFrameIndex = -1;
@@ -27,23 +27,24 @@ export class ExcatFramePacer {
   ): boolean {
     if (!playing) return true;
     const minIntervalMs = 1000 / Math.max(30, profile.targetFps);
-    if (this.lastDrawMs > 0 && nowMs - this.lastDrawMs + 1.2 < minIntervalMs) {
+    const vsyncTolMs = profile.targetFps <= 30 ? 4.5 : 1.5;
+    if (this.lastDrawMs > 0 && nowMs - this.lastDrawMs + vsyncTolMs < minIntervalMs) {
       return false;
     }
     const fIdx = ticksToFrame(playhead, rate);
-    if (fIdx === this.lastFrameIndex && profile.targetFps <= 60) {
+    if (profile.targetFps > 30 && fIdx === this.lastFrameIndex && profile.targetFps <= 60) {
       return false;
     }
     return true;
   }
 
-  markDrawn(nowMs: number, playhead: Tick, rate: FrameRate): void {
-    this.lastDrawMs = nowMs;
+  markDrawn(tickStartMs: number, playhead: Tick, rate: FrameRate): void {
+    this.lastDrawMs = tickStartMs;
     this.lastFrameIndex = ticksToFrame(playhead, rate);
     this.warmingHoldCount = 0;
   }
 
-  shouldHoldWarmingFrame(maxHold = 3): boolean {
+  shouldHoldWarmingFrame(maxHold = 36): boolean {
     if (this.warmingHoldCount < maxHold) {
       this.warmingHoldCount += 1;
       return true;

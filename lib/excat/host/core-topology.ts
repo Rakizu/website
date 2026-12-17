@@ -74,7 +74,7 @@ export class ClosedLoopFrameGovernor {
   get p95Ms(): number { return this.lastP95Ms; }
   shouldPreemptWorkers(): boolean { return this.lastP95Ms > 12; }
 
-  recordFrame(renderMs: number, budgetMs = 16.6): boolean {
+  recordFrame(renderMs: number, budgetMs = 16.6, allowRecover = true): boolean {
     if (!Number.isFinite(renderMs) || renderMs < 0) return false;
     this.samples.push(renderMs);
     if (this.samples.length > 30) this.samples.shift();
@@ -89,7 +89,7 @@ export class ClosedLoopFrameGovernor {
       this.coolDownFrames = 0;
       return true;
     }
-    if (p95 < budgetMs * 0.45 && this.level > 0) {
+    if (allowRecover && p95 < budgetMs * 0.45 && this.level > 0) {
       this.coolDownFrames += 1;
       if (this.coolDownFrames >= 90) {
         this.level -= 1;
@@ -101,6 +101,14 @@ export class ClosedLoopFrameGovernor {
       this.coolDownFrames = 0;
     }
     return false;
+  }
+
+  recoverOnRest(budgetMs = 16.6): boolean {
+    if (this.level <= 0) return false;
+    this.level = this.lastP95Ms < budgetMs * 0.6 ? 0 : this.level - 1;
+    this.coolDownFrames = 0;
+    this.samples.length = 0;
+    return true;
   }
 
   reset(): void {

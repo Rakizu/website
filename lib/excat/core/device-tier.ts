@@ -27,6 +27,7 @@ let lastBenchMs = 0;
 let telemetry: PerfTelemetry = { fps: 0, renderMs: 0, longSide: 640, droppedFrames: 0, heapMb: null };
 const governor = new ClosedLoopFrameGovernor();
 const listeners = new Set<() => void>();
+const telemetryListeners = new Set<() => void>();
 let initPromise: Promise<TierBudget> | null = null;
 
 export function setTierThresholdsForCalibration(lowMs: number, midMs: number): void { LOW_BENCH_MS = lowMs; MID_BENCH_MS = midMs; }
@@ -92,9 +93,16 @@ export function getCoreExecutionProfile(): CoreExecutionProfile {
   return buildCoreExecutionProfile(budget.tier, !url.tier && !userOverride, detectLogicalCores(), governor.governorLevel);
 }
 
-export function recordGovernorFrameMs(renderMs: number): boolean {
+export function recordGovernorFrameMs(renderMs: number, playing = false): boolean {
   const prof = getCoreExecutionProfile();
-  const changed = governor.recordFrame(renderMs, 1000 / Math.max(30, prof.targetFps));
+  const changed = governor.recordFrame(renderMs, 1000 / Math.max(30, prof.targetFps), !playing);
+  if (changed) notify();
+  return changed;
+}
+
+export function recoverGovernorOnRest(): boolean {
+  const prof = getCoreExecutionProfile();
+  const changed = governor.recoverOnRest(1000 / Math.max(30, prof.targetFps));
   if (changed) notify();
   return changed;
 }
@@ -113,6 +121,7 @@ export function setTierOverride(tier: DeviceTier | null): void {
 }
 
 export function subscribeTier(fn: () => void): () => void { listeners.add(fn); return () => listeners.delete(fn); }
+export function subscribeTelemetry(fn: () => void): () => void { telemetryListeners.add(fn); return () => telemetryListeners.delete(fn); }
 export function getPerfTelemetry(): PerfTelemetry { return telemetry; }
 export function publishRenderTelemetry(next: Partial<PerfTelemetry>): void {
   let heapMb: number | null = telemetry.heapMb;
@@ -121,7 +130,10 @@ export function publishRenderTelemetry(next: Partial<PerfTelemetry>): void {
     if (mem && typeof mem.usedJSHeapSize === 'number') heapMb = Math.round(mem.usedJSHeapSize / (1024 * 1024));
   } catch { /* ignore */ }
   telemetry = { ...telemetry, ...next, heapMb };
-  notify();
+  const budget = getTierBudget();
+  const profile = getCoreExecutionProfile();
+  if (typeof globalThis !== 'undefined') (globalThis as Record<string, unknown>).__EXCAT_TIER__ = { budget, profile, benchMs: lastBenchMs, override: userOverride, telemetry };
+  for (const fn of telemetryListeners) fn();
 }
 
 export async function initDeviceTier(forceRebench = false): Promise<TierBudget> {

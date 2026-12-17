@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { asTick, rescale, TICKS_PER_SECOND, type Tick, type TickLen } from '../core/ticks';
+import { asTick, rescale, type Tick, type TickLen } from '../core/ticks';
 
 const SHUTTLE_STEPS = [-4, -2, -1, 0, 1, 2, 4] as const;
 
@@ -13,6 +13,7 @@ export function nextShuttleStep(currentRate: number, playing: boolean, dir: -1 |
 
 export function computeClockAdvance(params: {
   readonly dtMs: number;
+  readonly maxDtMs?: number;
   readonly shuttleRate: number;
   readonly audioSec: number | null;
   readonly audioAnchorSec: number | null;
@@ -24,13 +25,14 @@ export function computeClockAdvance(params: {
   if (params.audioSec !== null && params.audioAnchorSec !== null && (params.shuttleRate >= 0 ? params.audioSec >= params.audioAnchorSec : true)) {
     const elapsedUs = Math.max(0, Math.round((params.audioSec - params.audioAnchorSec) * 1_000_000));
     return {
-      rawNext: params.playheadAnchor + rescale(elapsedUs * rateScaled, TICKS_PER_SECOND, 100_000_000),
+      rawNext: params.playheadAnchor + rescale(elapsedUs * rateScaled, 3528, 500),
       audioAnchorSec: params.audioAnchorSec,
       playheadAnchor: params.playheadAnchor,
     };
   }
-  const dtUs = Math.max(0, Math.round(params.dtMs * 1000));
-  const rawNext = params.playhead + rescale(dtUs * rateScaled, TICKS_PER_SECOND, 100_000_000);
+  const boundedMs = params.maxDtMs && params.maxDtMs > 0 ? Math.min(params.maxDtMs, params.dtMs) : params.dtMs;
+  const dtUs = Math.max(0, Math.round(Math.max(0, boundedMs) * 1000));
+  const rawNext = params.playhead + rescale(dtUs * rateScaled, 3528, 500);
   return {
     rawNext,
     audioAnchorSec: params.audioSec,

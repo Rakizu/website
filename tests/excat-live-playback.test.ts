@@ -84,15 +84,15 @@ test('LiveVideoPool applies 140ms anti-seek deadband, low-tier LRU eviction (2 s
   assert.ok(v1);
   assert.equal(created[0].seekHistory.length, 1);
 
-  // Small drift (35 ms) within 140 ms deadband must NOT trigger seek.
-  created[0].currentTime = 1.035;
+  // Small drift (55 ms) within 85 ms deadband must NOT trigger seek.
+  created[0].currentTime = 1.055;
   created[0].seekHistory.length = 0;
   const v1b = pool.acquireLiveFrame({ clipId: 'c1', mediaId: 'm1', blob: blobA, targetSec: 1.0, rate: 1, nowMs: 116 });
   assert.ok(v1b);
   assert.equal(created[0].seekHistory.length, 0);
 
-  // Large drift (260 ms) triggers resync seek.
-  pool.acquireLiveFrame({ clipId: 'c1', mediaId: 'm1', blob: blobA, targetSec: 1.3, rate: 1, nowMs: 400 });
+  // Large drift (>550 ms past warmup window) triggers lead-compensated resync seek.
+  pool.acquireLiveFrame({ clipId: 'c1', mediaId: 'm1', blob: blobA, targetSec: 1.7, rate: 1, nowMs: 900 });
   assert.equal(created[0].seekHistory.length, 1);
 
   // Low tier allows max 2 slots; adding c2 + c3 evicts c1 cleanly.

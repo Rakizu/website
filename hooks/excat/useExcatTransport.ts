@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TemporalEffectStateStore } from '@/lib/excat/ai/temporal-state';
-import { getCoreExecutionProfile, subscribeTier } from '@/lib/excat/core/device-tier';
+import { getCoreExecutionProfile, recoverGovernorOnRest, subscribeTier } from '@/lib/excat/core/device-tier';
 import { startMemoryPressureMonitor } from '@/lib/excat/core/memory-pressure';
 import { ticksToSeconds, type FrameRate, type Tick } from '@/lib/excat/core/ticks';
 import type { ExcatDocument } from '@/lib/excat/core/types';
@@ -24,7 +24,7 @@ import { buildAdaptiveFramePlan, RenderTelemetryReporter, startLongTaskDownstepM
 import { drawPlanToCanvas } from './transport-draw';
 import { prewarmUpcomingTimelineWindow } from './transport-lookahead';
 import { ExcatFramePacer } from './transport-pacer';
-import { AutoDownstepController, collectActiveSequenceClipIds, prewarmSeekTargetAndLookahead } from './transport-scrub';
+import { AutoDownstepController, bindTransportLifecycleGuards, collectActiveMediaIds, collectActiveSequenceClipIds, prewarmSeekTargetAndLookahead } from './transport-scrub';
 
 export type PreviewQualityMode = 'auto' | 'full' | 'half' | 'proxy';
 
@@ -39,8 +39,7 @@ export function useExcatTransport(
     const temporalStore = new TemporalEffectStateStore();
     const pacer = new ExcatFramePacer();
     const downstep = new AutoDownstepController();
-    let playingNow = false;
-    const telemetry = new RenderTelemetryReporter((avgMs) => { if (playingNow && downstep.recordHealthyWindow(avgMs)) pacer.reset(); });
+    const telemetry = new RenderTelemetryReporter();
     let cached: PlaybackSnapshot = clock.getSnapshot();
     const getStableSnapshot = (): PlaybackSnapshot => {
       const next = clock.getSnapshot();
@@ -48,7 +47,7 @@ export function useExcatTransport(
       if (match && (next.playing || next.playhead === cached.playhead)) return cached;
       cached = next; return cached;
     };
-    return { clock, audio, compositor, liveVideos, temporalStore, telemetry, pacer, downstep, setPlayingNow: (v: boolean) => { playingNow = v; }, getStableSnapshot };
+    return { clock, audio, compositor, liveVideos, temporalStore, telemetry, pacer, downstep, getStableSnapshot };
   });
 
   const [previewQuality, setPreviewQualityState] = useState<PreviewQualityMode>('auto');
@@ -61,11 +60,10 @@ export function useExcatTransport(
   const snap = useSyncExternalStore(store.clock.subscribe, store.getStableSnapshot, store.getStableSnapshot);
   const durationTicks = useMemo(() => computeSequenceDuration(doc), [doc]);
   const latestRef = useRef({ doc, framePool, previewQuality, snap });
-  useEffect(() => { latestRef.current = { doc, framePool, previewQuality, snap }; store.setPlayingNow(snap.playing); });
+  useEffect(() => { latestRef.current = { doc, framePool, previewQuality, snap }; });
 
   const renderAtPlayhead = useCallback(async (at: Tick) => {
-    const state = renderStateRef.current;
-    state.pending = at;
+    const state = renderStateRef.current; state.pending = at;
     if (state.busy) return;
     state.busy = true;
     try {
@@ -76,12 +74,13 @@ export function useExcatTransport(
         const { plan, mode, capLongSide } = buildAdaptiveFramePlan(curDoc, target, pq, curSnap.playing || !curSnap.resting || scrubbing, curSnap.resting && !scrubbing, store.downstep.level);
         const seq = curDoc.sequences[curDoc.activeSequenceId]; const sources = new Map<string, CanvasImageSource>();
         const capArg = capLongSide > 0 ? capLongSide : undefined;
+        const canPrefetch = !curSnap.playing || (getCoreExecutionProfile().tier !== 'low' && store.liveVideos.getSlotCount() === 0);
         for (const layer of collectAllPlanMediaLayers(plan)) {
           if (!layer.mediaId) continue;
           const clip = seq?.clips[layer.clipId]; const tSec = ticksToSeconds(layer.sourceTime); const useSeq = curSnap.playing && !clip?.reversed;
           const img = pool.peekFrame(layer.mediaId, tSec, mode, capArg) ?? await pool.getFrame(layer.mediaId, tSec, mode, { reversed: Boolean(clip?.reversed), maxLongSide: capArg, sequential: useSeq, scrub: scrubbing });
           if (img) sources.set(layer.clipId, img);
-          if (useSeq && curDoc.media[layer.mediaId]?.kind === 'video') pool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08], mode, capArg);
+          if (useSeq && canPrefetch && curDoc.media[layer.mediaId]?.kind === 'video') pool.prefetchAhead(layer.mediaId, [tSec + 0.04, tSec + 0.08], mode, capArg);
         }
         if (seqNo === state.seq) { lastDrawSigRef.current = null; drawPlanToCanvas(store, canvasRef.current, curDoc, target, plan, sources, tRender0, capLongSide, gpuCanvasRef?.current ?? null); }
       }
@@ -105,7 +104,7 @@ export function useExcatTransport(
     const tRender0 = performance.now();
     const { plan, mode, capLongSide } = buildAdaptiveFramePlan(curDoc, at, pq, curSnap.playing || !curSnap.resting, curSnap.resting, store.downstep.level);
     const res = tryAcquireSyncSources(curDoc, plan, mode, capLongSide, shuttleRate, pool, store.liveVideos);
-    if (res.status === 'warming') { if (!renderStateRef.current.busy) requestRender(at, true); return store.pacer.shouldHoldWarmingFrame(2) ? 'warming' : 'fallback'; }
+    if (res.status === 'warming') { if (store.pacer.shouldHoldWarmingFrame(36)) return 'warming'; if (!renderStateRef.current.busy) requestRender(at, true); return 'fallback'; }
     if (res.status !== 'ready') return res.status;
     const drawSig = buildDrawSignature({ plan, capLongSide, getFrameToken: (id) => store.liveVideos.getFrameToken(id) });
     if (shouldSkipRedundantDraw(lastDrawSigRef.current, drawSig)) return 'drawn';
@@ -118,8 +117,7 @@ export function useExcatTransport(
     void excatHardwareChannel.probe(); store.compositor.setBackendListener(setGpuBackend); void store.compositor.ensureInitialized().then(setGpuBackend);
     let lastTierSig = '';
     const syncTierProfile = () => {
-      const p = getCoreExecutionProfile();
-      const sig = `${p.tier}:${p.shaderLod}:${p.internalScale}:${p.targetFps}:${p.warmWorkerCount}`;
+      const p = getCoreExecutionProfile(); const sig = `${p.tier}:${p.shaderLod}:${p.internalScale}:${p.targetFps}:${p.warmWorkerCount}`;
       if (sig === lastTierSig) return;
       lastTierSig = sig; store.clock.setFrameBudgetMs(1000 / Math.max(30, p.targetFps));
       excatWorkerPool.syncProfile(p); if (typeof Worker !== 'undefined') excatWorkerPool.prewarm(1);
@@ -130,7 +128,8 @@ export function useExcatTransport(
     const unsubTier = subscribeTier(syncTierProfile);
     const stopMem = startMemoryPressureMonitor((lvl) => { latestRef.current.framePool.trimCache(lvl === 'critical' ? 0.25 : 0.5); if (lvl === 'critical') clearSurfacePool(); });
     const stopLong = startLongTaskDownstepMonitor(() => { if (latestRef.current.snap.playing && store.downstep.stepDown()) store.pacer.reset(); });
-    return () => { unsubTier(); stopLong(); stopMem(); store.clock.dispose(); store.liveVideos.dispose(); store.audio.dispose(); store.compositor.dispose(); };
+    const stopVis = bindTransportLifecycleGuards({ clock: store.clock, liveVideos: store.liveVideos, telemetry: store.telemetry, downstep: store.downstep, onWakeRender: (at) => requestRender(at, true) });
+    return () => { unsubTier(); stopLong(); stopMem(); stopVis(); store.clock.dispose(); store.liveVideos.dispose(); store.audio.dispose(); store.compositor.dispose(); };
   }, [store, requestRender]);
 
   useEffect(() => {
@@ -139,17 +138,16 @@ export function useExcatTransport(
     if (active) excatIoScheduler.pauseBackground(); else excatIoScheduler.resumeBackground();
     excatWorkerPool.setPlaybackActive(active);
     if (!snap.playing) store.liveVideos.pauseAll();
-    if (snap.resting) prewarmSeekTargetAndLookahead(doc, store.clock.getPlayheadNow(), framePool, store.liveVideos, previewQuality !== 'full');
+    if (snap.resting) { if (store.downstep.recoverOnRest() || recoverGovernorOnRest()) store.pacer.reset(); prewarmSeekTargetAndLookahead(doc, store.clock.getPlayheadNow(), framePool, store.liveVideos, previewQuality !== 'full'); }
   }, [snap.playing, snap.resting, doc, framePool, previewQuality, store]);
 
-  useEffect(() => { store.liveVideos.pruneToClips(collectActiveSequenceClipIds(doc)); }, [doc, store]);
+  useEffect(() => { store.liveVideos.pruneToClips(collectActiveSequenceClipIds(doc)); framePool.pruneToMediaIds(collectActiveMediaIds(doc)); }, [doc, framePool, store]);
 
   useEffect(() => {
     let rafId = 0;
     const tick = () => {
       const cur = store.clock.advance(durationTicks, false);
-      const scrub = store.clock.transient.consumePendingScrub();
-      const target = scrub ?? cur.playhead;
+      const scrub = store.clock.transient.consumePendingScrub(); const target = scrub ?? cur.playhead;
       const syncRes = cur.playing && cur.shuttleRate > 0 && !scrub && !store.clock.isScrubbing ? tryRenderSync(target, cur.shuttleRate) : 'fallback';
       if (syncRes === 'fallback') requestRender(target, Boolean(scrub));
       if (cur.playing || !cur.resting || store.clock.isScrubbing) rafId = window.requestAnimationFrame(tick);

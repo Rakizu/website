@@ -18,14 +18,14 @@ export function computePllPlaybackSync(
   }
   const err = targetSec - currentSec;
   const absErr = Math.abs(err);
-  const hardThreshold = warmingUp ? Math.max(0.8, 0.5 * safeBase) : Math.max(0.24, 0.2 * safeBase);
+  const hardThreshold = warmingUp ? Math.max(1.25, 0.9 * safeBase) : Math.max(0.55, 0.45 * safeBase);
   if (absErr > hardThreshold) {
     return { nextRate: safeBase, shouldHardSeek: true };
   }
-  if (absErr <= 0.035) {
+  if (absErr <= 0.085) {
     return { nextRate: safeBase, shouldHardSeek: false };
   }
-  const gain = Math.max(0.92, Math.min(1.08, 1 + err * 0.45));
+  const gain = Math.max(0.95, Math.min(1.05, 1 + err * 0.25));
   const nextRate = Math.max(0.25, Math.min(4, Number((safeBase * gain).toFixed(3))));
   return { nextRate, shouldHardSeek: false };
 }

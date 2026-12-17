@@ -8,6 +8,8 @@ export interface ProxyFrameSample {
   readonly rgba: Uint8ClampedArray;
 }
 
+const MAX_TEMPORAL_KEYS = 12;
+
 export class TemporalEffectStateStore {
   private lastFrameByKey = new Map<string, number>();
   private emaMasks = new Map<string, Float32Array>();
@@ -32,6 +34,7 @@ export class TemporalEffectStateStore {
       ema[i] = val;
       outAlpha[i] = Math.max(0, Math.min(255, Math.round(val)));
     }
+    this.emaMasks.delete(key);
     this.emaMasks.set(key, ema);
 
     const maxHistory = Math.max(1, Math.min(10, Math.round(trailCount)));
@@ -39,8 +42,17 @@ export class TemporalEffectStateStore {
     ring.push({ frameIndex: currentFrameIndex, width: w, height: h, maskAlpha: outAlpha, rgba: new Uint8ClampedArray(sampleRgba) });
     while (ring.length > maxHistory) ring.shift();
 
+    this.ringBuffers.delete(key);
     this.ringBuffers.set(key, ring);
+    this.lastFrameByKey.delete(key);
     this.lastFrameByKey.set(key, currentFrameIndex);
+    while (this.lastFrameByKey.size > MAX_TEMPORAL_KEYS) {
+      const oldest = this.lastFrameByKey.keys().next().value;
+      if (oldest === undefined) break;
+      this.lastFrameByKey.delete(oldest);
+      this.emaMasks.delete(oldest);
+      this.ringBuffers.delete(oldest);
+    }
     return { smoothedAlpha: outAlpha, history: ring, didReset };
   }
 

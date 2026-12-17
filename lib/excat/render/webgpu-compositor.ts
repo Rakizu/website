@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { excatHardwareChannel } from '../host/hardware-channel';
-import { GpuFrameEncoder, type EncodePassOpts } from './gpu-frame-encoder';
+import { CachedBindGroupMap, GpuFrameEncoder, type EncodePassOpts } from './gpu-frame-encoder';
 import { GpuTexturePool } from './gpu-texture-pool';
 import { buildPipelineColorTarget, type GpuBlendMode, type GpuCanvasContextLike, type GpuClearColorLike, type GpuDeviceLike, type GpuPipelineLike, type GpuTextureLike } from './gpu-types';
 import { attachDisplayCanvasState, bootWebGpuResources, type DisplaySwapchainState, getOrCreateCachedPipeline, isExternalVideoSource, resolveDisplaySwapchainView } from './webgpu-init';
@@ -18,6 +18,7 @@ export class ExcatWebGpuCompositor {
   private sourceTex: GpuTextureLike | null = null;
   private sourceView: unknown = null;
   private readonly tex2dBgCache = new Map<string, WeakMap<object, unknown>>();
+  private readonly viewBgCache = new CachedBindGroupMap();
   private curveTex: GpuTextureLike | null = null;
   private curveView: unknown = null;
   private readonly lutView: unknown;
@@ -84,14 +85,8 @@ export class ExcatWebGpuCompositor {
     return new ExcatWebGpuCompositor(device, context, p, ep, device.createSampler({ magFilter: 'linear', minFilter: 'linear' }), device.createTexture({ size: [289, 17], format: 'rgba8unorm', usage: 0x06 }), supportsF16, format);
   }
 
-  static async create(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<ExcatWebGpuCompositor | null> {
-    const r = await bootWebGpuResources(canvas);
-    return r ? new ExcatWebGpuCompositor(r.device, r.context, r.pipeline, r.externalPipeline, r.sampler, r.lutTexture, r.supportsRgba16Float, r.canvasFormat) : null;
-  }
-
-  getOrCreatePipeline(key: string, wgslCode: string, fsEntry: string, targetFormat: string, blendMode: GpuBlendMode = 'none'): GpuPipelineLike {
-    return getOrCreateCachedPipeline(this.device, this.targetPipelines, this.shaderModules, key, wgslCode, fsEntry, targetFormat, blendMode);
-  }
+  static async create(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<ExcatWebGpuCompositor | null> { const r = await bootWebGpuResources(canvas); return r ? new ExcatWebGpuCompositor(r.device, r.context, r.pipeline, r.externalPipeline, r.sampler, r.lutTexture, r.supportsRgba16Float, r.canvasFormat) : null; }
+  getOrCreatePipeline(key: string, wgslCode: string, fsEntry: string, targetFormat: string, blendMode: GpuBlendMode = 'none'): GpuPipelineLike { return getOrCreateCachedPipeline(this.device, this.targetPipelines, this.shaderModules, key, wgslCode, fsEntry, targetFormat, blendMode); }
 
   uploadCurveLut1D(curve256: Uint8Array): void {
     if (this.lost) return;
@@ -158,9 +153,10 @@ export class ExcatWebGpuCompositor {
   }
 
   renderTextureToView(texView: unknown, uniforms: Float32Array, targetView: unknown, targetFormat: string, passOpts?: FinalPassTargetOpts): void {
-    const uBuf = this.encoder.allocUniformBuffer(uniforms);
-    const pipe = this.getOrCreatePipeline('base2d', EXCAT_FX_LAYER_WGSL, 'fs_fx_main', targetFormat, passOpts?.blendMode ?? 'none');
-    const bg = this.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: this.sampler }, { binding: 1, resource: texView }, { binding: 2, resource: this.lutView }, { binding: 3, resource: { buffer: uBuf } }] });
+    const uBuf = this.encoder.allocUniformBuffer(uniforms), blend = passOpts?.blendMode ?? 'none';
+    const pipe = this.getOrCreatePipeline('base2d', EXCAT_FX_LAYER_WGSL, 'fs_fx_main', targetFormat, blend);
+    const mkBg = () => this.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: this.sampler }, { binding: 1, resource: texView }, { binding: 2, resource: this.lutView }, { binding: 3, resource: { buffer: uBuf } }] });
+    const bg = typeof texView === 'object' && texView !== null ? this.viewBgCache.getOrCreateForView(texView, `${targetFormat}:${blend}`, uBuf, mkBg) : mkBg();
     this.encoder.encodePass(pipe, bg, targetView, { loadOp: passOpts?.loadOp, clearColor: passOpts?.clearColor, readDeps: [this.lutTexture] });
   }
 

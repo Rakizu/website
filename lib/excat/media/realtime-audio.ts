@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { ExcatDocument } from '../core/types';
+import { attachEndedAudioCleanup, IdleAudioSuspendTimer, readExtrapolatedAudioSec } from './audio-clock-sync';
 import { collectAudioClipSpecs, type AudioClipRenderSpec } from './audio-graph';
 import { dbToLinearGain } from './audio-loudness';
 import { AudioReactiveEngine } from './audio-reactive';
@@ -23,7 +24,8 @@ export class ExcatRealtimeAudioEngine {
   private activeNodes: AudioNode[] = [];
   private activeOscs: OscillatorNode[] = [];
   private activeSources: AudioBufferSourceNode[] = [];
-  private tailTimers: number[] = [];
+  private tailTimers: ReturnType<typeof setTimeout>[] = [];
+  private readonly idleSuspend = new IdleAudioSuspendTimer();
   private readonly vuBufL = new Uint8Array(256);
   private readonly vuBufR = new Uint8Array(256);
   private wasPlaying = false;
@@ -34,6 +36,7 @@ export class ExcatRealtimeAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null;
+    this.idleSuspend.cancel();
     if (!this.ctx) {
       try { this.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { this.ctx = new AudioContext(); }
       const splitter = this.ctx.createChannelSplitter(2);
@@ -63,12 +66,13 @@ export class ExcatRealtimeAudioEngine {
     return buf;
   }
 
-  stopAll(): void {
+  stopAll(armIdle = true): void {
     for (const tid of this.tailTimers) clearTimeout(tid);
-    for (const s of this.activeSources) { try { s.stop(); } catch { /* ignore */ } try { s.disconnect(); } catch { /* ignore */ } }
+    for (const s of this.activeSources) { s.onended = null; try { s.stop(); } catch { /* ignore */ } try { s.disconnect(); } catch { /* ignore */ } }
     for (const o of this.activeOscs) { try { o.stop(); } catch { /* ignore */ } try { o.disconnect(); } catch { /* ignore */ } }
     for (const n of this.activeNodes) { try { n.disconnect(); } catch { /* ignore */ } }
     this.tailTimers = []; this.activeSources = []; this.activeOscs = []; this.activeNodes = [];
+    if (armIdle) this.idleSuspend.arm(this.ctx);
   }
 
   private scheduleClip(ctx: AudioContext, spec: AudioClipRenderSpec, pcm: Float32Array, playheadSec: number, shuttleAbs: number): void {
@@ -104,17 +108,16 @@ export class ExcatRealtimeAudioEngine {
     this.activeSources.push(src);
     this.activeOscs.push(...chain.oscs);
     this.activeNodes.push(...chain.nodes, gainNode);
-    if (chain.tailExtendSec > 0 && typeof window !== 'undefined') {
-      const cleanupDelayMs = Math.round((whenOffset + playDur + chain.tailExtendSec) * 1000);
-      this.tailTimers.push(window.setTimeout(() => {
-        for (const n of chain.nodes) { try { n.disconnect(); } catch { /* ignore */ } }
-      }, cleanupDelayMs));
-    }
+    attachEndedAudioCleanup({
+      src, gainNode, chainNodes: chain.nodes, chainOscs: chain.oscs,
+      activeSources: this.activeSources, activeNodes: this.activeNodes, activeOscs: this.activeOscs,
+      tailTimers: this.tailTimers, tailExtendSec: chain.tailExtendSec,
+    });
   }
 
   sync(doc: ExcatDocument, playheadSec: number, playing: boolean, shuttleRate: number, pcmMap: Map<string, Float32Array>): void {
     if (!playing || shuttleRate <= 0) {
-      if (this.wasPlaying) this.stopAll();
+      if (this.wasPlaying) this.stopAll(true);
       this.wasPlaying = false;
       this.lastDoc = null;
       this.lastPlayheadSec = playheadSec;
@@ -130,7 +133,7 @@ export class ExcatRealtimeAudioEngine {
     if (!this.wasPlaying || sig !== this.lastSignature || jumped) {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      this.stopAll();
+      this.stopAll(false);
       for (const spec of specs) {
         const pcm = pcmMap.get(spec.mediaId);
         if (pcm) this.scheduleClip(ctx, spec, pcm, playheadSec, Math.max(0.25, shuttleRate));
@@ -148,30 +151,19 @@ export class ExcatRealtimeAudioEngine {
     const samplePeak = (node: AnalyserNode, buf: Uint8Array<ArrayBuffer>) => {
       node.getByteTimeDomainData(buf);
       let pk = 0;
-      for (let i = 0; i < buf.length; i += 1) {
-        const d = Math.abs(buf[i] - 128) / 128;
-        if (d > pk) pk = d;
-      }
+      for (let i = 0; i < buf.length; i += 1) { const d = Math.abs(buf[i] - 128) / 128; if (d > pk) pk = d; }
       return Math.min(1, pk * 1.4);
     };
     return { leftNorm: samplePeak(this.analyserL, this.vuBufL), rightNorm: samplePeak(this.analyserR, this.vuBufR) };
   }
 
-  readBandEnergy(minHz = 20, maxHz = 120): number {
-    return this.reactiveEngine?.getBandEnergy(minHz, maxHz) ?? 0;
-  }
-
-  getOutputTimestampSec(): number | null {
-    if (!this.ctx || !this.wasPlaying || this.ctx.state !== 'running') return null;
-    const ts = this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime ?? 0;
-    return Number.isFinite(ts) && ts > 0 ? ts : null;
-  }
+  readBandEnergy(minHz = 20, maxHz = 120): number { return this.reactiveEngine?.getBandEnergy(minHz, maxHz) ?? 0; }
+  getActiveNodeCount(): number { return this.activeSources.length + this.activeNodes.length + this.activeOscs.length; }
+  getOutputTimestampSec(): number | null { return readExtrapolatedAudioSec(this.ctx, this.wasPlaying, this.activeSources.length); }
 
   dispose(): void {
-    this.stopAll();
-    if (this.ctx) {
-      void this.ctx.close().catch(() => undefined);
-      this.ctx = null;
-    }
+    this.idleSuspend.cancel();
+    this.stopAll(false);
+    if (this.ctx) { void this.ctx.close().catch(() => undefined); this.ctx = null; }
   }
 }

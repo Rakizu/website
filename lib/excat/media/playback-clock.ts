@@ -145,7 +145,7 @@ export class ExcatPlaybackClock {
     if (this.playing && dtMs > 0) {
       if (dtMs > this.frameBudgetMs * 1.5) this.droppedFrames += 1;
       const step = computeClockAdvance({
-        dtMs, shuttleRate: this.shuttleRate, audioSec: this.audioTimeSecProvider?.() ?? null,
+        dtMs, maxDtMs: this.customClock ? undefined : 250, shuttleRate: this.shuttleRate, audioSec: this.audioTimeSecProvider?.() ?? null,
         audioAnchorSec: this.audioAnchorSec, playhead: this.playhead, playheadAnchor: this.playheadAnchor, maxDuration,
       });
       this.audioAnchorSec = step.audioAnchorSec;

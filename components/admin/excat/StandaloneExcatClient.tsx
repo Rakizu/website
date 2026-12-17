@@ -2,10 +2,16 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { PanelLeft } from 'lucide-react';
 import { openAdminNavDrawer } from '@/components/admin/nav/AdminShell';
-import { ExcatWorkspace } from '@/components/excat/ExcatWorkspace';
+import type { ExcatWorkspaceProps } from '@/components/excat/ExcatWorkspace';
 import { useCustomPresets } from '@/hooks/studio/useCustomPresets';
+
+const ExcatWorkspace = dynamic<ExcatWorkspaceProps>(
+  () => import('@/components/excat/ExcatWorkspace').then((m) => m.ExcatWorkspace),
+  { ssr: false }
+);
 
 export function StandaloneExcatClient() {
   const { customPresets } = useCustomPresets();

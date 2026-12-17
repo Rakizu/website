@@ -44,10 +44,11 @@ export function drawPlanToCanvas(
     targetLongSide: capLongSide,
     allowDirectPresent: Boolean(directGpuCanvas),
   });
-  store.pacer.markDrawn(performance.now(), target, seq?.frame.rate ?? { num: 30, den: 1 });
+  store.pacer.markDrawn(tRender0, target, seq?.frame.rate ?? { num: 30, den: 1 });
   store.telemetry.recordFrame(
     performance.now() - tRender0,
     capLongSide > 0 ? capLongSide : Math.max(plan.width, plan.height),
-    store.clock.getDroppedFrameCount()
+    store.clock.getDroppedFrameCount(),
+    store.clock.getSnapshot().playing
   );
 }

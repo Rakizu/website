@@ -128,3 +128,41 @@ export class GpuFrameEncoder {
     this.uniformSlots.length = 0;
   }
 }
+
+interface RunnerBgEntry {
+  gen: number;
+  groups: Map<string, WeakMap<object, unknown>>;
+}
+
+/** Per-GPU generation-scoped WeakMap BindGroup cache eliminating per-frame createBindGroup churn. */
+export class CachedBindGroupMap {
+  private readonly states = new WeakMap<object, RunnerBgEntry>();
+  private readonly viewStates = new WeakMap<object, Map<string, WeakMap<object, unknown>>>();
+
+  clear(gpu: object): void { this.states.delete(gpu); }
+
+  getOrCreateForView(view: object, key: string, uBuf: unknown, create: () => unknown): unknown {
+    let groups = this.viewStates.get(view);
+    if (!groups) { groups = new Map(); this.viewStates.set(view, groups); }
+    let uMap = groups.get(key);
+    if (!uMap) { uMap = new WeakMap(); groups.set(key, uMap); }
+    const hit = uMap.get(uBuf as object);
+    if (hit) return hit;
+    const created = create();
+    uMap.set(uBuf as object, created);
+    return created;
+  }
+
+  getOrCreate(gpu: object, gen: number, key: string, uBuf: unknown, create: () => unknown): unknown {
+    let st = this.states.get(gpu);
+    if (!st) { st = { gen, groups: new Map() }; this.states.set(gpu, st); }
+    else if (st.gen !== gen) { st.groups.clear(); st.gen = gen; }
+    let uMap = st.groups.get(key);
+    if (!uMap) { uMap = new WeakMap(); st.groups.set(key, uMap); }
+    const hit = uMap.get(uBuf as object);
+    if (hit) return hit;
+    const created = create();
+    uMap.set(uBuf as object, created);
+    return created;
+  }
+}

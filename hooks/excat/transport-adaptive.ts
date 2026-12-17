@@ -72,8 +72,8 @@ export class RenderTelemetryReporter {
     this.sumRenderMs = 0;
   }
 
-  recordFrame(renderMs: number, longSide: number, droppedFrames: number): void {
-    recordGovernorFrameMs(renderMs);
+  recordFrame(renderMs: number, longSide: number, droppedFrames: number, playing = false): void {
+    recordGovernorFrameMs(renderMs, playing);
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (this.windowStartMs === 0) this.windowStartMs = now;
     this.frames += 1;

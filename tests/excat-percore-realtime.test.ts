@@ -64,20 +64,20 @@ test('Per-Core Host Topology maps 2/4/8/16 cores to real Low/Mid/High & Auto Clo
   assert.equal(gov.governorLevel, 0);
 });
 
-test('PLL Smooth Video Sync avoids hard GOP seeks in 35..240ms band & hard-seeks >240ms', () => {
-  const dead = computePllPlaybackSync(1.02, 1.0, 1, false);
+test('PLL Smooth Video Sync avoids hard GOP seeks in 85..550ms band & hard-seeks >550ms', () => {
+  const dead = computePllPlaybackSync(1.06, 1.0, 1, false);
   assert.equal(dead.shouldHardSeek, false);
   assert.equal(dead.nextRate, 1);
 
-  const behind = computePllPlaybackSync(1.0, 1.15, 1, false);
+  const behind = computePllPlaybackSync(1.0, 1.25, 1, false);
   assert.equal(behind.shouldHardSeek, false);
-  assert.ok(behind.nextRate > 1.0 && behind.nextRate <= 1.08);
+  assert.ok(behind.nextRate > 1.0 && behind.nextRate <= 1.05);
 
-  const ahead = computePllPlaybackSync(1.18, 1.0, 1, false);
+  const ahead = computePllPlaybackSync(1.25, 1.0, 1, false);
   assert.equal(ahead.shouldHardSeek, false);
-  assert.ok(ahead.nextRate >= 0.92 && ahead.nextRate < 1.0);
+  assert.ok(ahead.nextRate >= 0.95 && ahead.nextRate < 1.0);
 
-  const bigJump = computePllPlaybackSync(1.0, 1.32, 1, false);
+  const bigJump = computePllPlaybackSync(1.0, 1.62, 1, false);
   assert.equal(bigJump.shouldHardSeek, true);
 });
 

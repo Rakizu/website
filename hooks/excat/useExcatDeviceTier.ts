@@ -8,6 +8,7 @@ import {
   getTierOverride,
   initDeviceTier,
   setTierOverride,
+  subscribeTelemetry,
   subscribeTier,
   type DeviceTier,
   type PerfTelemetry,
@@ -32,9 +33,10 @@ export function useExcatDeviceTier(): {
       override: getTierOverride(),
       telemetry: getPerfTelemetry(),
     });
-    const unsub = subscribeTier(sync);
+    const unsubTier = subscribeTier(sync);
+    const unsubTel = subscribeTelemetry(sync);
     void initDeviceTier().then(sync);
-    return unsub;
+    return () => { unsubTier(); unsubTel(); };
   }, []);
 
   const cycleOverride = () => {
