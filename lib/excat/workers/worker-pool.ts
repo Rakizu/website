@@ -15,6 +15,8 @@ interface WorkerSlot {
   readonly id: number;
   readonly worker: PoolWorkerLike;
   busy: boolean;
+  activeTask: QueuedTask | null;
+  preempted: boolean;
 }
 
 interface QueuedTask {
@@ -66,6 +68,15 @@ export class ExcatWorkerPool {
   setPlaybackActive(playing: boolean): void {
     if (this.playing === playing) return;
     this.playing = playing;
+    if (playing && this.playbackCap === 0) {
+      for (const s of this.slots) {
+        const t = s.activeTask?.req.type;
+        if (s.busy && !s.preempted && (t === 'proxy-transcode' || t === 'filmstrip-extract')) {
+          s.preempted = true;
+          try { s.worker.postMessage({ type: 'abort' }); } catch { /* ignore */ }
+        }
+      }
+    }
     if (!playing) this.flush();
   }
 
@@ -81,7 +92,7 @@ export class ExcatWorkerPool {
     const free = this.slots.find((s) => !s.busy);
     if (free) return free;
     if (this.slots.length < this.warmCap) {
-      const slot: WorkerSlot = { id: this.nextSlotId++, worker: this.createWorker(), busy: false };
+      const slot: WorkerSlot = { id: this.nextSlotId++, worker: this.createWorker(), busy: false, activeTask: null, preempted: false };
       this.slots.push(slot);
       return slot;
     }
@@ -90,6 +101,8 @@ export class ExcatWorkerPool {
 
   private dispatchToSlot(slot: WorkerSlot, task: QueuedTask): void {
     slot.busy = true;
+    slot.activeTask = task;
+    slot.preempted = false;
     const onAbort = () => {
       try { slot.worker.postMessage({ type: 'abort' }); } catch { /* ignore */ }
     };
@@ -100,6 +113,8 @@ export class ExcatWorkerPool {
       slot.worker.onmessage = null;
       slot.worker.onerror = null;
       slot.busy = false;
+      slot.activeTask = null;
+      slot.preempted = false;
       if (dropSlot) {
         const idx = this.slots.indexOf(slot);
         if (idx >= 0) this.slots.splice(idx, 1);
@@ -112,7 +127,13 @@ export class ExcatWorkerPool {
     slot.worker.onmessage = (ev) => {
       const msg = ev.data;
       if (msg.type === 'progress') { task.onProgress?.(msg); return; }
-      if (msg.type === 'error') { finish(false); task.reject(new Error(msg.message)); return; }
+      if (msg.type === 'error') {
+        const shouldRequeue = slot.preempted && !task.signal?.aborted;
+        finish(false);
+        if (shouldRequeue) { this.queue.unshift(task); this.flush(); }
+        else task.reject(new Error(msg.message));
+        return;
+      }
       finish(false);
       task.resolve(msg);
     };

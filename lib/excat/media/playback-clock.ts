@@ -82,6 +82,12 @@ export class ExcatPlaybackClock {
     this.emit();
   }
 
+  reanchorAudio(audioSec: number | null): void {
+    if (!this.playing || audioSec === null) return;
+    this.audioAnchorSec = audioSec;
+    this.playheadAnchor = this.playhead;
+  }
+
   pause(): void {
     this.playing = false; this.audioAnchorSec = null; this.pausedSinceMs = this.now();
     this.emit(); this.armRestingTimer();

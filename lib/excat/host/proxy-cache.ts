@@ -13,11 +13,20 @@ function toEvenDimension(val: number): number {
   return rounded % 2 === 0 ? rounded : Math.max(2, rounded - 1);
 }
 
-export function computeProxyDimensions(width: number, height: number): { readonly width: number; readonly height: number } {
+export function resolveTierProxyLongSide(): number {
+  return getTierBudget().tier === 'low' ? 640 : SHORTEST_LONG_SIDE;
+}
+
+export function currentProxyRecipeVersion(maxLongSide = resolveTierProxyLongSide()): number {
+  const keyFrameSec = getTierBudget().proxyKeyFrameSec;
+  return Math.round(200 + keyFrameSec * 100) * 1000 + Math.max(2, Math.round(maxLongSide));
+}
+
+export function computeProxyDimensions(width: number, height: number, maxLongSide = SHORTEST_LONG_SIDE): { readonly width: number; readonly height: number } {
   const safeW = Math.max(2, Math.round(width));
   const safeH = Math.max(2, Math.round(height));
   const longSide = Math.max(safeW, safeH);
-  const targetLong = Math.min(longSide, Math.max(SHORTEST_LONG_SIDE, Math.round(longSide / PROXY_DIVISOR)));
+  const targetLong = Math.min(longSide, Math.max(Math.min(longSide, maxLongSide), Math.round(longSide / PROXY_DIVISOR)));
   const scale = targetLong / longSide;
   return {
     width: toEvenDimension(safeW * scale),
@@ -37,7 +46,8 @@ export async function ensureVideoProxy(
   opts?: { readonly onProgress?: (percent: number) => void; readonly signal?: AbortSignal }
 ): Promise<{ readonly cachePath: string; readonly cached: boolean }> {
   const keyFrameSec = getTierBudget().proxyKeyFrameSec;
-  const recipeVersion = Math.round(100 + keyFrameSec * 100);
+  const maxLongSide = resolveTierProxyLongSide();
+  const recipeVersion = currentProxyRecipeVersion(maxLongSide);
   const cachePath = proxyCachePath(projectId, fingerprint, recipeVersion);
   if (await storage.exists(cachePath)) {
     opts?.onProgress?.(100);
@@ -50,16 +60,20 @@ export async function ensureVideoProxy(
     if (!videoTrack) throw new Error('Source media has no video track for proxy generation');
     const srcW = await videoTrack.getDisplayWidth();
     const srcH = await videoTrack.getDisplayHeight();
-    const proxyDims = computeProxyDimensions(srcW, srcH);
+    const proxyDims = computeProxyDimensions(srcW, srcH, maxLongSide);
 
     const target = new BufferTarget();
     const output = new Output({ format: new Mp4OutputFormat(), target });
     const conversion = await Conversion.init({
       input,
       output,
+      showWarnings: false,
       video: {
         width: proxyDims.width,
         height: proxyDims.height,
+        fit: 'fill',
+        codec: 'avc',
+        frameRate: 30,
         // Dense keyframe spacing keeps scrub seek latency down to a few ms per frame.
         keyFrameInterval: keyFrameSec,
         forceTranscode: true,

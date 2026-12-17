@@ -37,6 +37,12 @@ export type ExcatWorkerRequest =
       readonly clip: ClipItem;
       readonly sourceBlob: Blob;
     }
+  | {
+      readonly type: 'filmstrip-extract';
+      readonly sourceBlob: Blob;
+      readonly count: number;
+      readonly thumbHeight: number;
+    }
   | { readonly type: 'abort' };
 
 export type ExcatWorkerResponse =
@@ -44,4 +50,5 @@ export type ExcatWorkerResponse =
   | { readonly type: 'export-done'; readonly blob: Blob; readonly mimeType: string; readonly width: number; readonly height: number; readonly totalFrames: number; readonly sinkMode?: ExportSinkMode; readonly encoderMode?: ExportEncoderMode }
   | { readonly type: 'proxy-done'; readonly cachePath: string; readonly cached: boolean }
   | { readonly type: 'cutout-done'; readonly savedFrames: number }
+  | { readonly type: 'filmstrip-done'; readonly frames: readonly Blob[] }
   | { readonly type: 'error'; readonly message: string };

@@ -46,6 +46,22 @@ export class ByteLruCache<V extends CanvasImageSource> {
     return hit.val;
   }
 
+  findByPrefixAndBucket(mediaId: string, targetBucket: number, maxBucketDelta = 2): V | undefined {
+    const prefix = `${mediaId}:`;
+    let bestVal: V | undefined;
+    let bestDiff = maxBucketDelta + 1;
+    for (const [k, entry] of this.map) {
+      if (!k.startsWith(prefix)) continue;
+      const sep = k.lastIndexOf(':');
+      if (sep < 0) continue;
+      const bucket = Number(k.slice(sep + 1));
+      if (!Number.isFinite(bucket)) continue;
+      const diff = Math.abs(bucket - targetBucket);
+      if (diff < bestDiff) { bestDiff = diff; bestVal = entry.val; if (diff === 0) break; }
+    }
+    return bestVal;
+  }
+
   put(key: string, val: V, maxBytes: number, explicitBytes?: number): void {
     const bytes = Math.max(1024, Math.round(explicitBytes ?? estimateImageSourceBytes(val)));
     const prev = this.map.get(key);

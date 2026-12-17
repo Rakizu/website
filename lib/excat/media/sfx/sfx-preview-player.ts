@@ -12,6 +12,7 @@ export interface SfxPlaybackState {
 const PEAK_BINS = 36;
 const PEAK_STORAGE_KEY = 'excat_sfx_peaks_v1';
 const peaksCache = new Map<string, Float32Array>();
+const decodedBufferCache = new Map<string, AudioBuffer>();
 let storageLoaded = false;
 
 let sharedCtx: AudioContext | null = null;
@@ -111,19 +112,31 @@ export async function togglePreviewSfx(
 
   const ctrl = new AbortController();
   activeAbort = ctrl;
-  onState?.({ activeId: null, progress01: 0, loadingId: item.id });
-
-  const asset = await fetchSfxBytes(item);
-  if (ctrl.signal.aborted) return;
-
   if (!sharedCtx || sharedCtx.state === 'closed') sharedCtx = new AudioContext();
-  if (sharedCtx.state === 'suspended') await sharedCtx.resume().catch(() => undefined);
-  const decoded = await sharedCtx.decodeAudioData(asset.bytes.slice().buffer);
-  if (ctrl.signal.aborted) return;
+  if (sharedCtx.state === 'suspended') void sharedCtx.resume().catch(() => undefined);
 
-  const realPeaks = computeWaveformPeaks(decoded.getChannelData(0), PEAK_BINS);
-  persistPeaks(item.id, realPeaks);
-  onPeaksUpdated?.(item.id, realPeaks);
+  let decoded = decodedBufferCache.get(item.id) ?? null;
+  if (decoded) {
+    decodedBufferCache.delete(item.id);
+    decodedBufferCache.set(item.id, decoded);
+  } else {
+    onState?.({ activeId: null, progress01: 0, loadingId: item.id });
+    const asset = await fetchSfxBytes(item);
+    if (ctrl.signal.aborted) return;
+    if (sharedCtx.state === 'suspended') await sharedCtx.resume().catch(() => undefined);
+    decoded = await sharedCtx.decodeAudioData(asset.bytes.slice().buffer);
+    if (ctrl.signal.aborted) return;
+    if (decodedBufferCache.size >= 24) {
+      const oldest = decodedBufferCache.keys().next().value;
+      if (oldest) decodedBufferCache.delete(oldest);
+    }
+    decodedBufferCache.set(item.id, decoded);
+    if (!peaksCache.has(item.id)) {
+      const realPeaks = computeWaveformPeaks(decoded.getChannelData(0), PEAK_BINS);
+      persistPeaks(item.id, realPeaks);
+      onPeaksUpdated?.(item.id, realPeaks);
+    }
+  }
 
   const tun = (item as { readonly defaultTuning?: { readonly volumeDb?: number; readonly fadeInSec?: number; readonly fadeOutSec?: number; readonly highPassHz?: number; readonly lowBoostPct?: number } }).defaultTuning;
   const src = sharedCtx.createBufferSource();

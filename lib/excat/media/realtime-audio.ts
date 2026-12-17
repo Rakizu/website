@@ -2,6 +2,7 @@
 
 import type { ExcatDocument } from '../core/types';
 import { attachEndedAudioCleanup, IdleAudioSuspendTimer, readExtrapolatedAudioSec } from './audio-clock-sync';
+import { buildAudioBufferFromMonoPcm, computeRealtimeAudioPrepKey, getOrBuildRawAudioBuffer } from './audio-buffer-store';
 import { collectAudioClipSpecs, type AudioClipRenderSpec } from './audio-graph';
 import { dbToLinearGain } from './audio-loudness';
 import { AudioReactiveEngine } from './audio-reactive';
@@ -54,17 +55,18 @@ export class ExcatRealtimeAudioEngine {
   }
 
   private getAudioBuffer(ctx: AudioContext, raw: Float32Array, key: string, makePcm: () => Float32Array): AudioBuffer {
+    if (key === 'raw') return getOrBuildRawAudioBuffer(ctx, raw);
     let map = this.bufferCache.get(raw);
     if (!map) { map = new Map(); this.bufferCache.set(raw, map); }
     const cached = map.get(key);
     if (cached) return cached;
-    const pcm = makePcm();
-    const buf = ctx.createBuffer(1, pcm.length, 48_000);
-    buf.copyToChannel(new Float32Array(pcm), 0);
+    const buf = buildAudioBufferFromMonoPcm(ctx, makePcm(), 48_000);
     if (map.size >= 8) map.clear();
     map.set(key, buf);
     return buf;
   }
+
+  unlockFromGesture(): void { this.ensureContext(); }
 
   stopAll(armIdle = true): void {
     for (const tid of this.tailTimers) clearTimeout(tid);
@@ -80,16 +82,16 @@ export class ExcatRealtimeAudioEngine {
     const whenOffset = Math.max(0, spec.startSec - playheadSec) / shuttleAbs;
     const alreadyInSec = Math.max(0, playheadSec - spec.startSec);
     const prof = resolveVoiceProfile(spec.voiceEffectRaw);
-    const prep = prepareRealtimeClipPcm(pcm, spec, prof.pitchSemitones ?? 0);
-    const offsetSec = prep.curveBaked ? alreadyInSec : spec.sourceInSec + alreadyInSec * spec.rate;
-    const remSec = Math.max(0.01, (spec.durationSec - alreadyInSec) * (prep.curveBaked ? 1 : spec.rate));
-    const buf = this.getAudioBuffer(ctx, pcm, prep.key, () => prep.pcm);
+    const meta = computeRealtimeAudioPrepKey(spec, prof.pitchSemitones ?? 0);
+    const offsetSec = meta.hasCurve ? alreadyInSec : spec.sourceInSec + alreadyInSec * spec.rate;
+    const remSec = Math.max(0.01, (spec.durationSec - alreadyInSec) * (meta.hasCurve ? 1 : spec.rate));
+    const buf = this.getAudioBuffer(ctx, pcm, meta.key, () => prepareRealtimeClipPcm(pcm, spec, meta.semi).pcm);
     if (offsetSec >= buf.duration) return;
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = spec.loop;
-    src.playbackRate.value = Math.max(0.25, Math.min(4, (prep.curveBaked ? 1 : spec.rate) * shuttleAbs));
+    src.playbackRate.value = Math.max(0.25, Math.min(4, (meta.hasCurve ? 1 : spec.rate) * shuttleAbs));
 
     const baseGain = Math.max(0, Math.min(3, spec.volume * dbToLinearGain(spec.cachedLufsGainDb)));
     const gainNode = ctx.createGain();

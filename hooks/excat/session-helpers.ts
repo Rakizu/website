@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 import { CONCAT_PERMISSIVE_MODELS, isModelAllowed } from '@/lib/excat/ai/concat-model-catalog';
+import { getTierBudget } from '@/lib/excat/core/device-tier';
 import type { ExcatDispatcher } from '@/lib/excat/api/dispatcher';
+import { registerPrebuiltAudioBuffer } from '@/lib/excat/media/audio-buffer-store';
 import { excatIoScheduler, yieldToMain } from '@/lib/excat/host/io-scheduler';
 import type { SingleFlightRunner, JobProgress } from '@/lib/excat/host/job-runner';
 import { attachCachedProxyFromOpfs, scheduleBackgroundVideoProxy } from './session-proxy';
@@ -35,12 +37,17 @@ export async function decodeAudioPcmMono(blob: Blob): Promise<Float32Array | nul
   try {
     if (typeof OfflineAudioContext !== 'undefined') {
       const dec = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await blob.arrayBuffer());
-      return new Float32Array(dec.getChannelData(0));
+      const pcm = new Float32Array(dec.getChannelData(0));
+      registerPrebuiltAudioBuffer(pcm, dec);
+      return pcm;
     }
     if (typeof AudioContext === 'undefined') return null;
     const ctx = new AudioContext();
     try {
-      return new Float32Array((await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0));
+      const dec = await ctx.decodeAudioData(await blob.arrayBuffer());
+      const pcm = new Float32Array(dec.getChannelData(0));
+      registerPrebuiltAudioBuffer(pcm, dec);
+      return pcm;
     } finally { await ctx.close().catch(() => undefined); }
   } catch { return null; }
 }
@@ -98,8 +105,11 @@ export async function importSingleMediaFile(params: {
   ]);
   if (!batchRes.ok) return null;
 
-  const canDirectHwPlay = Boolean(asset.videoCodec?.toLowerCase().startsWith('avc') && Math.max(asset.width, asset.height) <= 1280);
-  if (asset.kind === 'video' && !canDirectHwPlay) {
+  const assetFps = asset.rate ? asset.rate.num / Math.max(1, asset.rate.den) : 30;
+  const maxDirect = getTierBudget().tier === 'low' ? 960 : 1280;
+  const hadProxy = asset.kind === 'video' ? await attachCachedProxyFromOpfs(storage, projectId, framePool, asset.id, asset.fingerprint) : false;
+  const canDirectHwPlay = Boolean(asset.videoCodec?.toLowerCase().startsWith('avc') && Math.max(asset.width, asset.height) <= maxDirect && assetFps <= 36);
+  if (asset.kind === 'video' && !hadProxy && !canDirectHwPlay) {
     scheduleBackgroundVideoProxy({ storage, projectId, runner, framePool, mediaId: asset.id, name: asset.name, sourceBlob: file, fingerprint: asset.fingerprint, onJob });
   }
 

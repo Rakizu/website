@@ -9,6 +9,7 @@ import type { FileSystemFileHandleLike } from '../export/stream-target';
 import { exportTimelineVideo, type ExportProgressEvent } from '../export/video-exporter';
 import { ensureVideoProxy } from '../host/proxy-cache';
 import type { ExcatStorageAdapter } from '../host/storage';
+import { extractFilmstripFrames } from '../host/waveform-filmstrip';
 import type { MediaFramePool } from '../media/frame-decoder';
 import type { ExcatWorkerRequest, ExcatWorkerResponse } from './excat-worker-protocol';
 import { excatWorkerPool } from './worker-pool';
@@ -94,4 +95,20 @@ export async function runCutoutInWorker(params: {
     framePool: params.framePool,
     onProgress: params.onProgress,
   });
+}
+
+export async function runFilmstripInWorker(
+  sourceBlob: Blob,
+  count: number,
+  thumbHeight: number,
+  signal?: AbortSignal
+): Promise<readonly Blob[]> {
+  if (typeof Worker !== 'undefined') {
+    const res = await executePooledTask<Extract<ExcatWorkerResponse, { type: 'filmstrip-done' }>>(
+      { type: 'filmstrip-extract', sourceBlob, count, thumbHeight },
+      { signal }
+    );
+    return res.frames;
+  }
+  return extractFilmstripFrames(sourceBlob, count, thumbHeight, signal);
 }

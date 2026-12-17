@@ -24,6 +24,7 @@ import { buildAdaptiveFramePlan, RenderTelemetryReporter, startLongTaskDownstepM
 import { drawPlanToCanvas } from './transport-draw';
 import { prewarmUpcomingTimelineWindow } from './transport-lookahead';
 import { ExcatFramePacer } from './transport-pacer';
+import { primeTransportPlayGesture } from './transport-play-prime';
 import { AutoDownstepController, bindTransportLifecycleGuards, collectActiveMediaIds, collectActiveSequenceClipIds, prewarmSeekTargetAndLookahead } from './transport-scrub';
 
 export type PreviewQualityMode = 'auto' | 'full' | 'half' | 'proxy';
@@ -59,8 +60,8 @@ export function useExcatTransport(
   const setPreviewQuality = useCallback((mode: PreviewQualityMode) => { store.downstep.reset(); renderKeyRef.current = null; lastDrawSigRef.current = null; store.pacer.reset(); setPreviewQualityState(mode); }, [store]);
   const snap = useSyncExternalStore(store.clock.subscribe, store.getStableSnapshot, store.getStableSnapshot);
   const durationTicks = useMemo(() => computeSequenceDuration(doc), [doc]);
-  const latestRef = useRef({ doc, framePool, previewQuality, snap });
-  useEffect(() => { latestRef.current = { doc, framePool, previewQuality, snap }; });
+  const latestRef = useRef({ doc, framePool, previewQuality, snap, pcmMap });
+  useEffect(() => { latestRef.current = { doc, framePool, previewQuality, snap, pcmMap }; });
 
   const renderAtPlayhead = useCallback(async (at: Tick) => {
     const state = renderStateRef.current; state.pending = at;
@@ -141,7 +142,7 @@ export function useExcatTransport(
     if (snap.resting) { if (store.downstep.recoverOnRest() || recoverGovernorOnRest()) store.pacer.reset(); prewarmSeekTargetAndLookahead(doc, store.clock.getPlayheadNow(), framePool, store.liveVideos, previewQuality !== 'full'); }
   }, [snap.playing, snap.resting, doc, framePool, previewQuality, store]);
 
-  useEffect(() => { store.liveVideos.pruneToClips(collectActiveSequenceClipIds(doc)); framePool.pruneToMediaIds(collectActiveMediaIds(doc)); }, [doc, framePool, store]);
+  useEffect(() => { store.liveVideos.pruneToClips(collectActiveSequenceClipIds(doc)); framePool.pruneToMediaIds(collectActiveMediaIds(doc)); if (!latestRef.current.snap.playing && !store.clock.isScrubbing) prewarmSeekTargetAndLookahead(doc, store.clock.getPlayheadNow(), framePool, store.liveVideos, latestRef.current.previewQuality !== 'full'); }, [doc, framePool, store]);
 
   useEffect(() => {
     let rafId = 0;
@@ -156,14 +157,18 @@ export function useExcatTransport(
     return () => { if (rafId) window.cancelAnimationFrame(rafId); };
   }, [store, durationTicks, snap.playing, snap.resting, tryRenderSync, requestRender]);
 
-  useEffect(() => { if (!store.clock.isScrubbing) requestRender(store.clock.getPlayheadNow()); }, [doc, previewQuality, snap.resting, snap.playhead, requestRender, store]);
+  useEffect(() => { if (!store.clock.isScrubbing && !snap.playing) requestRender(store.clock.getPlayheadNow()); }, [doc, previewQuality, snap.playing, snap.resting, snap.playhead, requestRender, store]);
   useEffect(() => { if (pcmMap) store.audio.sync(doc, ticksToSeconds(store.clock.getPlayheadNow()), snap.playing, snap.shuttleRate, pcmMap); }, [store, doc, snap.playhead, snap.playing, snap.shuttleRate, pcmMap]);
   const readStereoLevels = useCallback(() => store.audio.readStereoLevels(), [store]);
   const getPlayhead = useCallback(() => store.clock.getPlayheadNow(), [store]);
   const subscribePlayhead = useCallback((fn: TransientPlayheadListener) => store.clock.transient.subscribePlayhead(fn), [store]);
-  const play = useCallback(() => store.clock.play(), [store]);
+  const primeOnPlay = useCallback(() => {
+    const c = latestRef.current;
+    primeTransportPlayGesture({ doc: c.doc, playhead: store.clock.getPlayheadNow(), shuttleRate: store.clock.getSnapshot().shuttleRate, framePool: c.framePool, liveVideos: store.liveVideos, audio: store.audio, preferProxy: c.previewQuality !== 'full', pcmMap: c.pcmMap, clock: store.clock, renderStateRef, lastDrawSigRef });
+  }, [store]);
+  const play = useCallback(() => { store.clock.play(); primeOnPlay(); }, [store, primeOnPlay]);
   const pause = useCallback(() => store.clock.pause(), [store]);
-  const toggle = useCallback(() => store.clock.toggle(), [store]);
+  const toggle = useCallback(() => { const wasPlaying = store.clock.getSnapshot().playing; store.clock.toggle(); if (!wasPlaying) primeOnPlay(); }, [store, primeOnPlay]);
   const seek = useCallback((at: Tick) => { lastDrawSigRef.current = null; store.clock.seek(at, store.clock.getSnapshot().playing); if (!store.clock.getSnapshot().playing) prewarmSeekTargetAndLookahead(latestRef.current.doc, at, latestRef.current.framePool, store.liveVideos, latestRef.current.previewQuality !== 'full'); requestRender(at, true); }, [store, requestRender]);
   const beginScrub = useCallback((at: Tick) => { lastDrawSigRef.current = null; store.clock.beginScrub(at); requestRender(at, true); }, [store, requestRender]);
   const scrubTo = useCallback((at: Tick) => { lastDrawSigRef.current = null; store.clock.scrubTo(at); }, [store]);

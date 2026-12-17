@@ -5,8 +5,8 @@ import type { ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import {
   computeWaveformPeaks,
   extractAndCacheWaveform,
-  extractFilmstripFrames,
 } from '@/lib/excat/host/waveform-filmstrip';
+import { runFilmstripInWorker } from '@/lib/excat/workers/worker-client';
 import type { MediaAsset } from '@/lib/excat/core/types';
 
 export interface MediaVisualCache {
@@ -47,7 +47,7 @@ export async function populateAssetVisualCache(params: {
   }
 
   if (asset.kind === 'video') {
-    const frames = await excatIoScheduler.runScheduled(() => extractFilmstripFrames(blob, 8, 44)).catch(() => []);
+    const frames = await excatIoScheduler.runScheduled(() => runFilmstripInWorker(blob, 8, 44)).catch(() => []);
     if (frames.length > 0) {
       const oldUrls = visualCache.filmstrips.get(asset.id) ?? [];
       for (const u of oldUrls) URL.revokeObjectURL(u);

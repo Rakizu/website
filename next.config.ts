@@ -8,7 +8,6 @@ const nextConfig: NextConfig = {
     resolveAlias: {
       sharp: { browser: './lib/studio/ai/empty-shim.ts' },
       'onnxruntime-node': { browser: './lib/studio/ai/empty-shim.ts' },
-      mediabunny: './node_modules/mediabunny/dist/modules/src/index.js',
     },
   },
   experimental: {

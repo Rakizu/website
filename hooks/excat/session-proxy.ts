@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 'use client';
 
-import { getTierBudget } from '@/lib/excat/core/device-tier';
 import { excatIoScheduler } from '@/lib/excat/host/io-scheduler';
 import type { JobProgress, SingleFlightRunner } from '@/lib/excat/host/job-runner';
-import { proxyCachePath } from '@/lib/excat/host/proxy-cache';
+import { currentProxyRecipeVersion, proxyCachePath } from '@/lib/excat/host/proxy-cache';
 import type { ExcatStorageAdapter } from '@/lib/excat/host/storage';
 import type { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { runProxyInWorker } from '@/lib/excat/workers/worker-client';
@@ -17,8 +16,7 @@ export async function attachCachedProxyFromOpfs(
   fingerprint?: string
 ): Promise<boolean> {
   if (!fingerprint) return false;
-  const recipeVersion = Math.round(100 + getTierBudget().proxyKeyFrameSec * 100);
-  const path = proxyCachePath(projectId, fingerprint, recipeVersion);
+  const path = proxyCachePath(projectId, fingerprint, currentProxyRecipeVersion());
   const bytes = await storage.readBytes(path).catch(() => null);
   if (!bytes || bytes.byteLength === 0) return false;
   const copy = new Uint8Array(bytes.byteLength);
@@ -51,7 +49,7 @@ export function scheduleBackgroundVideoProxy(params: {
       }
       return res.cachePath;
     }, signal), onJob)
-    .catch(() => undefined)
+    .catch((err) => { if (!String(err).includes('abort')) console.warn('[EXCat proxy]', err); })
     .finally(() => onJob(null));
 }
 

@@ -9,18 +9,13 @@ import type { CanvasFrameSpec, ExcatDocument } from '@/lib/excat/core/types';
 import { importCapCutDraftJson } from '@/lib/excat/host/capcut-importer';
 import { exportProjectBundleZip, importProjectBundleZip, loadProjectFromLocalFolder, saveProjectToLocalFolder } from '@/lib/excat/host/fs-folder-sync';
 import { SingleFlightRunner, type JobProgress } from '@/lib/excat/host/job-runner';
+import { sweepOrphanDefaultProjectMedia } from '@/lib/excat/host/opfs-orphan-sweep';
 import { ProjectSessionManager, type ExcatProjectManifest } from '@/lib/excat/host/project-session';
 import { cuesToCaptionCommands, parseSrtOrVtt } from '@/lib/excat/host/srt-codec';
 import { MediaFramePool } from '@/lib/excat/media/frame-decoder';
 import { createMediaVisualCache, revokeFilmstripUrls } from './media-visual-cache';
 import { bindAdaptiveScrubProxy } from './session-proxy';
-import {
-  createBrowserStorage,
-  getLocalFolderPicker,
-  importSingleMediaFile,
-  reloadProjectMediaBlobs,
-  triggerBlobDownload,
-} from './session-helpers';
+import { createBrowserStorage, getLocalFolderPicker, importSingleMediaFile, reloadProjectMediaBlobs, triggerBlobDownload } from './session-helpers';
 
 const DEFAULT_FRAME: CanvasFrameSpec = { width: 1920, height: 1080, rate: { num: 30, den: 1 }, background: '#000000' };
 
@@ -58,6 +53,7 @@ export function useExcatSession() {
   }, [rt]);
 
   useEffect(() => { rt.framePool.configureReverseStorage(rt.storage, projectId); return bindAdaptiveScrubProxy({ storage: rt.storage, projectId, runner: rt.runner, framePool: rt.framePool, onJob: setJobProgress }); }, [rt, projectId]);
+  useEffect(() => { if (projectId === 'local_default') void sweepOrphanDefaultProjectMedia(rt.storage, new Set(Object.keys(dispatcher.getSnapshot().media))); }, [rt, projectId, dispatcher]);
   useEffect(() => () => { revokeFilmstripUrls(rt.visualCache); void rt.framePool.dispose(); }, [rt]);
 
   const applyTemplateDoc = useCallback((name: string, nextDoc: ExcatDocument, bindings?: Record<string, string>) => {

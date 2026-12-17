@@ -5,6 +5,7 @@ import { runVideoCutoutScan } from '../ai/video-cutout-worker';
 import { exportTimelineVideo } from '../export/video-exporter';
 import { ensureVideoProxy } from '../host/proxy-cache';
 import { MemoryStorageAdapter, OpfsStorageAdapter } from '../host/storage';
+import { extractFilmstripFrames } from '../host/waveform-filmstrip';
 import { MediaFramePool } from '../media/frame-decoder';
 import type { ExcatWorkerRequest, ExcatWorkerResponse } from './excat-worker-protocol';
 
@@ -74,6 +75,9 @@ scope.addEventListener('message', (ev: MessageEvent<ExcatWorkerRequest>) => {
           onProgress: (percent) => postMsg({ type: 'progress', percent, stage: 'AI Cutout' }),
         });
         postMsg({ type: 'cutout-done', savedFrames });
+      } else if (req.type === 'filmstrip-extract') {
+        const frames = await extractFilmstripFrames(req.sourceBlob, req.count, req.thumbHeight, ctrl.signal);
+        postMsg({ type: 'filmstrip-done', frames });
       }
     } catch (err) {
       postMsg({ type: 'error', message: err instanceof Error ? err.message : 'Worker execution failed' });

@@ -45,7 +45,7 @@ export function acquireSyncSourcesWithSubComps(
       const rate = Math.max(0.25, Math.min(4, sampleSpeedAt(clip?.speed ?? { kind: 'constant', rate: 1 }, layer.progress) * shuttleRate));
       const vid = liveVideos.acquireLiveFrame({ clipId: layer.clipId, mediaId: layer.mediaId, blob, targetSec: tSec, rate });
       if (vid) { sources.set(layer.clipId, vid as unknown as CanvasImageSource); continue; }
-      const peekVideo = pool.peekFrame(layer.mediaId, tSec, mode, capLongSide > 0 ? capLongSide : undefined);
+      const peekVideo = pool.peekFrame(layer.mediaId, tSec, mode, capLongSide > 0 ? capLongSide : undefined) ?? pool.peekAnyCachedFrame(layer.mediaId, tSec);
       if (peekVideo) { sources.set(layer.clipId, peekVideo); continue; }
       const slotAlive = liveVideos.isSlotHealthy(layer.clipId, layer.mediaId) || liveVideos.hasPendingSlot(layer.clipId, layer.mediaId);
       return { status: slotAlive ? 'warming' : 'fallback' };

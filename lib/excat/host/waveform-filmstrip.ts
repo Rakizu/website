@@ -101,19 +101,22 @@ async function canvasToBlob(canvas: HTMLCanvasElement | OffscreenCanvas): Promis
 export async function extractFilmstripFrames(
   sourceBlob: Blob,
   count: number,
-  thumbHeight = 54
+  thumbHeight = 54,
+  signal?: AbortSignal
 ): Promise<Blob[]> {
+  if (signal?.aborted) return [];
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(sourceBlob) });
   try {
     const videoTrack = await input.getPrimaryVideoTrack();
-    if (!videoTrack) return [];
+    if (!videoTrack || signal?.aborted) return [];
     const duration = await videoTrack.computeDuration();
     const timestamps = extractFilmstripTimestamps(duration, count);
-    if (timestamps.length === 0) return [];
+    if (timestamps.length === 0 || signal?.aborted) return [];
 
     const sink = new CanvasSink(videoTrack, { height: Math.max(24, Math.round(thumbHeight)) });
     const out: Blob[] = [];
     for await (const wrapped of sink.canvasesAtTimestamps(timestamps)) {
+      if (signal?.aborted) throw new Error('Filmstrip extraction aborted');
       if (!wrapped) continue;
       const blob = await canvasToBlob(wrapped.canvas);
       if (blob) out.push(blob);

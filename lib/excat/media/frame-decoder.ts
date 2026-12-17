@@ -121,6 +121,14 @@ export class MediaFramePool {
     return entry.kind === 'video' ? (this.frameCache.get(`${mediaId}:${useProxy ? 'p' : 'o'}:${cap || 'full'}:${Math.max(0, Math.round(sourceTimeSec * 60))}`) ?? null) : null;
   }
 
+  /** Bridges <video> cold-start/seek warmup using any cached quality tier (e.g. paused/scrub frame). */
+  peekAnyCachedFrame(mediaId: string, sourceTimeSec: number): CanvasImageSource | null {
+    const entry = this.media.get(mediaId);
+    if (!entry) return null;
+    if (entry.kind === 'image') return this.imageBitmaps.get(mediaId) ?? null;
+    return this.frameCache.findByPrefixAndBucket(mediaId, Math.max(0, Math.round(sourceTimeSec * 60)), 3) ?? null;
+  }
+
   async getFrame(
     mediaId: string, sourceTimeSec: number, mode: DecodeQualityMode,
     opts?: { readonly reversed?: boolean; readonly maxLongSide?: number; readonly sequential?: boolean; readonly scrub?: boolean }
